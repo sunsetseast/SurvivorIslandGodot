@@ -32,7 +32,6 @@ var condition_button: Button
 var rest_button: Button
 var drink_button: Button
 var eat_button: Button
-var water_button: Button
 var condition_detail := false
 var _water_completion := 0
 var _period := ""
@@ -112,8 +111,7 @@ func _ready() -> void:
     action_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(action_message)
     eat_button = _button("Eat coconut", func() -> void: camp.living_action("camp.consume", "shelter", "coconut"))
-    water_button = _button("Refill from reserve", func() -> void: camp.living_action("camp.consume", "shelter", "water"))
-    for button: Button in [condition_button, rest_button, drink_button, tribe_water_button, sip_button, fruit_button, eat_button, water_button]: add_child(button)
+    for button: Button in [condition_button, rest_button, drink_button, tribe_water_button, sip_button, fruit_button, eat_button]: add_child(button)
     get_viewport().size_changed.connect(_layout)
     _layout()
 
@@ -128,7 +126,6 @@ func _layout() -> void:
     drink_button.position = rest_button.position
     eat_button.position = rest_button.position + Vector2(157, 0)
     fruit_button.position = rest_button.position + Vector2(314, 0)
-    water_button.position = rest_button.position + Vector2(471, 0)
     tribe_water_button.position = drink_button.position + Vector2(157, 0)
     quality_button.position = Vector2(safe.end.x - 147, safe.position.y)
     reset_button.position = quality_button.position - Vector2(157, 0)
@@ -182,13 +179,10 @@ func refresh() -> void:
     fruit_button.visible = rest_button.visible
     action_message.visible = living and not dialog.visible
     eat_button.visible = rest_button.visible
-    water_button.visible = rest_button.visible
     sky_button.visible = not living
     if living:
-        water_button.disabled = int(view.get("canteen_ml", 1000)) >= 1000 or not view.supplies.values().any(func(item: Dictionary) -> bool: return item.type == "water" and int(item.quantity) > 0)
         eat_button.disabled = int(condition.nutrition) >= LivingCampRules.MAXIMUM or not view.supplies.values().any(func(item: Dictionary) -> bool: return item.type == "coconut" and int(item.quantity) > 0)
         fruit_button.disabled = int(condition.nutrition) >= LivingCampRules.MAXIMUM or not view.supplies.values().any(func(item: Dictionary) -> bool: return item.type == "fruit" and int(item.quantity) > 0)
-        water_button.text = "No reserve / full" if water_button.disabled else "Refill from reserve"
     if living and camp.local_host != null:
         var activity := camp.local_host.activity("tonsai", view.controlled)
         drink_button.text = "Cancel fill · %ds" % ceili(float(activity.remaining) / 4) if activity.activity == "spring" and activity.stage == "occupied" else "Fill my canteen"

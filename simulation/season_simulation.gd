@@ -182,7 +182,7 @@ func project(principal: String, location: String, include_knowledge := true) -> 
         "phase": "camp", "cast": cast, "objects": camp.objects.duplicate(true),
         "controlled": actor, "pose": pose.duplicate(true),
         "knowledge": camp.people[actor].journal.duplicate(true) if include_knowledge else [],
-        "tribe":roster[actor].tribe, "tribe_name":tribe_name, "tribe_color":tribe_color, "supplies":opening.get("tribal_inventory", {}).get(roster[actor].tribe, {}).duplicate(true),
+        "tribe":roster[actor].tribe, "tribe_name":tribe_name, "tribe_color":tribe_color, "supplies":camp_supplies(actor),
         "marooning_season":ruleset_version >= 2, "calendar":LivingCampRules.calendar(calendar_seconds) if ruleset_version >= 3 else {},
         "condition":conditions.get(actor, {}).duplicate(true),
         "canteen_ml":water_state.get("canteens", {}).get(actor, -1),
@@ -312,6 +312,7 @@ func upgrade_living() -> void:
 
 func resource_transaction(actor: String, tribe: String, sequence: int, operation: String, args: Dictionary) -> bool:
     if ruleset_version < 3 or not roster.has(actor) or roster[actor].tribe != tribe or roster[actor].status != "active": return false
+    if ruleset_version == 4 and opening.tribal_inventory[tribe].get(str(args.get("instance", "")), {}).get("type") == "water": return false
     var ok := CampResources.transact(opening.tribal_inventory, transaction_state, season_id, tribe, sequence, operation, args, ruleset_version == 4)
     if ok: revision += 1
     return ok
@@ -358,7 +359,7 @@ func _camp_command(actor: String, request: Dictionary, observation: Dictionary) 
                     if ok: _water_activity(actor, mode)
             else: ok = camp.start(actor, site, tick, rng)
         elif kind == "camp.consume" and site == "shelter":
-            if ruleset_version == 4 and request.get("resource") == "water": ok = refill_reserve(actor) > 0
+            if ruleset_version == 4 and request.get("resource") == "water": ok = false
             else: ok = recover(actor, str(request.get("resource", "")))
     reconcile_equipment()
     if ok: revision += 1
@@ -396,24 +397,6 @@ func drink_canteen(actor: String) -> int:
     if amount > 0: revision += 1
     return amount
 
-func refill_reserve(actor: String) -> int:
-    var deficit := PersonalWater.CAPACITY - int(water_state.canteens[actor])
-    var amount := 0
-    var items: Dictionary = opening.tribal_inventory[roster[actor].tribe]
-    for item: Dictionary in items.values():
-        if item.type == "water": amount += mini(int(item.quantity), deficit - amount)
-    if amount == 0 or int(transaction_state.sequence) >= 4_000_000_000: return 0
-    var remaining := amount
-    for item: Dictionary in items.values():
-        if item.type != "water": continue
-        var take := mini(remaining, int(item.quantity))
-        item.quantity = int(item.quantity) - take
-        remaining -= take
-    transaction_state.sequence = int(transaction_state.sequence) + 1
-    water_state.canteens[actor] = int(water_state.canteens[actor]) + amount
-    revision += 1
-    return amount
-
 func reserve_equipment(actor: String, instance: String, unit_index: int) -> bool:
     if ruleset_version != 4 or not roster.has(actor) or roster[actor].status != "active" or water_state.reservations.has(actor): return false
     var person: Dictionary = camps[roster[actor].location].people[actor]
@@ -433,3 +416,10 @@ func reconcile_equipment() -> void:
         var person: Dictionary = camps[roster[actor].location].people[actor]
         if roster[actor].status != "active" or person.stage == "waiting" or person.activity != water_state.reservations[actor].activity:
             water_state.reservations.erase(actor)
+
+func camp_supplies(actor: String) -> Dictionary:
+    var items: Dictionary = opening.get("tribal_inventory", {}).get(roster[actor].tribe, {}).duplicate(true)
+    if ruleset_version == 4:
+        for id: String in items.keys():
+            if items[id].type == "water": items.erase(id)
+    return items

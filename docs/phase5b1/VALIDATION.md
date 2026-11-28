@@ -10,7 +10,7 @@ Linux/headless, not iPhone acceptance. No deployment or database changes.
   migration; exact save round trips; seeded continuation; full/partial/empty
   sipping and rounding; wrong owner/site/revision; refill timing/cancel;
   shared capacity; competing service completion; actual other-recipient ml;
-  point cap/dawn reset; event ring; finite reserve; food needs; purposeful
+  point cap/dawn reset; event ring; historical water compatibility; food needs; purposeful
   exclusive gear; stale save water watermark; 1100 acquire/consume cycles;
   overflow, original history, summary units and malformed stock.
 - `TONSAI_STAGE_ONLY=1 GODOT_BIN=/usr/local/bin/godot bash ci/build-tonsai.sh`:
@@ -61,8 +61,7 @@ On iPhone 17 Pro Max Safari landscape:
 3. At the well, run personal (4 s) and tribal (12 s for six / 16 s for nine)
    fills. Cancel/move away before completion; save midway and reload both
    still at well and away. Check no instant/free hydration or duplicate credit.
-4. At shelter, eat coconut/fruit, try at full nutrition, and deplete the finite
-   legacy reserve. Check kg/L and zero-quantity supply summaries.
+4. At shelter, eat coconut/fruit, try at full nutrition, and verify historical water is absent from usable camp supplies. Check kg/L and zero-quantity supply summaries.
 5. Confirm own team contribution changes only for actual water delivered to
    others; private NPC/rival condition and contribution data stay hidden.
 6. Test both steering modes with simultaneous move/look, landscape safe areas,
@@ -86,3 +85,27 @@ Existing `tools/tonsai/verify_private_brand.gd --required` against that PCK
 returns failure with all 11 resources missing, source marker matching the
 implementation SHA. This export is public-safe technical evidence, not an
 approved private/device build, and has not been deployed.
+
+## Final corrections (supersedes reserve-related evidence above)
+Freshwater well supply is unlimited. Personal canteens, sips, timed personal/
+tribal service, NPC decisions and actual-delivery contributions are unchanged.
+Removed the reserve HUD button and refill function. Historical water rows remain
+unchanged in snapshots/migration; v4 hides them from camp supplies and rejects
+their generic mutation. Old marooning definitions remain untouched.
+
+Focused corrections: simulation/save suites, equipment/water HUD, unchanged
+title boundary (including every Button's <=147 minimum width) run on Godot 4.7.2.
+HUD and title pass. No assertion threshold, styling or remaining button position
+was changed. Existing stage reused; no repeated export.
+
+Private-input investigation: earlier checkpoints identify an external assets
+directory and external hosting checkout; neither exists in this environment.
+Private staging variables were not supplied. Public Actions intentionally reject
+private staging inputs. Connected Sites confirms the established owner-private
+publication still exists with no external visitors, and its latest saved source
+archive remains registered. Attempted authorized archive download failed:
+"file could not be authorized or resolved". Thus missing local inputs do not
+establish loss of the approved assets. Recovery through the existing saved
+private publication remains the route, but is not completed in this session.
+No private asset regenerated, replaced, committed, or published; no sharing change.
+Private build/11-resource and actual iPhone acceptance remain outstanding.

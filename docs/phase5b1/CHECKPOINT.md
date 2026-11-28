@@ -87,3 +87,20 @@ performs iPhone 17 Pro Max Safari landscape acceptance using VALIDATION.md.
 Keep draft PR #21; do not rerun completed research or broad deck stress.
 The final report/checkpoint commit is documentation only; tested code remains
 the exact implementation SHA above.
+
+## Final corrections — unlimited well, no reserve
+Supersedes prior reserve-related implementation/evidence: removed reserve HUD
+button and refill logic; retained historical water rows for save compatibility,
+hidden from usable v4 camp supplies. Unlimited well, canteens, timed modes, NPC
+behavior and contributions preserved. Catalog unchanged. Specification and
+equipment bible updated; title assertions and remaining styles/positions intact.
+HUD and title-boundary focused tests pass. Simulation/save suite rerun underway.
+No repeated export or deployment.
+
+Private recovery investigation: prior external asset/hosting directories absent,
+private staging inputs unset; public Actions deliberately exclude them. Existing
+owner-private saved Site version/archive confirmed through authorized connector.
+Archive retrieval failed authorization/resolution, so recovery is not complete.
+This corrects the earlier implication that no recovery source was available.
+Next: finish focused simulation, push corrections to draft #21, verify Actions;
+owner/private input recovery and iPhone acceptance remain outstanding.

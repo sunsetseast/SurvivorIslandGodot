@@ -65,12 +65,12 @@ func run() -> void:
     check(sim.water_state.canteens["1"] == 250, "locked drinking denied by trusted observation")
     camp.player.locked = false
     camp.hud.refresh()
-    check(camp.hud.eat_button.visible and camp.hud.fruit_button.visible and camp.hud.water_button.visible, "shelter exposes both foods and finite reserve")
+    check(camp.hud.eat_button.visible and camp.hud.fruit_button.visible, "shelter exposes both foods without a reserve")
     for steering: bool in [false, true]:
         camp.player.camera_relative_steering = steering
         camp.hud.select_controller(false)
         camp.hud.refresh()
-        check(camp.hud.water_button.get_global_rect().end.x <= root.size.x and not camp.hud.eat_button.get_global_rect().intersects(camp.hud.fruit_button.get_global_rect()), "landscape action layout in both steering modes")
+        check(camp.hud.fruit_button.get_global_rect().end.x <= root.size.x and not camp.hud.eat_button.get_global_rect().intersects(camp.hud.fruit_button.get_global_rect()), "landscape action layout in both steering modes")
     camp.free()
     cleanup_catalog()
     print("Equipment/water HUD: ", failures, " failures")

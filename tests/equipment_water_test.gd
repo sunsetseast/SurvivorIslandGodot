@@ -157,16 +157,13 @@ func water_acceptance() -> void:
         for step in duration_same: sim.advance(location)
         var added := int(sim.water_state.statistics["1"].delivered_ml) + int(sim.water_state.statistics[teammate].delivered_ml) - before_services
         check(added == delivered, "competing completion delivers and credits only once")
-        # Finite legacy reserve supports an exact partial refill without hydration/credit.
-        camp.interrupt("1", sim.tick)
-        for item: Dictionary in sim.opening.tribal_inventory[own].values():
-            if item.type == "water": item.quantity = 0
-        sim.opening.tribal_inventory[own]["water-00"].quantity = 123
-        sim.water_state.canteens["1"] = 900
-        hydration = int(sim.conditions["1"].hydration)
-        check(sim.refill_reserve("1") == 100 and sim.opening.tribal_inventory[own]["water-00"].quantity == 23 and sim.conditions["1"].hydration == hydration, "finite partial reserve no hydration")
-        sim.water_state.canteens["1"] = 0
-        check(sim.refill_reserve("1") == 23 and sim.refill_reserve("1") == 0, "reserve depletes exactly")
+        # Historical stock remains durable but is never a camp resource.
+        var historical: Dictionary = sim.opening.tribal_inventory.duplicate(true)
+        check(not sim.project(sim.player_id, location).supplies.values().any(func(item: Dictionary) -> bool: return item.type == "water"), "historical water hidden from camp supplies")
+        var consume := request(sim, "camp.consume", "personal", "shelter")
+        consume.resource = "water"
+        check(not sim.command(sim.player_id, consume, {"location":location, "site":"shelter", "distance":1, "accessible":true}).ok, "no reserve interaction")
+        check(historical == sim.opening.tribal_inventory, "historical water unchanged")
         sim.conditions["1"].nutrition = LivingCampRules.MAXIMUM
         stock = sim.opening.tribal_inventory.duplicate(true)
         check(not sim.recover("1", "coconut") and not sim.recover("1", "fruit") and not sim.recover("1", "rice") and stock == sim.opening.tribal_inventory, "full food no waste and raw rice forbidden")

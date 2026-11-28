@@ -32,7 +32,10 @@ func _initialize() -> void:
             var runtime_inventory: Dictionary = packet.tribal_inventory.duplicate(true)
             CampResources.migrate(runtime_inventory)
             CampResources.initialize_equipment(runtime_inventory)
-            check(sim.project(sim.player_id, "tonsai").supplies == runtime_inventory[own], "Projection contains only own supplies")
+            var visible_inventory: Dictionary = runtime_inventory[own].duplicate(true)
+            for id: String in visible_inventory.keys():
+                if visible_inventory[id].type == "water": visible_inventory.erase(id)
+            check(sim.project(sim.player_id, "tonsai").supplies == visible_inventory, "Projection contains only own supplies")
             var raw := SaveCodec.encode(sim.snapshot(), 1, 100)
             var decoded := SaveCodec.decode(raw)
             check(decoded.status == "valid", "Living Camp codec validation")
