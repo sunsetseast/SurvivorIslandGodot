@@ -54,12 +54,13 @@ func advance_locations(physical_locations: Array[String]) -> void:
             LivingCampRules.advance(conditions[id], LivingCampRules.effort(activity.activity, activity.stage))
         var previous: String = activity.activity
         var traveling: bool = activity.stage == "travel"
+        var resuming: bool = activity.has("remaining")
         var performing: bool = activity.stage == "occupied"
         if ruleset_version == 3 and activity.stage == "waiting" and tick >= int(activity.deadline):
             _profiles[id]["food_available"] = opening.tribal_inventory[person.tribe].values().any(func(item: Dictionary) -> bool: return item.type in ["coconut", "fruit"] and int(item.quantity) > 0)
         if person.controller == "ai" or ruleset_version == 3 and performing:
             camp.schedule(id, tick, physical_locations.has(person.location), rng, conditions.get(id, {}), _profiles.get(id, {}))
-        if ruleset_version == 3 and traveling and activity.stage == "occupied" and activity.activity in ["work", "fire", "trail"]:
+        if ruleset_version == 3 and not resuming and traveling and activity.stage == "occupied" and activity.activity in ["work", "fire", "trail"]:
             activity.deadline = tick + ceili(float(LivingCampRules.DURATION[activity.activity]) / LivingCampRules.efficiency(conditions[id]))
         if ruleset_version == 3 and performing and activity.stage == "waiting":
             if previous == "spring": recover(id, "water", true)
@@ -71,8 +72,9 @@ func observe_travel(location: String, id: String, activity: String, arrived: boo
     if person.get("controller") != "ai" or person.get("location") != location or person.get("status") != "active":
         return false
     var camp := camps[location]
+    var resuming: bool = camp.people[id].has("remaining")
     var changed := camp.arrived(id, activity, tick, rng) if arrived else camp.travel_failed(id, activity, tick)
-    if changed and arrived and ruleset_version == 3 and activity in ["work", "fire", "trail"]:
+    if changed and arrived and not resuming and ruleset_version == 3 and activity in ["work", "fire", "trail"]:
         camp.people[id].deadline = tick + ceili(float(LivingCampRules.DURATION[activity]) / LivingCampRules.efficiency(conditions[id]))
     revision += int(changed)
     return changed

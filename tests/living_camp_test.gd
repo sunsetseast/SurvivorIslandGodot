@@ -94,6 +94,19 @@ func _initialize() -> void:
             var rebound := LocalGameSession.new(performing_save, performing_save.player_id)
             rebound.bind_physical_location("tonsai")
             check(performing_save.camps.tonsai.people[traveler].stage == "travel", "restored physical work requires arrival again")
+        camp.interrupt(traveler, sim.tick)
+        for worker: String in camp.people:
+            if camp.people[worker].activity == "work": camp.interrupt(worker, sim.tick)
+        camp._reserve(traveler, "work", sim.tick)
+        check(sim.observe_travel("tonsai", traveler, "work", true), "strenuous work arrives")
+        camp.people[traveler].deadline = sim.tick + 7
+        var work_save := saved(sim)
+        if work_save != null:
+            var work_session := LocalGameSession.new(work_save, work_save.player_id)
+            work_session.bind_physical_location("tonsai")
+            check(work_session.report_travel(traveler, "work", true), "restored strenuous arrival")
+            check(work_save.camps.tonsai.people[traveler].deadline == work_save.tick + 7, "restored strenuous duration retained")
+        camp.interrupt(traveler, sim.tick)
         var after_consumption := saved(sim)
         check(after_consumption != null and after_consumption.snapshot() == sim.snapshot(), "consumption ledger restored")
         check(not sim.resource_transaction("1", own, seq, "consume", {"instance":"coconut-00", "quantity":1}), "stale replay after persistence")
