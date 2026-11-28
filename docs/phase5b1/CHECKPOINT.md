@@ -17,3 +17,24 @@ successful run used expanded execution access. No assets/export/deployment.
 Next: integrate v4 water state, activity modes, reservations, migration and strict
 codec; then presentation and focused acceptance. New personal_water.gd under
 development is not part of milestone 1. Device acceptance remains outstanding.
+
+## Milestone 2 — v4 simulation and persistence
+Milestone 1 pushed: 3ed89263cf612314189889fa51e83661fabdf1fd.
+Implemented v4 default fresh initialization and v2->v3->v4 / v3->v4 restore;
+one-time full personal canteens, baseline equipment, exact integer sips,
+finite reserve refill, shared well personal/tribal modes, arrival-based timing,
+interruption, actual-deficit objective contributions, daily cap, 128-event ring,
+purposeful unit-level equipment reservation/release and strict v4 validation.
+Original v3 suite explicitly uses version 3 and non-upgrading restore; actual
+v3->v4 migration is covered separately. Old spring work cancels on migration
+without water/credit. Historical generated consumables consolidate by original
+source/type; original opening rows and earned gear are retained. v4 bound is
+258 inventory rows (v3 256 + two guaranteed gear rows), with atomic overflow.
+Validation: GODOT_BIN=/usr/local/bin/godot bash ci/test-simulation.sh on Godot
+4.7.2 passes foundation, compatibility, opening, Living Camp 186 checks and
+equipment/water 2307 checks. Log: /tmp/phase5b1-v4-all.log (environment-local).
+Next: finish/validate HUD, safe-land and restored-presence integration; strengthen
+boundary tests; one integrated stage/export. Private cast/branding inputs are
+absent from this fresh checkout: opening_application_test requires explicit real
+private stage, so cannot substitute fixtures for its private acceptance.
+No new ground nodes, assets, SQL, sync or deployment.

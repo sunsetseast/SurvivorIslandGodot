@@ -59,7 +59,7 @@ static func choose(person: Dictionary, condition: Dictionary, derived: Dictionar
         var value := .3
         match activity:
             "shelter": value += 6 * maxf(0, .85 - float(condition.energy) / MAXIMUM)
-            "spring": value += 8 * maxf(0, .8 - float(condition.hydration) / MAXIMUM)
+            "spring": value += 8 * maxf(0, .8 - float(condition.hydration) / MAXIMUM) + 4 * maxf(0, .5 - float(derived.get("canteen_ml", 1000)) / 1000)
             "work": value += derived.work * derived.ability * efficiency(condition)
             "fire": value += derived.work * derived.fire * efficiency(condition)
             "shore":

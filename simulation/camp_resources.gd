@@ -54,7 +54,7 @@ static func valid(inventory: Variant, tribes: Dictionary, ledger: Variant, susta
     if inventory is not Dictionary or inventory.size() != tribes.size() or ledger is not Dictionary or not GameStateData.integer(ledger.get("sequence"), 0, 4_000_000_000): return false
     var ids := {}
     for tribe: String in tribes:
-        if inventory.get(tribe) is not Dictionary or inventory[tribe].size() > 256: return false
+        if inventory.get(tribe) is not Dictionary or inventory[tribe].size() > (258 if sustainable else 256): return false
         for id: Variant in inventory[tribe]:
             if id is not String or id.length() > 64 or ids.has(id): return false
             ids[id] = true
@@ -101,7 +101,7 @@ static func _transact_pooled(items: Dictionary, ledger: Dictionary, season: Stri
         var id := pool_id(season, tribe, type, provenance)
         var item: Dictionary = items.get(id, {})
         if item.is_empty():
-            if items.size() >= 256: return false
+            if items.size() >= 258: return false
             item = {"type":type, "quantity":0, "unit":unit(type), "source":provenance, "definition_version":1, "acquired_quantity":0}
         if int(item.acquired_quantity) > MAX_QUANTITY - quantity or int(item.quantity) > MAX_QUANTITY - quantity: return false
         item.quantity = int(item.quantity) + quantity
@@ -112,12 +112,12 @@ static func _transact_pooled(items: Dictionary, ledger: Dictionary, season: Stri
         if operation == "transfer":
             # Preserve authentic v3 splits; new splits keep original acquisition intact.
             if args.get("destination") != tribe: return false
-            var id := pool_id(season, tribe, source.type, "camp_gameplay")
+            var id := pool_id(season, tribe, source.type, str(source.source))
             if str(args.instance) == id: return false
             var target: Dictionary = items.get(id, {})
             if target.is_empty():
-                if items.size() >= 256: return false
-                target = {"type":source.type, "quantity":0, "unit":source.unit, "source":"camp_gameplay", "definition_version":1, "acquired_quantity":0}
+                if items.size() >= 258: return false
+                target = {"type":source.type, "quantity":0, "unit":source.unit, "source":source.source, "definition_version":1, "acquired_quantity":0}
             if int(target.acquired_quantity) > MAX_QUANTITY - quantity: return false
             target.quantity = int(target.quantity) + quantity
             target.acquired_quantity = int(target.acquired_quantity) + quantity
@@ -136,6 +136,22 @@ static func valid_runtime(inventory: Dictionary, season: String) -> bool:
             if item.source == "starting_equipment":
                 if item.type not in ["machete", "pot"] or id != starting_id(tribe, item.type): return false
             elif id.begins_with("pool-"):
-                if item.type not in CONSUMABLES or item.source not in ["camp_gameplay", "development_fixture"] or id != pool_id(season, tribe, item.type, item.source): return false
+                if item.type not in CONSUMABLES or item.source not in ["camp_gameplay", "development_fixture", "marooning"] or id != pool_id(season, tribe, item.type, item.source): return false
             elif not id.begins_with("camp-") and not SurvivorOpeningHandoff.instances().has(id) and id != SurvivorOpeningHandoff.REWARD_ID: return false
     return true
+
+static func consolidate(inventory: Dictionary, season: String) -> void:
+    for tribe: String in inventory:
+        var items: Dictionary = inventory[tribe]
+        for id: String in items.keys():
+            var item: Dictionary = items[id]
+            if not id.begins_with("camp-") or item.type not in CONSUMABLES: continue
+            var pooled := pool_id(season, tribe, item.type, item.source)
+            if not items.has(pooled):
+                items[pooled] = item.duplicate(true)
+            else:
+                # Retain an unmergeable authentic record rather than truncate provenance.
+                if int(items[pooled].acquired_quantity) > MAX_QUANTITY - int(item.acquired_quantity): continue
+                items[pooled].quantity = int(items[pooled].quantity) + int(item.quantity)
+                items[pooled].acquired_quantity = int(items[pooled].acquired_quantity) + int(item.acquired_quantity)
+            items.erase(id)

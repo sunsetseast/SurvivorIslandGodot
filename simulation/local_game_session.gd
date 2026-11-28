@@ -15,6 +15,7 @@ func _init(simulation: SeasonSimulation, principal: String) -> void:
     _principal = principal
 
 func submit(request: Dictionary) -> Dictionary:
+    if paused: return {"ok":false, "reason":"paused"}
     var result := _simulation.command(_principal, request, _talk_observation)
     _talk_observation = {}
     resolved.emit(result.duplicate(true))
@@ -24,7 +25,7 @@ func view(location: String) -> Dictionary:
     return _simulation.project(_principal, location)
 
 func step(elapsed: float) -> void:
-    if paused or (_simulation.ruleset_version == 3 and elapsed > 1.0) or elapsed < 0:
+    if paused or (_simulation.ruleset_version >= 3 and elapsed > 1.0) or elapsed < 0:
         _accumulator = 0
         return
     var interval := SeasonSimulation.TICK_SECONDS
@@ -39,10 +40,13 @@ func step(elapsed: float) -> void:
 
 func bind_physical_location(location: String) -> void:
     _physical_location = location
-    if _simulation.ruleset_version == 3 and _simulation.camps.has(location):
+    if _simulation.ruleset_version >= 3 and _simulation.camps.has(location):
         var camp: CampSimulation = _simulation.camps[location]
         for id: String in camp.people:
             var person: Dictionary = camp.people[id]
+            if person.stage == "occupied" and _simulation.roster[id].controller == "human" and _simulation.ruleset_version == 4:
+                person["remaining"] = maxi(1, int(person.deadline) - _simulation.tick)
+                person["needs_presence"] = true
             if _simulation.roster[id].controller == "ai" and person.stage == "occupied":
                 person["remaining"] = maxi(1, int(person.deadline) - _simulation.tick)
                 person.stage = "travel"
@@ -72,7 +76,7 @@ func activity(location: String, id: String) -> Dictionary:
     if _principal != _simulation.player_id or location != _physical_location:
         return {}
     var person: Dictionary = _simulation.camps[location].people[id]
-    return {"activity": person.activity, "stage": person.stage}
+    return {"activity": person.activity, "stage": person.stage, "remaining":maxi(0, int(person.deadline) - _simulation.tick), "water_result":person.get("water_result", {}).duplicate(true)}
 
 func arrivals(location: String) -> int:
     return _simulation.camps[location].arrivals
@@ -90,3 +94,25 @@ func set_paused(value: bool) -> void:
 
 func observe_site(site: String, distance: float, accessible: bool) -> void:
     _talk_observation = {"location":_physical_location, "site":site, "distance":distance, "accessible":accessible}
+
+func observe_safe_land(safe: bool) -> void:
+    _talk_observation = {"location":_physical_location, "safe_land":safe}
+
+func reconcile_player_presence(site: String, accessible: bool) -> void:
+    if _simulation.ruleset_version != 4: return
+    var actor := _simulation.contestant_for(_principal)
+    var camp: CampSimulation = _simulation.camps[_physical_location]
+    var person: Dictionary = camp.people[actor]
+    if not person.has("needs_presence"): return
+    person.erase("needs_presence")
+    if accessible and person.activity == site:
+        person.deadline = _simulation.tick + int(person.remaining)
+        person.erase("remaining")
+    else:
+        camp.interrupt(actor, _simulation.tick)
+    _simulation.reconcile_equipment()
+
+func controlled_activity() -> Dictionary:
+    var actor := _simulation.contestant_for(_principal)
+    if actor.is_empty() or _simulation.ruleset_version < 3: return {}
+    return activity(_physical_location, actor)

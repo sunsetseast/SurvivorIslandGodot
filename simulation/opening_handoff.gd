@@ -302,7 +302,7 @@ static func valid(packet: Dictionary, config: Dictionary, runtime := false) -> b
                 var multiplier := 1000 if original.unit in ["kg", "litre"] else 1
                 if item is not Dictionary or item.get("type") != original.type or item.get("source") != original.source or item.get("acquired_quantity") != int(original.quantity) * multiplier: return false
             for id: String in items:
-                if not expected[tribe].has(id) and not id.begins_with("camp-"): return false
+                if not expected[tribe].has(id) and not id.begins_with("camp-") and not (packet.get("ruleset_version") == 4 and (id.begins_with("starting-") or id.begins_with("pool-"))): return false
     # Legacy v2 allows only original instances with nonincreasing stock.
     for tribe: String in ([] if runtime else expected.keys()):
         var items: Variant = packet.tribal_inventory.get(tribe)
