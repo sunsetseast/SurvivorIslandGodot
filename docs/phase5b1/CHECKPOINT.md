@@ -65,3 +65,25 @@ limits and owner device steps.
 Precise next task: one local web export from the already prepared stage after
 syncing final scripts; verify artifact headers/allowlist, record final test/export
 results and exact implementation commit, update existing draft PR only.
+
+## Final automated handoff
+Implementation commit: f1857ee6ebbffdb3163a6d61b33d63884f784027.
+Final simulation run: all suites pass, 186 authentic v3 checks and 2349
+equipment/water checks, zero failures. Final production HUD integration:
+0 failures. Existing Tonsai control regression: 0 failures.
+Single local web export succeeded from the same implementation; expected
+HTML/JS/PCK/WASM headers, non-threaded web, title and 277-file export allowlist
+verified. PCK SHA-256:
+b1b77b4d6ef24ea7897f83b2257f6e847739d080abb36664d18d18ea562d8b09.
+Required branding probe against exported pack correctly FAILED: all 11 private
+resources absent. Opening application test without the technical fixture
+correctly stops at missing real private-cast prerequisite. No private acceptance
+claimed. Export is local only; no deployment, merge, database or cloud change.
+
+Implementation and automated verification complete within available inputs.
+Precise next task: owner supplies the existing authorized private stage to run
+opening_application_test and required 11-resource branding validation, then
+performs iPhone 17 Pro Max Safari landscape acceptance using VALIDATION.md.
+Keep draft PR #21; do not rerun completed research or broad deck stress.
+The final report/checkpoint commit is documentation only; tested code remains
+the exact implementation SHA above.

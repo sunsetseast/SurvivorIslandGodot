@@ -67,3 +67,22 @@ On iPhone 17 Pro Max Safari landscape:
    others; private NPC/rival condition and contribution data stay hidden.
 6. Test both steering modes with simultaneous move/look, landscape safe areas,
    dialogue close, menu/background pause/resume, day/night and save continuation.
+
+## Final recorded result
+Implementation tested/exported: `f1857ee6ebbffdb3163a6d61b33d63884f784027`.
+Final simulation: all suites pass, 186 v3 checks and 2349 equipment/water
+checks, zero failures. Final HUD integration passes; existing controls pass.
+The later checkpoint/report commit changes documentation only.
+
+Single local export:
+`godot --headless --path build/tonsai-project --export-release Web ../tonsai/index.html`
+passes; HTML/JS/PCK/WASM are nonempty with expected headers, non-threaded web
+and Survivor Island title. Export log lists 277 packed files with no tests,
+tools, temporary fixture catalog or private assets. PCK: 28,717,876 bytes;
+WASM: 39,514,754 bytes. PCK SHA-256:
+`b1b77b4d6ef24ea7897f83b2257f6e847739d080abb36664d18d18ea562d8b09`.
+
+Existing `tools/tonsai/verify_private_brand.gd --required` against that PCK
+returns failure with all 11 resources missing, source marker matching the
+implementation SHA. This export is public-safe technical evidence, not an
+approved private/device build, and has not been deployed.
