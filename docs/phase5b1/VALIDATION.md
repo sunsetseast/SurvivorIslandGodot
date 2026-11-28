@@ -109,3 +109,9 @@ establish loss of the approved assets. Recovery through the existing saved
 private publication remains the route, but is not completed in this session.
 No private asset regenerated, replaced, committed, or published; no sharing change.
 Private build/11-resource and actual iPhone acceptance remain outstanding.
+
+Correction code commit: 5a9a940b6a943377ab2fc623aadebfa4a41e1123.
+Focused local suites PASS: 186 v3 checks, 2351 equipment/water checks,
+water HUD 0 failures, unchanged title boundary 0 failures. Later documentation
+commit only records this evidence; GitHub Actions status is checked separately
+at handoff against the final pushed head.

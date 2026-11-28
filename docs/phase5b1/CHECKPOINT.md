@@ -104,3 +104,11 @@ Archive retrieval failed authorization/resolution, so recovery is not complete.
 This corrects the earlier implication that no recovery source was available.
 Next: finish focused simulation, push corrections to draft #21, verify Actions;
 owner/private input recovery and iPhone acceptance remain outstanding.
+
+Correction implementation pushed: 5a9a940b6a943377ab2fc623aadebfa4a41e1123.
+Final focused local evidence: simulation/save suites PASS, 186 authentic v3 and
+2351 equipment/water checks, zero failures; equipment_water_ui_test PASS;
+unchanged title_test PASS (all HUD Buttons <=147 minimum width). Existing baked
+stage reused, no new export. Actions triggered on correction push; verify final
+head's three workflows before handoff. No private staging recovery yet: saved
+private archive exists but download authorization/resolution fails.
