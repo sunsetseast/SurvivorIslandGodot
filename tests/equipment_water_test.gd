@@ -31,6 +31,8 @@ func _initialize() -> void:
     inventory.own[pool].acquired_quantity = CampResources.MAX_QUANTITY
     before = inventory.duplicate(true)
     check(not CampResources.transact(inventory, ledger, "season", "own", seq, "acquire", {"type":"wood", "quantity":1, "source":"camp_gameplay"}, true) and before == inventory, "overflow atomic")
+    check(SurvivorOpeningHandoff.summary({"water":{"type":"water", "quantity":1250, "unit":"ml"}, "rice":{"type":"rice", "quantity":0, "unit":"g"}}).contains("1.25 L"), "base-unit summary uses litres")
+    check(not CampResources.valid({"own":{"bad":null}, "rival":{}}, {"own":"a", "rival":"b"}, ledger, true), "malformed stock rejects without crash")
     water_acceptance()
     print("Equipment/water: %d checks, %d failures" % [checks, failures])
     quit(1 if failures else 0)
@@ -130,6 +132,56 @@ func water_acceptance() -> void:
         PersonalWater.complete(sim.water_state, sim.roster, "1", "tribal", sim.tick, sim.day())
         check(sim.water_state.statistics["1"].points_milli == points + delivered, "dawn reset")
         check(roundtrip(sim) != null, "bounded history persists")
+        # Real command boundaries, shared capacity and competing completions.
+        for id: String in members: camp.interrupt(id, sim.tick)
+        for id: String in members: sim.water_state.canteens[id] = 1000
+        check(not sim.command(sim.player_id, request(sim, "camp.start", "tribal"), obs).ok, "tribal requires another deficit")
+        sim.water_state.canteens["1"] = 0
+        var stale := request(sim, "camp.start")
+        stale.expected_revision -= 1
+        check(not sim.command(sim.player_id, stale, obs).ok, "stale start denied")
+        check(not sim.command(sim.player_id, request(sim, "camp.start"), {"location":location, "site":"shelter", "distance":1, "accessible":true}).ok, "wrong well site denied")
+        for id: String in members: sim.water_state.canteens[id] = 0
+        for id: String in members.slice(1, 4):
+            camp._reserve(id, "spring", sim.tick)
+            sim._water_activity(id, "tribal")
+        check(not sim.command(sim.player_id, request(sim, "camp.start"), obs).ok, "shared well capacity three")
+        for id: String in members.slice(1, 4): camp.interrupt(id, sim.tick)
+        var teammate: String = members[1]
+        camp._reserve(teammate, "spring", sim.tick)
+        sim._water_activity(teammate, "tribal")
+        check(sim.observe_travel(location, teammate, "spring", true), "NPC same tribal service arrival")
+        check(sim.command(sim.player_id, request(sim, "camp.start", "tribal"), obs).ok, "simultaneous tribal fills")
+        var before_services := int(sim.water_state.statistics["1"].delivered_ml) + int(sim.water_state.statistics[teammate].delivered_ml)
+        var duration_same := int(camp.people["1"].water_ticks)
+        for step in duration_same: sim.advance(location)
+        var added := int(sim.water_state.statistics["1"].delivered_ml) + int(sim.water_state.statistics[teammate].delivered_ml) - before_services
+        check(added == delivered, "competing completion delivers and credits only once")
+        # Finite legacy reserve supports an exact partial refill without hydration/credit.
+        camp.interrupt("1", sim.tick)
+        for item: Dictionary in sim.opening.tribal_inventory[own].values():
+            if item.type == "water": item.quantity = 0
+        sim.opening.tribal_inventory[own]["water-00"].quantity = 123
+        sim.water_state.canteens["1"] = 900
+        hydration = int(sim.conditions["1"].hydration)
+        check(sim.refill_reserve("1") == 100 and sim.opening.tribal_inventory[own]["water-00"].quantity == 23 and sim.conditions["1"].hydration == hydration, "finite partial reserve no hydration")
+        sim.water_state.canteens["1"] = 0
+        check(sim.refill_reserve("1") == 23 and sim.refill_reserve("1") == 0, "reserve depletes exactly")
+        sim.conditions["1"].nutrition = LivingCampRules.MAXIMUM
+        stock = sim.opening.tribal_inventory.duplicate(true)
+        check(not sim.recover("1", "coconut") and not sim.recover("1", "fruit") and not sim.recover("1", "rice") and stock == sim.opening.tribal_inventory, "full food no waste and raw rice forbidden")
+        # Travel failure and conversation return shared well slots without rewards.
+        sim.water_state.canteens[teammate] = 0
+        camp.interrupt(teammate, sim.tick)
+        camp._reserve(teammate, "spring", sim.tick)
+        sim._water_activity(teammate, "personal")
+        check(sim.observe_travel(location, teammate, "spring", false) and sim.water_state.canteens[teammate] == 0, "failed travel no water")
+        camp._reserve(teammate, "spring", sim.tick)
+        sim._water_activity(teammate, "personal")
+        var talk := {"id":GameStateData.new_id(), "actor":"1", "kind":"talk.begin", "target":teammate}
+        check(sim.command(sim.player_id, talk, {"location":location, "target":teammate, "distance":1, "accessible":true}).ok and camp.people[teammate].stage == "waiting" and sim.water_state.canteens[teammate] == 0, "dialogue cancels without reward")
+        check(not sim.command(sim.player_id, request(sim, "camp.drink"), {"location":location, "safe_land":true}).ok, "dialogue drinking locked")
+        sim.command(sim.player_id, {"id":GameStateData.new_id(), "actor":"1", "kind":"talk.end", "target":teammate}, {})
         # Purposeful equipment exclusivity and direct interruption release.
         for id: String in members: camp.interrupt(id, sim.tick)
         camp._reserve("1", "work", sim.tick)
@@ -155,6 +207,23 @@ func water_acceptance() -> void:
         check(upgraded.ruleset_version == 4 and upgraded.conditions == old.conditions and upgraded.rng.state == old.rng.state and upgraded.calendar_seconds == old.calendar_seconds and upgraded.transaction_state == old.transaction_state, "v3 migration retains condition clock RNG ledger")
         check(upgraded.opening.tribal_inventory[own]["water-00"].quantity == 1 and upgraded.opening.opening_history == old.opening.opening_history, "legacy depletion and history preserved")
         check(roundtrip(upgraded) != null, "migrated v3 persists")
+        var v2 := old_snapshot.duplicate(true)
+        v2.ruleset_version = 2
+        v2.tribal_inventory = packet.tribal_inventory.duplicate(true)
+        for key: String in ["calendar_seconds", "conditions", "transaction_state"]: v2.erase(key)
+        var from_v2 := SeasonSimulation.restore(v2)
+        check(from_v2.ruleset_version == 4 and roundtrip(from_v2) != null, "authentic v2 migration through v3")
+        var empty_packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config, cast, true, "unclaimed").result(), config, cast)
+        var empty_sim := SeasonSimulation.new(sim.player_id, sim.season_id, 42)
+        empty_sim.configure(config, cast)
+        check(empty_sim.initialize_opening(empty_packet) and empty_sim.opening.tribal_inventory.values().all(func(items: Dictionary) -> bool: return items.size() == 2), "empty cargo still gets baseline gear")
+        check(roundtrip(empty_sim) != null, "empty cargo v4 persists")
+        var provider := LocalSaveProvider.new(LocalDataStore.new("water-" + GameStateData.new_id()))
+        check(provider.write(1, sim.snapshot(), 0).status == "valid", "v4 verified checkpoint")
+        var rollback := sim.snapshot()
+        rollback.water_state.completion = 0
+        check(provider.write(1, rollback, 1).status == "conflict", "completion rollback rejected")
+        provider.erase(1)
         # Deterministic NPC continuation in both tribe sizes.
         twin = SeasonSimulation.restore(upgraded.snapshot())
         for step in 500:

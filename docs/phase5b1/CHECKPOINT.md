@@ -38,3 +38,30 @@ boundary tests; one integrated stage/export. Private cast/branding inputs are
 absent from this fresh checkout: opening_application_test requires explicit real
 private stage, so cannot substitute fixtures for its private acceptance.
 No new ground nodes, assets, SQL, sync or deployment.
+
+## Milestone 3 — presentation and boundary regressions
+Milestone 2 pushed: 3248175 (full SHA in Git history).
+Completed the safe-land drink observation, restored human presence check,
+lightweight per-physics activity projection, personal/tribal well buttons with
+progress/cancel, exact own water results, separate canteen/hydration display,
+both food choices and finite reserve button. Added watermark rollback protection,
+strict malformed-stock handling, kg/L summary correction, and expanded tests.
+New v4 transfer creation is disabled (historical v3 splits remain readable);
+this avoids inventing acquisition provenance for repeated splits.
+
+Current evidence: simulation suite passed 2347 checks plus 186 authentic v3
+checks; final two summary/malformed-row assertions added and final run pending.
+Production HUD test passes. Existing Tonsai test passes all four controls/steering
+combinations, 0 failures, 668.98 m walked, 55 NPC arrivals.
+A pause-guard regression blocking dialogue close was found by that test, fixed,
+and the test rerun successfully. Temporary technical catalogs are now removed
+by the new HUD test and never replace a real catalog.
+
+Private opening application test is blocked at its explicit private-stage
+prerequisite. Its earlier technical-catalog lifecycle pass is not private evidence.
+All 11 private brand files absent; no private visual acceptance. Matching web
+template installed with repository checksums. See VALIDATION.md for commands,
+limits and owner device steps.
+Precise next task: one local web export from the already prepared stage after
+syncing final scripts; verify artifact headers/allowlist, record final test/export
+results and exact implementation commit, update existing draft PR only.

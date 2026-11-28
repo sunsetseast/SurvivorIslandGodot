@@ -59,6 +59,11 @@ func _write(slot: int, state: Dictionary, expected_revision: int, replacement: b
                 or state.get("opening_history") != previous.state.get("opening_history") \
                 or state.get("initialization") != previous.state.get("initialization"):
             return {"status":"conflict"}
+    if not replacement and previous.status == "valid" and previous.state.get("ruleset_version") == 4 and state.get("ruleset_version") == 4:
+        if int(state.get("transaction_state", {}).get("sequence", -1)) < int(previous.state.transaction_state.sequence) or int(state.get("water_state", {}).get("completion", -1)) < int(previous.state.water_state.completion): return {"status":"conflict"}
+        for actor: String in previous.state.water_state.statistics:
+            for key: String in ["delivered_ml", "services", "points_milli"]:
+                if int(state.get("water_state", {}).get("statistics", {}).get(actor, {}).get(key, -1)) < int(previous.state.water_state.statistics[actor][key]): return {"status":"conflict"}
     var next_revision := expected_revision + 1
     var raw := SaveCodec.encode(state, next_revision, int(Time.get_unix_time_from_system()))
     if SaveCodec.decode(raw).status != "valid":

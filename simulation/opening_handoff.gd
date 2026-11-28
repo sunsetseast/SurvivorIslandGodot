@@ -369,9 +369,9 @@ static func summary(items: Dictionary) -> String:
         if totals.has(type):
             var category: String = definitions[type].category
             var group := "Food" if category == "food" else ("Water" if category == "water" else ("Construction materials" if category in ["shelter", "fire"] else "Equipment"))
-            groups[group].append("%s · %s %s" % [definitions[type].name, str(totals[type]), definitions[type].unit])
+            groups[group].append("%s · %s %s" % [definitions[type].name, str(totals[type]), "L" if type == "water" else definitions[type].unit])
     if totals.has("offshore_fishing_reward"):
-        groups.Equipment.append("Offshore fishing reward · 1 package")
+        groups.Equipment.append("Offshore fishing reward · %s package" % str(totals["offshore_fishing_reward"]))
     var lines: PackedStringArray = []
     for group: String in groups:
         if not groups[group].is_empty():

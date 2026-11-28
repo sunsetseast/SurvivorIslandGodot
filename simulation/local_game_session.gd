@@ -15,7 +15,7 @@ func _init(simulation: SeasonSimulation, principal: String) -> void:
     _principal = principal
 
 func submit(request: Dictionary) -> Dictionary:
-    if paused: return {"ok":false, "reason":"paused"}
+    if paused and str(request.get("kind", "")).begins_with("camp."): return {"ok":false, "reason":"paused"}
     var result := _simulation.command(_principal, request, _talk_observation)
     _talk_observation = {}
     resolved.emit(result.duplicate(true))

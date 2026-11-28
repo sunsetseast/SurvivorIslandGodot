@@ -58,8 +58,10 @@ static func valid(inventory: Variant, tribes: Dictionary, ledger: Variant, susta
         for id: Variant in inventory[tribe]:
             if id is not String or id.length() > 64 or ids.has(id): return false
             ids[id] = true
-            if not sustainable and inventory[tribe][id].get("source") == "starting_equipment": return false
             var item: Variant = inventory[tribe][id]
+            if item is not Dictionary: return false
+            if sustainable and item.size() != 6: return false
+            if not sustainable and item.get("source") == "starting_equipment": return false
             if item is not Dictionary or definition(str(item.get("type", ""))).is_empty() or item.get("unit") != unit(item.type) \
                     or item.get("definition_version") != 1 or item.get("source") not in ["marooning", "offshore_reward", "camp_gameplay", "development_fixture", "starting_equipment"] \
                     or not GameStateData.integer(item.get("acquired_quantity"), 0, MAX_QUANTITY) or not GameStateData.integer(item.get("quantity"), 0, item.acquired_quantity): return false
@@ -107,21 +109,8 @@ static func _transact_pooled(items: Dictionary, ledger: Dictionary, season: Stri
         item.quantity = int(item.quantity) + quantity
         item.acquired_quantity = int(item.acquired_quantity) + quantity
         items[id] = item
-    elif operation in ["consume", "adjust", "transfer"]:
+    elif operation in ["consume", "adjust"]:
         if source.is_empty() or source.type not in CONSUMABLES or int(source.quantity) < quantity: return false
-        if operation == "transfer":
-            # Preserve authentic v3 splits; new splits keep original acquisition intact.
-            if args.get("destination") != tribe: return false
-            var id := pool_id(season, tribe, source.type, str(source.source))
-            if str(args.instance) == id: return false
-            var target: Dictionary = items.get(id, {})
-            if target.is_empty():
-                if items.size() >= 258: return false
-                target = {"type":source.type, "quantity":0, "unit":source.unit, "source":source.source, "definition_version":1, "acquired_quantity":0}
-            if int(target.acquired_quantity) > MAX_QUANTITY - quantity: return false
-            target.quantity = int(target.quantity) + quantity
-            target.acquired_quantity = int(target.acquired_quantity) + quantity
-            items[id] = target
         source.quantity = int(source.quantity) - quantity
     else: return false
     ledger.sequence = sequence

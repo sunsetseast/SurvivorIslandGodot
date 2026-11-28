@@ -1,0 +1,69 @@
+# Phase 5B.1 validation
+
+Godot 4.7.2.stable.official.ed1daf0bf; Compatibility. Automated evidence is
+Linux/headless, not iPhone acceptance. No deployment or database changes.
+
+## Automated evidence
+- `GODOT_BIN=/usr/local/bin/godot bash ci/test-simulation.sh`: foundation,
+  technical/configurable compatibility, opening, authentic v3 Living Camp,
+  and v4 equipment/water. Covers both tribe sizes; fresh/empty cargo; v2/v3
+  migration; exact save round trips; seeded continuation; full/partial/empty
+  sipping and rounding; wrong owner/site/revision; refill timing/cancel;
+  shared capacity; competing service completion; actual other-recipient ml;
+  point cap/dawn reset; event ring; finite reserve; food needs; purposeful
+  exclusive gear; stale save water watermark; 1100 acquire/consume cycles;
+  overflow, original history, summary units and malformed stock.
+- `TONSAI_STAGE_ONLY=1 GODOT_BIN=/usr/local/bin/godot bash ci/build-tonsai.sh`:
+  one disposable public-safe stage, import and navigation bake.
+- In that stage, `godot --headless --path build/tonsai-project --fixed-fps 60
+  --script res://tests/equipment_water_ui_test.gd`: production HUD/session
+  integration, fill/cancel, movement interruption, safe-land drinking, both
+  food buttons, compact canteen display, landscape layout. Technical catalog
+  is created only when absent and removed afterward; real catalogs preserved.
+- Same stage/flags with `res://tests/tonsai_test.gd`: 0 failures, all four
+  controller/steering combinations, two-thumb input, swim cycles, touch
+  cancellation and corrupted-delta regression; 668.98 m walked, 55 NPC arrivals.
+- `opening_application_test.gd` without private assets: blocked at explicit
+  private-stage prerequisite. An earlier run saw the temporary technical
+  catalog and passed lifecycle checks; that is NOT private-cast acceptance.
+- All 11 private brand resources (logo, two buttons, two parchments, font and
+  five tribe banners) are absent. Staging guards and asset paths preserved;
+  visual/resource acceptance cannot be claimed.
+
+## Decisions and limits
+- v4 retains v3's conditions/clock. Old spring activities cancel on migration
+  without a refill; other activities keep their remaining work.
+- Original opening records remain, including zeros and acquired quantities.
+  Generated v3 consumables consolidate by tribe/type/unit/original source,
+  retaining quantity and previously recorded acquisition totals. Historical
+  generated gear remains. New generic transactions cannot mint equipment,
+  rewards, luxury or water. New v4 splits are disabled; authentic v3 transfers
+  remain readable. Pooled acquisitions are trusted APIs only, with no new nodes.
+- v4 inventory cap is 258 rows to admit two baseline gear records even from
+  a full 256-row v3 inventory. Cumulative quantity/provenance is bounded;
+  overflow rejects atomically. There is no unbounded history growth.
+- Tool reservation currently permits machete/hand tools for existing work
+  only, without invented production. No gear borrowing UI for future tasks.
+- v4 stays local for guest/account. Existing v1 cloud fence is unchanged;
+  server v4 compatibility is deferred. No social effects or witness claims.
+- Private-cast application, 11 branding resources, Safari performance and
+  actual device touch/layout/resume remain owner acceptance.
+
+## Owner playtest
+Use an authorized private staging environment with the existing cast/brand
+inputs; keep the PR draft. Run the private opening application test and check
+all 11 brand resources before any authorized preview.
+On iPhone 17 Pro Max Safari landscape:
+1. Start two- and three-tribe seasons, including empty cargo. Confirm baseline
+   pot/machete, full 1000 ml canteen, unchanged opening supplies and branding.
+2. Drink on land, then try swimming, dialogue and menus. Confirm water drops
+   separately from hydration and full hydration wastes nothing.
+3. At the well, run personal (4 s) and tribal (12 s for six / 16 s for nine)
+   fills. Cancel/move away before completion; save midway and reload both
+   still at well and away. Check no instant/free hydration or duplicate credit.
+4. At shelter, eat coconut/fruit, try at full nutrition, and deplete the finite
+   legacy reserve. Check kg/L and zero-quantity supply summaries.
+5. Confirm own team contribution changes only for actual water delivered to
+   others; private NPC/rival condition and contribution data stay hidden.
+6. Test both steering modes with simultaneous move/look, landscape safe areas,
+   dialogue close, menu/background pause/resume, day/night and save continuation.

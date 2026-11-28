@@ -35,6 +35,7 @@ static func drink(state: Dictionary, conditions: Dictionary, actor: String) -> i
     return amount
 
 static func complete(state: Dictionary, roster: Dictionary, actor: String, mode: String, tick: int, day: int) -> Dictionary:
+    if mode not in ["personal", "tribal"] or not roster.has(actor) or roster[actor].status != "active": return {}
     var recipients: Array = members(roster, actor) if mode == "tribal" else [actor]
     var other := 0
     var own := 0

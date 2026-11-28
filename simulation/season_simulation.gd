@@ -341,6 +341,7 @@ func _camp_command(actor: String, request: Dictionary, observation: Dictionary) 
     var kind: String = request.kind
     var site := str(request.get("site", ""))
     var ok := false
+    var before_water := int(water_state.canteens[actor]) if ruleset_version == 4 else 0
     if camp.conversations.has(actor): return _result(request.id, false, "unavailable")
     if kind == "camp.drink" and ruleset_version == 4:
         if observation.get("location") == roster[actor].location and observation.get("safe_land") == true:
@@ -360,9 +361,10 @@ func _camp_command(actor: String, request: Dictionary, observation: Dictionary) 
             if ruleset_version == 4 and request.get("resource") == "water": ok = refill_reserve(actor) > 0
             else: ok = recover(actor, str(request.get("resource", "")))
     reconcile_equipment()
-    var result := _result(request.id, ok, "" if ok else "unavailable", {"type":"camp_action"})
+    if ok: revision += 1
+    var water_delta := int(water_state.canteens[actor]) - before_water if ruleset_version == 4 else 0
+    var result := _result(request.id, ok, "" if ok else "unavailable", {"type":"camp_action", "water_ml":water_delta})
     if ok:
-        revision += 1
         _receipts[actor + ":" + request.id] = result.duplicate(true)
         if _receipts.size() > CampSimulation.MAX_RECORDS: _receipts.erase(_receipts.keys().front())
     return result

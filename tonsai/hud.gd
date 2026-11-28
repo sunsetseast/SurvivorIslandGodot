@@ -24,12 +24,17 @@ var reply: Label
 var topics: Array[Button] = []
 var close_button: Button
 var _trace_ready := false
+var tribe_water_button: Button
+var sip_button: Button
+var fruit_button: Button
+var action_message: Label
 var condition_button: Button
 var rest_button: Button
 var drink_button: Button
 var eat_button: Button
 var water_button: Button
 var condition_detail := false
+var _water_completion := 0
 var _period := ""
 
 func _ready() -> void:
@@ -96,10 +101,19 @@ func _ready() -> void:
         var view_now := camp.session.view("tonsai")
         var active := camp.local_host.activity("tonsai", view_now.controlled)
         camp.living_action("camp.stop" if active.stage == "occupied" else "camp.start", "shelter"))
-    drink_button = _button("Drink at well", func() -> void: camp.living_action("camp.start", "spring"))
+    drink_button = _button("Fill my canteen", func() -> void:
+        var active := camp.local_host.controlled_activity()
+        camp.living_action("camp.stop" if active.get("activity") == "spring" else "camp.start", "spring", "personal"))
+    tribe_water_button = _button("Water for tribe", func() -> void: camp.living_action("camp.start", "spring", "tribal"))
+    sip_button = _button("Drink canteen", func() -> void: camp.living_action("camp.drink", ""))
+    fruit_button = _button("Eat fruit", func() -> void: camp.living_action("camp.consume", "shelter", "fruit"))
+    action_message = Label.new()
+    action_message.add_theme_font_size_override("font_size", 16)
+    action_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(action_message)
     eat_button = _button("Eat coconut", func() -> void: camp.living_action("camp.consume", "shelter", "coconut"))
-    water_button = _button("Drink water", func() -> void: camp.living_action("camp.consume", "shelter", "water"))
-    for button: Button in [condition_button, rest_button, drink_button, eat_button, water_button]: add_child(button)
+    water_button = _button("Refill from reserve", func() -> void: camp.living_action("camp.consume", "shelter", "water"))
+    for button: Button in [condition_button, rest_button, drink_button, tribe_water_button, sip_button, fruit_button, eat_button, water_button]: add_child(button)
     get_viewport().size_changed.connect(_layout)
     _layout()
 
@@ -108,10 +122,14 @@ func _layout() -> void:
     banner.position = safe.position
     stats.position = safe.position + Vector2(1, 39)
     condition_button.position = safe.position + Vector2(0, 72)
+    sip_button.position = condition_button.position + Vector2(157, 0)
+    action_message.position = condition_button.position + Vector2(314, 10)
     rest_button.position = safe.position + Vector2(0, 130)
     drink_button.position = rest_button.position
     eat_button.position = rest_button.position + Vector2(157, 0)
-    water_button.position = rest_button.position + Vector2(314, 0)
+    fruit_button.position = rest_button.position + Vector2(314, 0)
+    water_button.position = rest_button.position + Vector2(471, 0)
+    tribe_water_button.position = drink_button.position + Vector2(157, 0)
     quality_button.position = Vector2(safe.end.x - 147, safe.position.y)
     reset_button.position = quality_button.position - Vector2(157, 0)
     sensitivity_button.position = reset_button.position - Vector2(157, 0)
@@ -158,20 +176,37 @@ func refresh() -> void:
     condition_button.visible = living and not dialog.visible
     rest_button.visible = living and not dialog.visible and camp.player.position.distance_to(camp.destinations[&"shelter"]) <= SeasonSimulation.REACH
     drink_button.visible = living and not dialog.visible and camp.player.position.distance_to(camp.destinations[&"spring"]) <= SeasonSimulation.REACH
+    tribe_water_button.visible = drink_button.visible
+    sip_button.visible = living and int(view.get("canteen_ml", -1)) >= 0 and not dialog.visible
+    sip_button.disabled = camp.player.swimming() or camp.player.locked or camp.player.dive_requested or int(view.get("canteen_ml", 0)) == 0 or int(condition.get("hydration", 0)) >= LivingCampRules.MAXIMUM
+    fruit_button.visible = rest_button.visible
+    action_message.visible = living and not dialog.visible
     eat_button.visible = rest_button.visible
     water_button.visible = rest_button.visible
     sky_button.visible = not living
     if living:
-        water_button.disabled = not view.supplies.values().any(func(item: Dictionary) -> bool: return item.type == "water" and int(item.quantity) >= 250)
-        water_button.text = "No camp water" if water_button.disabled else "Drink water"
+        water_button.disabled = int(view.get("canteen_ml", 1000)) >= 1000 or not view.supplies.values().any(func(item: Dictionary) -> bool: return item.type == "water" and int(item.quantity) > 0)
+        eat_button.disabled = int(condition.nutrition) >= LivingCampRules.MAXIMUM or not view.supplies.values().any(func(item: Dictionary) -> bool: return item.type == "coconut" and int(item.quantity) > 0)
+        fruit_button.disabled = int(condition.nutrition) >= LivingCampRules.MAXIMUM or not view.supplies.values().any(func(item: Dictionary) -> bool: return item.type == "fruit" and int(item.quantity) > 0)
+        water_button.text = "No reserve / full" if water_button.disabled else "Refill from reserve"
     if living and camp.local_host != null:
         var activity := camp.local_host.activity("tonsai", view.controlled)
+        drink_button.text = "Cancel fill · %ds" % ceili(float(activity.remaining) / 4) if activity.activity == "spring" and activity.stage == "occupied" else "Fill my canteen"
+        tribe_water_button.disabled = activity.stage != "waiting"
+        if not activity.get("water_result", {}).is_empty():
+            var result: Dictionary = activity.water_result
+            if int(result.get("completion", 0)) != _water_completion:
+                _water_completion = int(result.get("completion", 0))
+                action_message.text = "Refilled %d ml · Delivered %d ml" % [result.get("own_ml", 0), result.get("delivered_ml", 0)]
         rest_button.text = "Stop resting" if activity.stage == "occupied" and activity.activity == "shelter" else "Rest"
     if living:
         var calendar: Dictionary = view.calendar
         banner.text = "DAY %d · %02d:%02d · %s" % [view.day, int(calendar.seconds) / 3600, int(calendar.seconds) % 3600 / 60, str(calendar.period).capitalize()]
         stats.text = "Food %d   Water %d   Energy %d" % [condition.nutrition / LivingCampRules.SCALE, condition.hydration / LivingCampRules.SCALE, condition.energy / LivingCampRules.SCALE]
-        if condition_detail: stats.text += "   Health %d" % (condition.health / LivingCampRules.SCALE)
+        if int(view.get("canteen_ml", -1)) >= 0: stats.text += "   Canteen %d/1000 ml" % int(view.canteen_ml)
+        if condition_detail:
+            stats.text += "   Health %d" % (condition.health / LivingCampRules.SCALE)
+            if not view.get("contribution", {}).is_empty(): stats.text += "   Team %.1f" % (float(view.contribution.points_milli) / 1000)
         if _period != calendar.period:
             _period = calendar.period
             camp.terrain.set_sky_preset(TonsaiTerrain.SkyPreset.NIGHT if _period == "night" else TonsaiTerrain.SkyPreset.CLEAR)
