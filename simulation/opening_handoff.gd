@@ -302,7 +302,7 @@ static func valid(packet: Dictionary, config: Dictionary, runtime := false) -> b
                 var multiplier := 1000 if original.unit in ["kg", "litre"] else 1
                 if item is not Dictionary or item.get("type") != original.type or item.get("source") != original.source or item.get("acquired_quantity") != int(original.quantity) * multiplier: return false
             for id: String in items:
-                if not expected[tribe].has(id) and not id.begins_with("camp-") and not (packet.get("ruleset_version") == 4 and (id.begins_with("starting-") or id.begins_with("pool-"))): return false
+                if not expected[tribe].has(id) and not id.begins_with("camp-") and not (packet.get("ruleset_version", 0) >= 4 and (id.begins_with("starting-") or id.begins_with("pool-"))): return false
     # Legacy v2 allows only original instances with nonincreasing stock.
     for tribe: String in ([] if runtime else expected.keys()):
         var items: Variant = packet.tribal_inventory.get(tribe)
@@ -370,6 +370,8 @@ static func summary(items: Dictionary) -> String:
             var category: String = definitions[type].category
             var group := "Food" if category == "food" else ("Water" if category == "water" else ("Construction materials" if category in ["shelter", "fire"] else "Equipment"))
             groups[group].append("%s · %s %s" % [definitions[type].name, str(totals[type]), "L" if type == "water" else definitions[type].unit])
+    if totals.has("palm_frond"):
+        groups["Construction materials"].append("Palm frond · %s frond" % str(totals.palm_frond))
     if totals.has("offshore_fishing_reward"):
         groups.Equipment.append("Offshore fishing reward · %s package" % str(totals["offshore_fishing_reward"]))
     var lines: PackedStringArray = []

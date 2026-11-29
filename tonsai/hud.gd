@@ -36,6 +36,9 @@ var condition_detail := false
 var _water_completion := 0
 var _period := ""
 
+var gather_button: Button
+var place_button: Button
+
 func _ready() -> void:
     theme = IslandTheme.create()
     set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -95,6 +98,12 @@ func _ready() -> void:
     close_button = _button("Back to camp", camp.end_talk)
     stack.add_child(close_button)
     dialog.hide()
+    gather_button = _button("Gather", func() -> void: camp.gathering.perform(camp.gathering.context()))
+    place_button = _button("Place held item", func() -> void:
+        var place_view := camp.session.view("tonsai")
+        camp.gathering.perform({"operation":"place", "target":camp.gathering.held(place_view.controlled)}))
+    add_child(gather_button)
+    add_child(place_button)
     condition_button = _button("Condition", func() -> void: condition_detail = not condition_detail)
     rest_button = _button("Rest", func() -> void:
         var view_now := camp.session.view("tonsai")
@@ -122,6 +131,8 @@ func _layout() -> void:
     condition_button.position = safe.position + Vector2(0, 72)
     sip_button.position = condition_button.position + Vector2(157, 0)
     action_message.position = condition_button.position + Vector2(314, 10)
+    gather_button.position = safe.position + Vector2(0, 188)
+    place_button.position = safe.position + Vector2(230, 188)
     rest_button.position = safe.position + Vector2(0, 130)
     drink_button.position = rest_button.position
     eat_button.position = rest_button.position + Vector2(157, 0)
@@ -170,6 +181,11 @@ func refresh() -> void:
         banner.text = "DAY %d — CAMP PHASE" % int(view.day)
     var condition: Dictionary = view.get("condition", {})
     var living := not condition.is_empty()
+    var context: Dictionary = camp.gathering.context() if camp.gathering != null else {}
+    gather_button.visible = not context.is_empty() and not dialog.visible
+    gather_button.text = str(context.get("label", ""))
+    place_button.visible = not context.is_empty() and context.get("operation") in ["insert", "deposit", "unload"] and not dialog.visible and not camp.gathering.held(view.controlled).is_empty()
+
     condition_button.visible = living and not dialog.visible
     rest_button.visible = living and not dialog.visible and camp.player.position.distance_to(camp.destinations[&"shelter"]) <= SeasonSimulation.REACH
     drink_button.visible = living and not dialog.visible and camp.player.position.distance_to(camp.destinations[&"spring"]) <= SeasonSimulation.REACH
@@ -198,6 +214,9 @@ func refresh() -> void:
         banner.text = "DAY %d · %02d:%02d · %s" % [view.day, int(calendar.seconds) / 3600, int(calendar.seconds) % 3600 / 60, str(calendar.period).capitalize()]
         stats.text = "Food %d   Water %d   Energy %d" % [condition.nutrition / LivingCampRules.SCALE, condition.hydration / LivingCampRules.SCALE, condition.energy / LivingCampRules.SCALE]
         if int(view.get("canteen_ml", -1)) >= 0: stats.text += "   Canteen %d/1000 ml" % int(view.canteen_ml)
+        if camp.gathering != null:
+            var carry := camp.gathering.held(view.controlled)
+            if not carry.is_empty(): stats.text += "   Basket %d/12" % camp.gathering.basket_load(carry) if camp.gathering.projection.baskets.has(carry) else "   Carrying " + str(camp.gathering.projection.items[carry].type).replace("_"," ")
         if condition_detail:
             stats.text += "   Health %d" % (condition.health / LivingCampRules.SCALE)
             if not view.get("contribution", {}).is_empty(): stats.text += "   Team %.1f" % (float(view.contribution.points_milli) / 1000)
@@ -209,7 +228,8 @@ func refresh() -> void:
                 camp.terrain.sun.light_color = Color("#ffc18a")
     var person := camp.nearby()
     nearby_actor = person.contestant if is_instance_valid(person) else &""
-    run_button.text = "Run" if camp.player.run_toggled else "Walk"
+    run_button.text = "Carrying" if camp.player.carry_blocks_sprint else "Run" if camp.player.run_toggled else "Walk"
+    run_button.disabled = camp.player.carry_blocks_sprint
     run_button.visible = not camp.player.swimming() and not dialog.visible
     dive_button.visible = not dialog.visible and (camp.player.can_dive() or camp.player.dive_requested)
     dive_button.text = "Surface" if camp.player.dive_requested else "Dive"
@@ -233,7 +253,8 @@ func hide_dialog() -> void:
 
 func _toggle_run() -> void:
     camp.player.run_toggled = not camp.player.run_toggled
-    run_button.text = "Run" if camp.player.run_toggled else "Walk"
+    run_button.text = "Carrying" if camp.player.carry_blocks_sprint else "Run" if camp.player.run_toggled else "Walk"
+    run_button.disabled = camp.player.carry_blocks_sprint
     camp.remember_preference("run", camp.player.run_toggled)
 
 func _toggle_dive() -> void:

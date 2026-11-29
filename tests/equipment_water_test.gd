@@ -43,7 +43,7 @@ func request(sim: SeasonSimulation, kind: String, mode := "personal", site := "s
 func roundtrip(sim: SeasonSimulation) -> SeasonSimulation:
     var saved := SaveCodec.decode(SaveCodec.encode(sim.snapshot(), 1, 100))
     check(saved.status == "valid", "v4 codec valid")
-    return SeasonSimulation.restore(saved.state) if saved.status == "valid" else null
+    return SeasonSimulation.restore(saved.state, false) if saved.status == "valid" else null
 
 func water_acceptance() -> void:
     var cast := OpeningFixture.catalog()
@@ -52,7 +52,7 @@ func water_acceptance() -> void:
         var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config, cast).result(), config, cast)
         var sim := SeasonSimulation.new("a".repeat(32), "b".repeat(32), 42)
         sim.configure(config, cast)
-        check(sim.initialize_opening(packet), "fresh v4")
+        check(sim.initialize_opening(packet, 4), "fresh v4")
         check(sim.ruleset_version == 4 and sim.water_state.canteens.size() == 18 and sim.water_state.canteens.values().all(func(ml: int) -> bool: return ml == 1000), "eighteen full canteens")
         var twin := roundtrip(sim)
         check(twin != null and twin.snapshot() == sim.snapshot(), "exact v4 roundtrip")
@@ -201,7 +201,7 @@ func water_acceptance() -> void:
         old.advance("")
         var old_snapshot := old.snapshot()
         var upgraded := SeasonSimulation.restore(old_snapshot)
-        check(upgraded.ruleset_version == 4 and upgraded.conditions == old.conditions and upgraded.rng.state == old.rng.state and upgraded.calendar_seconds == old.calendar_seconds and upgraded.transaction_state == old.transaction_state, "v3 migration retains condition clock RNG ledger")
+        check(upgraded.ruleset_version == 5 and upgraded.conditions == old.conditions and upgraded.rng.state == old.rng.state and upgraded.calendar_seconds == old.calendar_seconds and upgraded.transaction_state == old.transaction_state, "v3 migration retains condition clock RNG ledger")
         check(upgraded.opening.tribal_inventory[own]["water-00"].quantity == 1 and upgraded.opening.opening_history == old.opening.opening_history, "legacy depletion and history preserved")
         check(roundtrip(upgraded) != null, "migrated v3 persists")
         var v2 := old_snapshot.duplicate(true)
@@ -209,11 +209,11 @@ func water_acceptance() -> void:
         v2.tribal_inventory = packet.tribal_inventory.duplicate(true)
         for key: String in ["calendar_seconds", "conditions", "transaction_state"]: v2.erase(key)
         var from_v2 := SeasonSimulation.restore(v2)
-        check(from_v2.ruleset_version == 4 and roundtrip(from_v2) != null, "authentic v2 migration through v3")
+        check(from_v2.ruleset_version == 5 and roundtrip(from_v2) != null, "authentic v2 migration through v3")
         var empty_packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config, cast, true, "unclaimed").result(), config, cast)
         var empty_sim := SeasonSimulation.new(sim.player_id, sim.season_id, 42)
         empty_sim.configure(config, cast)
-        check(empty_sim.initialize_opening(empty_packet) and empty_sim.opening.tribal_inventory.values().all(func(items: Dictionary) -> bool: return items.size() == 2), "empty cargo still gets baseline gear")
+        check(empty_sim.initialize_opening(empty_packet, 4) and empty_sim.opening.tribal_inventory.values().all(func(items: Dictionary) -> bool: return items.size() == 2), "empty cargo still gets baseline gear")
         check(roundtrip(empty_sim) != null, "empty cargo v4 persists")
         var provider := LocalSaveProvider.new(LocalDataStore.new("water-" + GameStateData.new_id()))
         check(provider.write(1, sim.snapshot(), 0).status == "valid", "v4 verified checkpoint")

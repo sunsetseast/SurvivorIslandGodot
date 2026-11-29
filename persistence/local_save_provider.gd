@@ -59,11 +59,26 @@ func _write(slot: int, state: Dictionary, expected_revision: int, replacement: b
                 or state.get("opening_history") != previous.state.get("opening_history") \
                 or state.get("initialization") != previous.state.get("initialization"):
             return {"status":"conflict"}
-    if not replacement and previous.status == "valid" and previous.state.get("ruleset_version") == 4 and state.get("ruleset_version") == 4:
+    if not replacement and previous.status == "valid" and previous.state.get("ruleset_version", 0) >= 4 and state.get("ruleset_version", 0) >= 4:
         if int(state.get("transaction_state", {}).get("sequence", -1)) < int(previous.state.transaction_state.sequence) or int(state.get("water_state", {}).get("completion", -1)) < int(previous.state.water_state.completion): return {"status":"conflict"}
+        for tribe: String in previous.state.tribal_inventory:
+            for instance: String in previous.state.tribal_inventory[tribe]:
+                var old_item: Dictionary = previous.state.tribal_inventory[tribe][instance]
+                if int(state.get("tribal_inventory", {}).get(tribe, {}).get(instance, {}).get("acquired_quantity", -1)) < int(old_item.acquired_quantity): return {"status":"conflict"}
         for actor: String in previous.state.water_state.statistics:
             for key: String in ["delivered_ml", "services", "points_milli"]:
                 if int(state.get("water_state", {}).get("statistics", {}).get(actor, {}).get(key, -1)) < int(previous.state.water_state.statistics[actor][key]): return {"status":"conflict"}
+    if not replacement and previous.status == "valid" and previous.state.get("ruleset_version") == 5:
+        var old: Dictionary = previous.state.gathering_state
+        var next: Dictionary = state.get("gathering_state", {})
+        if int(next.get("sequence", -1)) < int(old.sequence) or int(next.get("dawn", -1)) < int(old.dawn): return {"status":"conflict"}
+        for actor: String in old.statistics:
+            if int(next.get("statistics", {}).get(actor, {}).get("trips", -1)) < int(old.statistics[actor].trips): return {"status":"conflict"}
+            for field: String in ["gathered", "delivered"]:
+                for type: String in CampGathering.TYPES:
+                    if int(next.get("statistics", {}).get(actor, {}).get(field, {}).get(type, -1)) < int(old.statistics[actor][field][type]): return {"status":"conflict"}
+        for source: String in old.sources:
+            if int(next.get("sources", {}).get(source, {}).get("generation", -1)) < int(old.sources[source].generation): return {"status":"conflict"}
     var next_revision := expected_revision + 1
     var raw := SaveCodec.encode(state, next_revision, int(Time.get_unix_time_from_system()))
     if SaveCodec.decode(raw).status != "valid":
