@@ -10,7 +10,7 @@ func check(ok: bool, label: String) -> void:
 func saved(sim: SeasonSimulation) -> SeasonSimulation:
     var decoded := SaveCodec.decode(SaveCodec.encode(sim.snapshot(), 1, 100))
     check(decoded.status == "valid", "v3 codec accepts current state")
-    return SeasonSimulation.restore(decoded.state) if decoded.status == "valid" else null
+    return SeasonSimulation.restore(decoded.state, false) if decoded.status == "valid" else null
 
 func _initialize() -> void:
     var cast := OpeningFixture.catalog()
@@ -19,7 +19,7 @@ func _initialize() -> void:
         var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config, cast).result(), config, cast)
         var sim := SeasonSimulation.new("a".repeat(32), "b".repeat(32), 42)
         sim.configure(config, cast)
-        check(sim.initialize_opening(packet), "initialize Living Camp")
+        check(sim.initialize_opening(packet, 3), "initialize Living Camp")
         check(sim.conditions.size() == 18 and sim.ruleset_version == 3, "all eighteen conditions")
         var own: String = sim.roster["1"].tribe
         var energy: int = sim.conditions["1"].energy
@@ -94,6 +94,19 @@ func _initialize() -> void:
             var rebound := LocalGameSession.new(performing_save, performing_save.player_id)
             rebound.bind_physical_location("tonsai")
             check(performing_save.camps.tonsai.people[traveler].stage == "travel", "restored physical work requires arrival again")
+        camp.interrupt(traveler, sim.tick)
+        for worker: String in camp.people:
+            if camp.people[worker].activity == "work": camp.interrupt(worker, sim.tick)
+        camp._reserve(traveler, "work", sim.tick)
+        check(sim.observe_travel("tonsai", traveler, "work", true), "strenuous work arrives")
+        camp.people[traveler].deadline = sim.tick + 7
+        var work_save := saved(sim)
+        if work_save != null:
+            var work_session := LocalGameSession.new(work_save, work_save.player_id)
+            work_session.bind_physical_location("tonsai")
+            check(work_session.report_travel(traveler, "work", true), "restored strenuous arrival")
+            check(work_save.camps.tonsai.people[traveler].deadline == work_save.tick + 7, "restored strenuous duration retained")
+        camp.interrupt(traveler, sim.tick)
         var after_consumption := saved(sim)
         check(after_consumption != null and after_consumption.snapshot() == sim.snapshot(), "consumption ledger restored")
         check(not sim.resource_transaction("1", own, seq, "consume", {"instance":"coconut-00", "quantity":1}), "stale replay after persistence")
@@ -107,7 +120,7 @@ func _initialize() -> void:
         for old_camp: CampSimulation in legacy.camps.values(): old_camp.objects = {"fire":{"lit":false, "construction_level":0}, "shelter":{"construction_level":0}}
         legacy.tick = 5100
         legacy.revision = 5100
-        var upgraded := SeasonSimulation.restore(legacy.snapshot())
+        var upgraded := SeasonSimulation.restore(legacy.snapshot(), false)
         check(upgraded.ruleset_version == 3 and upgraded.day() == 3 and upgraded.calendar_seconds == 79200 + 86400 + 10800, "v2 day and fractional progress migration")
         check(upgraded.opening.opening_history == packet.opening_history, "immutable opening history retained")
         var continued := saved(upgraded)
@@ -151,11 +164,11 @@ func _initialize() -> void:
             if style == "provider": check(counts.work > counts.shore, "provider drive changes behavior")
             if style == "exhausted": check(counts.shelter == 50, "exhausted priority")
             if style == "low_work": check(counts.work < 25, "low work preference")
-            var world := SeasonSimulation.restore(upgraded.snapshot())
+            var world := SeasonSimulation.restore(upgraded.snapshot(), false)
             for id: String in world.roster:
                 world._profiles[id] = drives.duplicate(true)
                 world.conditions[id] = condition.duplicate(true)
-            var twin := SeasonSimulation.restore(world.snapshot())
+            var twin := SeasonSimulation.restore(world.snapshot(), false)
             for id: String in twin.roster: twin._profiles[id] = drives.duplicate(true)
             for step in 400:
                 world.advance("")

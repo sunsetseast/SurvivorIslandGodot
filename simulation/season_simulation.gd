@@ -14,6 +14,7 @@ var ruleset_version := 1
 var opening: Dictionary = {}
 var calendar_seconds := 0
 var conditions: Dictionary = {}
+var water_state: Dictionary = {}
 var transaction_state := {"sequence":0}
 var _profiles: Dictionary = {}
 var season_id: String
@@ -44,36 +45,63 @@ func advance_locations(physical_locations: Array[String]) -> void:
         return
     tick += 1
     revision += 1
-    if ruleset_version == 3: calendar_seconds += LivingCampRules.STEP_SECONDS
+    if ruleset_version >= 3: calendar_seconds += LivingCampRules.STEP_SECONDS
+    if ruleset_version == 4:
+        for stats: Dictionary in water_state.statistics.values():
+            if stats.day != day():
+                stats.day = day()
+                stats.daily_milli = 0
     for id: String in roster:
         var person: Dictionary = roster[id]
         if person.status != "active": continue
         var camp := camps[person.location]
         var activity: Dictionary = camp.people[id]
-        if ruleset_version == 3:
+        if activity.get("needs_presence", false): continue
+        if ruleset_version >= 3:
             LivingCampRules.advance(conditions[id], LivingCampRules.effort(activity.activity, activity.stage))
+        var water_mode := str(activity.get("water_mode", "personal"))
+        if ruleset_version == 4 and activity.stage == "waiting" and tick >= int(activity.deadline) and person.controller == "ai":
+            if int(conditions[id].hydration) <= 75 * LivingCampRules.SCALE and not camp.conversations.values().has(id):
+                drink_canteen(id)
         var previous: String = activity.activity
         var traveling: bool = activity.stage == "travel"
+        var resuming: bool = activity.has("remaining")
         var performing: bool = activity.stage == "occupied"
-        if ruleset_version == 3 and activity.stage == "waiting" and tick >= int(activity.deadline):
+        if ruleset_version >= 3 and activity.stage == "waiting" and tick >= int(activity.deadline):
             _profiles[id]["food_available"] = opening.tribal_inventory[person.tribe].values().any(func(item: Dictionary) -> bool: return item.type in ["coconut", "fruit"] and int(item.quantity) > 0)
-        if person.controller == "ai" or ruleset_version == 3 and performing:
+        if ruleset_version == 4:
+            _profiles[id]["water_available"] = PersonalWater.needed(water_state, roster, id, "personal") or PersonalWater.needed(water_state, roster, id, "tribal")
+            _profiles[id]["canteen_ml"] = water_state.canteens[id]
+        if person.controller == "ai" or ruleset_version >= 3 and performing:
             camp.schedule(id, tick, physical_locations.has(person.location), rng, conditions.get(id, {}), _profiles.get(id, {}))
-        if ruleset_version == 3 and traveling and activity.stage == "occupied" and activity.activity in ["work", "fire", "trail"]:
+        if ruleset_version == 4 and previous != "spring" and activity.activity == "spring" and not activity.has("water_mode"):
+            var mode := "tribal" if PersonalWater.needed(water_state, roster, id, "tribal") and rng.randf() < float(_profiles[id].work) * .75 else "personal"
+            if not _water_activity(id, mode): camp.interrupt(id, tick)
+        if ruleset_version >= 3 and not resuming and traveling and activity.stage == "occupied" and activity.activity in ["work", "fire", "trail"]:
             activity.deadline = tick + ceili(float(LivingCampRules.DURATION[activity.activity]) / LivingCampRules.efficiency(conditions[id]))
-        if ruleset_version == 3 and performing and activity.stage == "waiting":
-            if previous == "spring": recover(id, "water", true)
+        if ruleset_version >= 3 and performing and activity.stage == "waiting":
+            if previous == "spring":
+                if ruleset_version == 4:
+                    var result := PersonalWater.complete(water_state, roster, id, water_mode, tick, day())
+                    if person.controller == "human": activity["water_result"] = result
+                else: recover(id, "water", true)
             elif previous == "shore" and conditions[id].nutrition < 85 * LivingCampRules.SCALE:
                 if not recover(id, "coconut"): recover(id, "fruit")
+
+    reconcile_equipment()
 
 func observe_travel(location: String, id: String, activity: String, arrived: bool) -> bool:
     var person: Dictionary = roster.get(id, {})
     if person.get("controller") != "ai" or person.get("location") != location or person.get("status") != "active":
         return false
     var camp := camps[location]
+    var resuming: bool = camp.people[id].has("remaining")
     var changed := camp.arrived(id, activity, tick, rng) if arrived else camp.travel_failed(id, activity, tick)
-    if changed and arrived and ruleset_version == 3 and activity in ["work", "fire", "trail"]:
+    if changed and arrived and not resuming and ruleset_version >= 3 and activity in ["work", "fire", "trail"]:
         camp.people[id].deadline = tick + ceili(float(LivingCampRules.DURATION[activity]) / LivingCampRules.efficiency(conditions[id]))
+    if changed and arrived and ruleset_version == 4 and activity == "spring":
+        camp.people[id].deadline = tick + (int(camp.people[id].get("water_ticks", 16)) if not resuming else maxi(1, int(camp.people[id].deadline) - tick))
+    reconcile_equipment()
     revision += int(changed)
     return changed
 
@@ -87,7 +115,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
     var receipt_key: String = actor + ":" + id
     if _receipts.has(receipt_key):
         return _receipts[receipt_key].duplicate(true)
-    if ruleset_version == 3 and str(request.get("kind", "")).begins_with("camp."):
+    if ruleset_version >= 3 and str(request.get("kind", "")).begins_with("camp."):
         return _camp_command(actor, request, observation)
     var target: Variant = request.get("target")
     var camp := camps[roster[actor].location]
@@ -103,7 +131,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
                     or not GameStateData.number(observation.get("distance"), 0, REACH) \
                     or observation.get("accessible") != true:
                 return _result(id, false, "unavailable")
-            if ruleset_version == 3:
+            if ruleset_version >= 3:
                 camp.interrupt(actor, tick)
                 camp.interrupt(target, tick)
             camp.conversations[actor] = target
@@ -124,6 +152,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
             event = {"type": "conversation_closed", "with": target}
         _:
             return _result(id, false, "unknown_command")
+    reconcile_equipment()
     revision += 1
     var result := _result(id, true, "", event)
     _receipts[receipt_key] = result.duplicate(true)
@@ -153,9 +182,11 @@ func project(principal: String, location: String, include_knowledge := true) -> 
         "phase": "camp", "cast": cast, "objects": camp.objects.duplicate(true),
         "controlled": actor, "pose": pose.duplicate(true),
         "knowledge": camp.people[actor].journal.duplicate(true) if include_knowledge else [],
-        "tribe":roster[actor].tribe, "tribe_name":tribe_name, "tribe_color":tribe_color, "supplies":opening.get("tribal_inventory", {}).get(roster[actor].tribe, {}).duplicate(true),
-        "marooning_season":ruleset_version >= 2, "calendar":LivingCampRules.calendar(calendar_seconds) if ruleset_version == 3 else {},
-        "condition":conditions.get(actor, {}).duplicate(true)}
+        "tribe":roster[actor].tribe, "tribe_name":tribe_name, "tribe_color":tribe_color, "supplies":camp_supplies(actor),
+        "marooning_season":ruleset_version >= 2, "calendar":LivingCampRules.calendar(calendar_seconds) if ruleset_version >= 3 else {},
+        "condition":conditions.get(actor, {}).duplicate(true),
+        "canteen_ml":water_state.get("canteens", {}).get(actor, -1),
+        "contribution":water_state.get("statistics", {}).get(actor, {}).duplicate(true)}
 
 func contestant_for(principal: String) -> String:
     if not principal.is_empty():
@@ -166,7 +197,7 @@ func contestant_for(principal: String) -> String:
     return ""
 
 func day() -> int:
-    return int(LivingCampRules.calendar(calendar_seconds).day) if ruleset_version == 3 else floori(float(tick) / TICKS_PER_DAY) + 1
+    return int(LivingCampRules.calendar(calendar_seconds).day) if ruleset_version >= 3 else floori(float(tick) / TICKS_PER_DAY) + 1
 
 func snapshot() -> Dictionary:
     var world := {}
@@ -181,11 +212,12 @@ func snapshot() -> Dictionary:
         result["configuration"] = configuration.duplicate(true)
     if ruleset_version >= 2:
         result.merge(opening.duplicate(true))
-    if ruleset_version == 3:
+    if ruleset_version >= 3:
         result.merge({"calendar_seconds":calendar_seconds, "conditions":conditions.duplicate(true), "transaction_state":transaction_state.duplicate(true)})
+    if ruleset_version == 4: result["water_state"] = water_state.duplicate(true)
     return result
 
-static func restore(data: Dictionary) -> SeasonSimulation:
+static func restore(data: Dictionary, upgrade := true) -> SeasonSimulation:
     var sim := SeasonSimulation.new(data.player_id, data.season_id, int(data.seed))
     if data.get("ruleset") == SurvivorSeasonConfiguration.RULESET:
         sim.configure(data.configuration, SurvivorContestantCatalog.new())
@@ -200,7 +232,7 @@ static func restore(data: Dictionary) -> SeasonSimulation:
     sim.revision = int(data.revision)
     sim.pose = data.pose.duplicate(true)
     sim.rng.state = int(data.rng_state)
-    if sim.ruleset_version == 3:
+    if sim.ruleset_version >= 3:
         sim.calendar_seconds = int(data.calendar_seconds)
         sim.conditions = data.conditions.duplicate(true)
         sim.transaction_state = data.transaction_state.duplicate(true)
@@ -213,7 +245,11 @@ static func restore(data: Dictionary) -> SeasonSimulation:
                 ordered[id] = saved.people[id]
             saved.people = ordered
         sim.camps[location].restore(saved)
+    if sim.ruleset_version == 4:
+        sim.water_state = data.water_state.duplicate(true)
+        for camp: CampSimulation in sim.camps.values(): camp.equipment_reservations = sim.water_state.reservations
     if sim.ruleset_version == 2: sim.upgrade_living()
+    if upgrade and sim.ruleset_version == 3: sim.upgrade_equipment_water()
     return sim
 
 func tribe_locations() -> Dictionary:
@@ -233,7 +269,7 @@ func configure(config: Dictionary, catalog: SurvivorContestantCatalog) -> void:
     for id: String in roster:
         camps[roster[id].location].add(id, "")
 
-func initialize_opening(packet: Dictionary) -> bool:
+func initialize_opening(packet: Dictionary, version := 4) -> bool:
     if configuration.is_empty() or not opening.is_empty() or tick != 0 or revision != 0 or not SurvivorOpeningHandoff.valid(packet, configuration):
         return false
     opening = packet.duplicate(true)
@@ -246,6 +282,7 @@ func initialize_opening(packet: Dictionary) -> bool:
     camp_rng.seed = ("survivor:camp-v1:" + configuration.seed).sha256_text().left(15).hex_to_int()
     rng.state = camp_rng.state
     upgrade_living()
+    if version == 4: upgrade_equipment_water()
     return true
 
 func _enable_camps() -> void:
@@ -274,13 +311,17 @@ func upgrade_living() -> void:
                 camp.reservations[activity].append(id)
 
 func resource_transaction(actor: String, tribe: String, sequence: int, operation: String, args: Dictionary) -> bool:
-    if ruleset_version != 3 or not roster.has(actor) or roster[actor].tribe != tribe or roster[actor].status != "active": return false
-    var ok := CampResources.transact(opening.tribal_inventory, transaction_state, season_id, tribe, sequence, operation, args)
+    if ruleset_version < 3 or not roster.has(actor) or roster[actor].tribe != tribe or roster[actor].status != "active": return false
+    if ruleset_version == 4 and opening.tribal_inventory[tribe].get(str(args.get("instance", "")), {}).get("type") == "water": return false
+    var ok := CampResources.transact(opening.tribal_inventory, transaction_state, season_id, tribe, sequence, operation, args, ruleset_version == 4)
     if ok: revision += 1
     return ok
 
 func recover(actor: String, type: String, at_well := false) -> bool:
     if type not in ["water", "coconut", "fruit"]: return false
+    if ruleset_version == 4:
+        if type == "water": return drink_canteen(actor) > 0
+        if int(conditions[actor].nutrition) >= LivingCampRules.MAXIMUM: return false
     var tribe: String = roster[actor].tribe
     var amount := 250 if type == "water" else 1
     var supplied := false
@@ -301,17 +342,84 @@ func _camp_command(actor: String, request: Dictionary, observation: Dictionary) 
     var kind: String = request.kind
     var site := str(request.get("site", ""))
     var ok := false
-    if kind == "camp.stop":
+    var before_water := int(water_state.canteens[actor]) if ruleset_version == 4 else 0
+    if camp.conversations.has(actor): return _result(request.id, false, "unavailable")
+    if kind == "camp.drink" and ruleset_version == 4:
+        if observation.get("location") == roster[actor].location and observation.get("safe_land") == true:
+            ok = drink_canteen(actor) > 0
+    elif kind == "camp.stop":
         camp.interrupt(actor, tick)
         ok = true
     elif observation.get("location") == roster[actor].location and observation.get("site") == site and observation.get("accessible") == true and GameStateData.number(observation.get("distance"), 0, REACH):
         if kind == "camp.start" and site in ["shelter", "spring"]:
-            ok = camp.start(actor, site, tick, rng)
+            if ruleset_version == 4 and site == "spring":
+                var mode := str(request.get("mode", "personal"))
+                if camp.people[actor].stage == "waiting" and camp.available(site) and PersonalWater.needed(water_state, roster, actor, mode):
+                    ok = camp.start(actor, site, tick, rng)
+                    if ok: _water_activity(actor, mode)
+            else: ok = camp.start(actor, site, tick, rng)
         elif kind == "camp.consume" and site == "shelter":
-            ok = recover(actor, str(request.get("resource", "")))
-    var result := _result(request.id, ok, "" if ok else "unavailable", {"type":"camp_action"})
+            if ruleset_version == 4 and request.get("resource") == "water": ok = false
+            else: ok = recover(actor, str(request.get("resource", "")))
+    reconcile_equipment()
+    if ok: revision += 1
+    var water_delta := int(water_state.canteens[actor]) - before_water if ruleset_version == 4 else 0
+    var result := _result(request.id, ok, "" if ok else "unavailable", {"type":"camp_action", "water_ml":water_delta})
     if ok:
-        revision += 1
         _receipts[actor + ":" + request.id] = result.duplicate(true)
         if _receipts.size() > CampSimulation.MAX_RECORDS: _receipts.erase(_receipts.keys().front())
     return result
+
+func upgrade_equipment_water() -> void:
+    if ruleset_version != 3: return
+    CampResources.consolidate(opening.tribal_inventory, season_id)
+    CampResources.initialize_equipment(opening.tribal_inventory)
+    water_state = PersonalWater.initial(roster)
+    for actor: String in roster: water_state.statistics[actor].day = day()
+    # Old spring work is cancelled without water or credit; other work is retained.
+    for camp: CampSimulation in camps.values():
+        for actor: String in camp.people:
+            if camp.people[actor].activity == "spring": camp.interrupt(actor, tick)
+    ruleset_version = 4
+    for camp: CampSimulation in camps.values(): camp.equipment_reservations = water_state.reservations
+
+func _water_activity(actor: String, mode: String) -> bool:
+    if not PersonalWater.needed(water_state, roster, actor, mode): return false
+    var person: Dictionary = camps[roster[actor].location].people[actor]
+    person["water_mode"] = mode
+    person["water_ticks"] = 16 if mode == "personal" else 48 if PersonalWater.members(roster, actor).size() <= 6 else 64
+    if person.stage == "occupied": person.deadline = tick + int(person.water_ticks)
+    return true
+
+func drink_canteen(actor: String) -> int:
+    if ruleset_version != 4 or not roster.has(actor) or roster[actor].status != "active": return 0
+    var amount := PersonalWater.drink(water_state, conditions, actor)
+    if amount > 0: revision += 1
+    return amount
+
+func reserve_equipment(actor: String, instance: String, unit_index: int) -> bool:
+    if ruleset_version != 4 or not roster.has(actor) or roster[actor].status != "active" or water_state.reservations.has(actor): return false
+    var person: Dictionary = camps[roster[actor].location].people[actor]
+    # Only purposeful existing work can hold a tool. Future tasks add explicit mappings.
+    if person.activity != "work" or person.stage not in ["travel", "occupied"]: return false
+    var item: Dictionary = opening.tribal_inventory[roster[actor].tribe].get(instance, {})
+    if item.is_empty() or item.type not in ["machete", "tools"] or unit_index < 0 or unit_index >= int(item.quantity): return false
+    for reservation: Dictionary in water_state.reservations.values():
+        if reservation.instance == instance and reservation.unit_index == unit_index: return false
+    water_state.reservations[actor] = {"actor":actor, "tribe":roster[actor].tribe, "activity":person.activity, "instance":instance, "unit_index":unit_index}
+    revision += 1
+    return true
+
+func reconcile_equipment() -> void:
+    if ruleset_version != 4: return
+    for actor: String in water_state.reservations.keys():
+        var person: Dictionary = camps[roster[actor].location].people[actor]
+        if roster[actor].status != "active" or person.stage == "waiting" or person.activity != water_state.reservations[actor].activity:
+            water_state.reservations.erase(actor)
+
+func camp_supplies(actor: String) -> Dictionary:
+    var items: Dictionary = opening.get("tribal_inventory", {}).get(roster[actor].tribe, {}).duplicate(true)
+    if ruleset_version == 4:
+        for id: String in items.keys():
+            if items[id].type == "water": items.erase(id)
+    return items

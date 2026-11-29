@@ -54,7 +54,7 @@ func run() -> void:
                 print("CONCURRENT_PHYSICAL ",count_value," t=",preview.session.elapsed," actors=",actors)
                 for tribe: String in preview.session.race.rafts:
                     var raft: Dictionary=preview.session.race.rafts[tribe]
-                    print("VESSEL ",tribe," ",raft.state," ",raft.position," crew=",raft.crew," waypoints=",raft.waypoints," blocked=",raft.blocked_seconds)
+                    print("VESSEL ",tribe," ",raft.state," ",raft.position," crew=",raft.crew," waypoints=",raft.waypoints," blocked=",raft.blocked_seconds," repaths=",raft.repaths," dock_repaths=",raft.get("dock_repaths",0))
             if preview.session.state==MarooningSession.State.COMPLETE: break
         print("CONCURRENT_RESULT ",count_value," time=",preview.session.elapsed," reward=",preview.session.race.reward)
         if not OS.get_environment("MAROONING_CAPTURE_DIR").is_empty():

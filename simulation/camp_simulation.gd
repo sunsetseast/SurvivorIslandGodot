@@ -21,6 +21,7 @@ const REPLIES := {
 const MAX_RECORDS := 500
 
 var living := false
+var equipment_reservations: Dictionary = {}
 var people: Dictionary = {}
 var reservations: Dictionary = {}
 var objects := {"fire": {"lit": true}}
@@ -48,7 +49,7 @@ func arrived(id: String, activity: String, tick: int, rng: RandomNumberGenerator
     if person.activity != activity or person.stage != "travel" or conversations.values().has(id):
         return false
     person.stage = "occupied"
-    person.deadline = tick + (int(LivingCampRules.DURATION[activity]) if living else rng.randi_range(44, 112))
+    person.deadline = tick + (int(person.get("water_ticks", LivingCampRules.DURATION[activity])) if living else rng.randi_range(44, 112))
     if living: person.site = activity
     if living and person.has("remaining"):
         person.deadline = tick + int(person.remaining)
@@ -71,7 +72,11 @@ func _release(id: String, tick: int) -> void:
         person.last_activity = person.activity
     else:
         reservations.erase(person.activity)
+    equipment_reservations.erase(id)
     person.erase("remaining")
+    person.erase("needs_presence")
+    person.erase("water_mode")
+    person.erase("water_ticks")
     person.activity = ""
     person.stage = "waiting"
     person.deadline = tick + 5
@@ -87,7 +92,7 @@ func schedule(id: String, tick: int, physical: bool, rng: RandomNumberGenerator,
         "waiting":
             var choices: Array[String] = []
             for activity: String in ACTIVITIES:
-                if available(activity):
+                if available(activity) and (activity != "spring" or profile.get("water_available", true)):
                     choices.append(activity)
             if not choices.is_empty():
                 var selected: String = LivingCampRules.choose(person, condition, profile, choices, rng) if living else choices[rng.randi_range(0, choices.size() - 1)]

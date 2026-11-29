@@ -279,9 +279,10 @@ func _physics_process(delta: float) -> void:
     if not loaded:
         return
     if local_host != null:
-        var view := session.view("tonsai")
-        if not view.get("condition", {}).is_empty():
-            var activity := local_host.activity("tonsai", view.controlled)
+        var activity := local_host.controlled_activity()
+        if not activity.is_empty():
+            var current_site := str(activity.activity)
+            local_host.reconcile_player_presence(current_site, destinations.has(StringName(current_site)) and player.position.distance_to(destinations.get(StringName(current_site), Vector3.ZERO)) <= SeasonSimulation.REACH and not player.swimming())
             if activity.stage == "occupied":
                 var site := str(activity.activity)
                 if not destinations.has(StringName(site)) or player.position.distance_to(destinations[StringName(site)]) > SeasonSimulation.REACH:
@@ -391,7 +392,16 @@ func _capture(values: Array) -> void:
 func living_action(kind: String, site: String, resource := "") -> Dictionary:
     if local_host == null: return {}
     var view := session.view("tonsai")
-    if not destinations.has(StringName(site)): return {}
-    local_host.observe_site(site, player.position.distance_to(destinations[StringName(site)]), true)
-    return session.submit({"id":GameStateData.new_id(), "actor":view.controlled, "kind":kind,
-        "site":site, "resource":resource, "expected_revision":view.revision})
+    if kind == "camp.drink":
+        local_host.observe_safe_land(not player.swimming() and not player.dive_requested and not player.locked and not is_instance_valid(partner))
+    else:
+        if not destinations.has(StringName(site)): return {}
+        local_host.observe_site(site, player.position.distance_to(destinations[StringName(site)]), not player.locked and not player.swimming() and not is_instance_valid(partner))
+    var result := session.submit({"id":GameStateData.new_id(), "actor":view.controlled, "kind":kind,
+        "site":site, "resource":resource, "mode":resource if site == "spring" and not resource.is_empty() else "personal", "expected_revision":view.revision})
+    if hud != null:
+        var water_ml := int(result.get("event", {}).get("water_ml", 0))
+        hud.action_message.text = "Unavailable here or no current need"
+        if result.get("ok", false):
+            hud.action_message.text = "Drank %d ml" % -water_ml if water_ml < 0 else "Refilled %d ml" % water_ml if water_ml > 0 else "Cancelled" if kind == "camp.stop" else "Action started"
+    return result
