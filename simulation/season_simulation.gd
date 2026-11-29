@@ -16,6 +16,7 @@ var calendar_seconds := 0
 var conditions: Dictionary = {}
 var water_state: Dictionary = {}
 var gathering_state: Dictionary = {}
+var social_state: Dictionary = {}
 var transaction_state := {"sequence":0}
 var _profiles: Dictionary = {}
 var season_id: String
@@ -46,7 +47,7 @@ func advance_locations(physical_locations: Array[String]) -> void:
         return
     if ruleset_version >= 5:
         CampGathering.dawn(gathering_state, day(), roster)
-        if ruleset_version == 6:
+        if ruleset_version >= 6:
             CampHarvesting.advance(gathering_state,tick+1,day())
             for actor: String in roster:
                 var urgent: bool = roster[actor].status!="active" or int(conditions[actor].energy)<25*LivingCampRules.SCALE or int(conditions[actor].hydration)<25*LivingCampRules.SCALE
@@ -64,7 +65,7 @@ func advance_locations(physical_locations: Array[String]) -> void:
             if tick + 1 >= int(a.deadline):
                 CampGathering.complete(gathering_state, roster, actor, tick + 1, day(), opening.tribal_inventory, transaction_state, season_id)
                 gathering_state.routes.erase(actor)
-                if ruleset_version==6 and roster[actor].controller=="ai": camps[roster[actor].location].people[actor].deadline=tick+1
+                if ruleset_version>=6 and roster[actor].controller=="ai": camps[roster[actor].location].people[actor].deadline=tick+1
     tick += 1
     revision += 1
     if ruleset_version >= 3: calendar_seconds += LivingCampRules.STEP_SECONDS
@@ -91,7 +92,7 @@ func advance_locations(physical_locations: Array[String]) -> void:
             LivingCampRules.advance(conditions[id], "light" if route.stage == "travel" else "strenuous")
             if route.stage == "travel":
                 if not physical_locations.has(person.location) and tick >= int(route.deadline):
-                    GatheringJobs.arrived(gathering_state, roster, id, route.position, true, tick, water_state.reservations,CampHarvesting.cadence(person.get("attributes",{}),conditions[id]) if ruleset_version==6 else CampHarvesting.CADENCE,true)
+                    GatheringJobs.arrived(gathering_state, roster, id, route.position, true, tick, water_state.reservations,CampHarvesting.cadence(person.get("attributes",{}),conditions[id]) if ruleset_version>=6 else CampHarvesting.CADENCE,true)
                 elif tick > int(route.deadline) + 240:
                     gathering_state.routes.erase(id)
                     camp.people[id].deadline = tick + 20
@@ -292,6 +293,7 @@ func snapshot() -> Dictionary:
         result.merge({"calendar_seconds":calendar_seconds, "conditions":conditions.duplicate(true), "transaction_state":transaction_state.duplicate(true)})
     if ruleset_version >= 4: result["water_state"] = water_state.duplicate(true)
     if ruleset_version >= 5: result["gathering_state"] = SurvivorContestantCatalog._integers(gathering_state)
+    if ruleset_version >= 7: result["social_state"] = social_state.duplicate(true)
     return result
 
 static func restore(data: Dictionary, upgrade := true, target_version := 6) -> SeasonSimulation:
@@ -330,6 +332,8 @@ static func restore(data: Dictionary, upgrade := true, target_version := 6) -> S
     if sim.ruleset_version >= 5: sim.gathering_state = data.gathering_state.duplicate(true)
     if upgrade and sim.ruleset_version == 4: sim.upgrade_gathering()
     if upgrade and target_version>=6 and sim.ruleset_version==5: sim.upgrade_harvesting()
+    if sim.ruleset_version >= 7: sim.social_state = data.social_state.duplicate(true)
+    if upgrade and target_version>=7 and sim.ruleset_version==6: sim.upgrade_social()
     return sim
 
 func tribe_locations() -> Dictionary:
@@ -365,6 +369,7 @@ func initialize_opening(packet: Dictionary, version := 6) -> bool:
     if version >= 4: upgrade_equipment_water()
     if version >= 5: upgrade_gathering()
     if version >= 6: upgrade_harvesting()
+    if version >= 7: upgrade_social()
     return true
 
 func _enable_camps() -> void:
@@ -400,7 +405,7 @@ func resource_transaction(actor: String, tribe: String, sequence: int, operation
     if ruleset_version >= 5 and operation == "acquire": return false
     if ruleset_version < 3 or not roster.has(actor) or roster[actor].tribe != tribe or roster[actor].status != "active": return false
     if ruleset_version >= 4 and opening.tribal_inventory[tribe].get(str(args.get("instance", "")), {}).get("type") == "water": return false
-    if ruleset_version == 6 and opening.tribal_inventory[tribe].get(str(args.get("instance", "")), {}).get("type") == "machete": return false
+    if ruleset_version >= 6 and opening.tribal_inventory[tribe].get(str(args.get("instance", "")), {}).get("type") == "machete": return false
     var ok := CampResources.transact(opening.tribal_inventory, transaction_state, season_id, tribe, sequence, operation, args, ruleset_version >= 4, ruleset_version >= 5)
     if ok: revision += 1
     return ok
@@ -492,7 +497,7 @@ func reserve_equipment(actor: String, instance: String, unit_index: int) -> bool
     # Only purposeful existing work can hold a tool. Future tasks add explicit mappings.
     if person.activity != "work" or person.stage not in ["travel", "occupied"]: return false
     var item: Dictionary = opening.tribal_inventory[roster[actor].tribe].get(instance, {})
-    if ruleset_version == 6 and item.get("type")=="machete": return false
+    if ruleset_version >= 6 and item.get("type")=="machete": return false
     if item.is_empty() or item.type not in ["machete", "tools"] or unit_index < 0 or unit_index >= int(item.quantity): return false
     for reservation: Dictionary in water_state.reservations.values():
         if reservation.instance == instance and reservation.unit_index == unit_index: return false
@@ -533,7 +538,7 @@ func gathering_command(actor: String, request: Dictionary, observation: Dictiona
         CampGathering.cancel(gathering_state, actor)
         ok = true
     elif camp.people[actor].stage == "waiting":
-        ok = CampGathering.begin(gathering_state, roster, actor, operation, str(request.get("target", "")), observation, tick, water_state.reservations,CampHarvesting.cadence(roster[actor].get("attributes",{}),conditions[actor]) if ruleset_version==6 else CampHarvesting.CADENCE)
+        ok = CampGathering.begin(gathering_state, roster, actor, operation, str(request.get("target", "")), observation, tick, water_state.reservations,CampHarvesting.cadence(roster[actor].get("attributes",{}),conditions[actor]) if ruleset_version>=6 else CampHarvesting.CADENCE)
     if ok: revision += 1
     return _result(request.id, ok, "" if ok else "unavailable", {"type":"gathering_action"})
 
@@ -544,7 +549,7 @@ func gathering_projection(actor: String) -> Dictionary:
         for id: String in gathering_state[field]:
             if gathering_state[field][id].tribe == roster[actor].tribe:
                 result[field][id] = gathering_state[field][id].duplicate(true)
-    if ruleset_version == 6:
+    if ruleset_version >= 6:
         result.statistics["labor"]=gathering_state.harvesting.labor[actor].duplicate(true)
         result.statistics["production"]=gathering_state.harvesting.production[actor].duplicate(true)
         for field: String in ["tools","sources"]:
@@ -571,3 +576,11 @@ func upgrade_harvesting() -> void:
             water_state.reservations.erase(actor)
             camps[roster[actor].location].interrupt(actor,tick)
     ruleset_version=6
+
+func social_cursors() -> Dictionary:
+    return {"harvest":int(gathering_state.harvesting.sequence),"delivery":int(gathering_state.sequence),"water":int(water_state.completion)}
+
+func upgrade_social() -> void:
+    if ruleset_version!=6: return
+    social_state=SocialState.initial(roster,tick,social_cursors())
+    ruleset_version=7

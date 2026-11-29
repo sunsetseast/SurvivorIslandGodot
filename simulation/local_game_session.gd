@@ -158,7 +158,7 @@ func report_gathering_arrival(actor: String, position: Array, safe: bool, arrive
         if tool!="": state.routes[actor]=GatheringJobs.job("tool.return",tool,CampGathering.STOCKPILE,state.positions[actor],_simulation.tick,.95)
         _simulation.revision+=1
         return false
-    return GatheringJobs.arrived(_simulation.gathering_state,_simulation.roster,actor,position,safe,_simulation.tick,_simulation.water_state.reservations,CampHarvesting.cadence(_simulation.roster[actor].get("attributes",{}),_simulation.conditions[actor]) if _simulation.ruleset_version==6 else CampHarvesting.CADENCE,landing_clear)
+    return GatheringJobs.arrived(_simulation.gathering_state,_simulation.roster,actor,position,safe,_simulation.tick,_simulation.water_state.reservations,CampHarvesting.cadence(_simulation.roster[actor].get("attributes",{}),_simulation.conditions[actor]) if _simulation.ruleset_version>=6 else CampHarvesting.CADENCE,landing_clear)
 
 func release_unsafe_gathering_load(actor: String) -> bool:
     if _simulation.ruleset_version<5 or not _simulation.roster.has(actor) or _simulation.roster[actor].location!=_physical_location: return false
