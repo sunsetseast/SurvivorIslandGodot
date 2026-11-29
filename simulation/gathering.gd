@@ -265,7 +265,7 @@ static func valid(s: Variant, roster: Dictionary, inventory: Dictionary, day: in
         var a: Variant = s.actions[actor]
         if not roster.has(actor) or a is not Dictionary or a.size() != 5 or not point(a.get("position")) or not GameStateData.integer(a.get("deadline"), tick, tick + 5) or a.get("held") != held(s, actor) or target(s, str(a.get("target"))).is_empty(): return false
         if a.get("operation") not in ["pickup", "place", "insert", "deposit", "unload"]: return false
-        var trial := s.duplicate(true)
+        var trial: Dictionary = s.duplicate(true)
         trial.actions.erase(actor)
         if not begin(trial, roster, actor, a.operation, a.target, {"location":roster[actor].location, "target":a.target, "position":a.position, "accessible":true, "safe_land":true}, int(a.deadline) - 5, {}): return false
         if a.operation in ["pickup", "unload"]:
