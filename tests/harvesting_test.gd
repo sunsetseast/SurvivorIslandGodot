@@ -12,7 +12,7 @@ func valid(sim: SeasonSimulation) -> bool:
 
 func action(sim: SeasonSimulation, operation: String, id: String, actor := "1") -> bool:
     var row := CampGathering.target(sim.gathering_state,id)
-    var observation := {"location":sim.roster[actor].location,"target":id,"position":row.position.duplicate(),"safe_land":true,"accessible":true}
+    var observation := {"location":sim.roster[actor].location,"target":id,"position":row.position.duplicate(),"safe_land":true,"accessible":true,"landing_clear":true}
     return CampGathering.begin(sim.gathering_state,sim.roster,actor,operation,id,observation,sim.tick,sim.water_state.reservations)
 
 func finish(sim: SeasonSimulation, actor := "1") -> bool:
@@ -76,6 +76,8 @@ func _initialize() -> void:
             bad.gathering_state.harvesting.labor["1"][type]+=1
             check(SaveCodec.decode(SaveCodec.encode(bad,1,100)).status=="corrupt","labor corruption rejected")
             if type=="coconut": check(action(sim,"tool.pickup",tool) and finish(sim),"retrieve placed tool")
+    check(CampHarvesting.cadence({"strength":10,"endurance":10,"laziness":1},LivingCampRules.initial(0)) < CampHarvesting.cadence({"strength":1,"endurance":1,"laziness":10},{"energy":1,"hydration":1,"nutrition":1}),"attributes and condition change bounded cadence")
+    ownership_checks()
     atomic_checks()
     print("Harvesting: %d checks, %d failures" % [checks,failures])
     quit(1 if failures else 0)
@@ -114,6 +116,9 @@ func atomic_checks() -> void:
     check(provider.write(1,sim.snapshot(),1).status=="valid","forward counters accepted")
     check(provider.write(1,old.snapshot(),2).status=="conflict","labor rollback rejected")
     provider.erase(1)
+    var corrupt := sim.snapshot()
+    corrupt.gathering_state.harvesting.sources[source].due+=1
+    check(SaveCodec.decode(SaveCodec.encode(corrupt,1,100)).status=="corrupt","regeneration deadline tampering rejected")
     var output := ""
     for id: String in s.items:
         if s.items[id].get("source")==source: output=id; break
@@ -123,6 +128,38 @@ func atomic_checks() -> void:
     check(action(sim,"pickup",output) and finish(sim),"harvest output uses canonical pickup")
     check(not s.harvesting.sources[source].active,"pickup does not reactivate harvest source")
     var row := CampGathering.target(s,"stockpile")
-    var observation := {"location":sim.roster["1"].location,"target":"stockpile","position":row.position,"safe_land":true,"accessible":true}
+    var observation := {"location":sim.roster["1"].location,"target":"stockpile","position":row.position,"safe_land":true,"accessible":true,"landing_clear":true}
     check(CampGathering.begin(s,sim.roster,"1","deposit","stockpile",observation,sim.tick,{}) and finish(sim),"harvest output uses canonical deposit")
     check(s.delivered[tribe].coconut==1 and valid(sim),"harvest conservation after delivery")
+
+func ownership_checks() -> void:
+    var catalog := OpeningFixture.catalog()
+    var config := OpeningFixture.config(catalog,3)
+    var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,false,"unclaimed").result(),config,catalog)
+    var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+    sim.configure(config,catalog)
+    sim.initialize_opening(packet)
+    var tribe: String = sim.roster["1"].tribe
+    var instance := CampResources.starting_id(tribe,"machete")
+    var activity: Dictionary = sim.camps[sim.roster["1"].location].people["1"]
+    activity.activity="work"
+    activity.stage="occupied"
+    activity.deadline=20
+    check(sim.reserve_equipment("1",instance,0),"legacy machete work lease")
+    sim.upgrade_harvesting()
+    var tool := CampHarvesting.tool_id(tribe,instance,0)
+    var s: Dictionary = sim.gathering_state
+    check(CampGathering.held(s,"1")==tool and not sim.water_state.reservations.has("1"),"migration bridges lease to persistent ownership")
+    sim.reconcile_equipment()
+    check(CampGathering.held(s,"1")==tool,"generic reconciliation retains physical tool")
+    check(not sim.reserve_equipment("1",instance,0),"legacy double lease forbidden")
+    activity.activity=""
+    activity.stage="waiting"
+    check(not action(sim,"pickup",tool),"generic tool pickup rejected")
+    check(not action(sim,"place",tool),"generic tool placement rejected")
+    check(valid(sim),"bridged tool strict save")
+    s.positions["1"]=[-12,0,-40]
+    sim.conditions["1"].hydration=LivingCampRules.SCALE
+    sim.advance_locations([])
+    check(CampGathering.held(s,"1")=="" and s.harvesting.tools[tool].state=="ground" and s.harvesting.tools[tool].position==[-12,0,-40],"urgent needs drops tool on last safe land")
+    check(valid(sim),"urgent drop remains savable")

@@ -46,7 +46,14 @@ func advance_locations(physical_locations: Array[String]) -> void:
         return
     if ruleset_version >= 5:
         CampGathering.dawn(gathering_state, day(), roster)
-        if ruleset_version == 6: CampHarvesting.advance(gathering_state,tick+1,day())
+        if ruleset_version == 6:
+            CampHarvesting.advance(gathering_state,tick+1,day())
+            for actor: String in roster:
+                var urgent: bool = roster[actor].status!="active" or int(conditions[actor].energy)<25*LivingCampRules.SCALE or int(conditions[actor].hydration)<25*LivingCampRules.SCALE
+                if urgent and (roster[actor].status!="active" or CampHarvesting.held(gathering_state.harvesting,actor)!=""):
+                    CampGathering.cancel(gathering_state,actor)
+                    gathering_state.routes.erase(actor)
+                    CampGathering.release_to_last_land(gathering_state,actor)
         # JSON key sorting must not change same-tick reservation outcomes.
         # The canonical roster order is preserved on restore, including for AI/humans.
         for actor: String in roster:
@@ -524,7 +531,7 @@ func gathering_command(actor: String, request: Dictionary, observation: Dictiona
         CampGathering.cancel(gathering_state, actor)
         ok = true
     elif camp.people[actor].stage == "waiting":
-        ok = CampGathering.begin(gathering_state, roster, actor, operation, str(request.get("target", "")), observation, tick, water_state.reservations)
+        ok = CampGathering.begin(gathering_state, roster, actor, operation, str(request.get("target", "")), observation, tick, water_state.reservations,CampHarvesting.cadence(roster[actor].get("attributes",{}),conditions[actor]) if ruleset_version==6 else CampHarvesting.CADENCE)
     if ok: revision += 1
     return _result(request.id, ok, "" if ok else "unavailable", {"type":"gathering_action"})
 
@@ -550,5 +557,12 @@ func upgrade_harvesting() -> void:
     gathering_state["harvesting"] = CampHarvesting.initial(roster,opening.tribal_inventory,day())
     for actor: String in water_state.reservations.keys():
         var r: Dictionary = water_state.reservations[actor]
-        if opening.tribal_inventory[r.tribe][r.instance].type=="machete": water_state.reservations.erase(actor)
+        if opening.tribal_inventory[r.tribe][r.instance].type=="machete":
+            var id := CampHarvesting.tool_id(r.tribe,r.instance,int(r.unit_index))
+            if gathering_state.harvesting.tools.has(id):
+                var tool: Dictionary = gathering_state.harvesting.tools[id]
+                tool.state="carried"
+                tool.owner=actor
+                tool.position=gathering_state.positions[actor].duplicate()
+            water_state.reservations.erase(actor)
     ruleset_version=6

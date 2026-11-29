@@ -20,7 +20,7 @@ static func roll(id: String, generation: int, domain: String, bounds: Array) -> 
     return int(bounds[0]) + ("survivor:harvest-v1:"+domain+":"+id+":"+str(generation)).sha256_text().left(12).hex_to_int() % (int(bounds[1])-int(bounds[0])+1)
 
 static func initial(roster: Dictionary, inventory: Dictionary, day: int) -> Dictionary:
-    var h := {"version":VERSION,"sources":{},"tools":{},"labor":{},"production":{},"produced":{},"events":[],"sequence":0,"dawn":day}
+    var h := {"version":VERSION,"sources":{},"tools":{},"labor":{},"production":{},"produced":{},"events":[],"sequence":0,"dawn":day,"initialized_day":day}
     for actor: String in roster:
         h.labor[actor] = CampGathering.zeros()
         h.production[actor] = CampGathering.zeros()
@@ -32,21 +32,35 @@ static func initial(roster: Dictionary, inventory: Dictionary, day: int) -> Dict
                 var id := tribe+":harvest:"+type+":"+str(index)
                 # Candidate anchors only: physical-stage clearance must approve before enabling.
                 var base: Array = CampGathering.SITES[index % CampGathering.SITES.size()]
-                h.sources[id] = {"tribe":tribe,"type":type,"position":[base[0]+3.0,0.0,base[1]+index*1.5+CONTACTS.keys().find(type)*4.0],"generation":1,"contacts":0,"active":true,"due":day,"produced":0}
+                if index==0 and type in ["wood","coconut"]: base=[-23.0,base[1]]
+                h.sources[id] = {"tribe":tribe,"type":type,"position":[base[0]+3.0,0.0,base[1]+index*1.5+CONTACTS.keys().find(type)*4.0],"generation":1,"contacts":0,"active":true,"due":day,"produced":0,"depleted_day":0}
         for instance: String in inventory[tribe]:
             var row: Dictionary = inventory[tribe][instance]
-            if row.type != "machete": continue
+            if row.type != "machete" or row.source not in ["starting_equipment","marooning"]: continue
+            if row.source=="marooning" and not SurvivorOpeningHandoff.instances().has(instance): continue
             for index in int(row.quantity):
                 h.tools[tool_id(tribe,instance,index)] = {"tribe":tribe,"instance":instance,"index":index,"state":"storage","owner":"","position":CampGathering.STOCKPILE.duplicate()}
     return h
+
+static func cadence(attributes: Dictionary, condition: Dictionary) -> int:
+    # Quantize ratings once, then calculate bounded integer contact ticks.
+    var strength := roundi(LivingCampRules.rating(attributes,"strength")*1000)
+    var endurance := roundi(LivingCampRules.rating(attributes,"endurance")*1000)
+    var drive := 1100-roundi(LivingCampRules.rating(attributes,"laziness")*1000)
+    var skill := (4*strength+3*endurance+3*drive)/10
+    var minimum := mini(int(condition.energy),mini(int(condition.hydration),int(condition.nutrition)))
+    var condition_milli := 500+500*minimum/LivingCampRules.MAXIMUM
+    var effort_milli := (750+skill/2)*condition_milli/1000
+    return clampi((CADENCE*1000+effort_milli-1)/effort_milli,4,12)
 
 static func held(h: Dictionary, actor: String) -> String:
     for id: String in h.tools:
         if h.tools[id].owner == actor: return id
     return ""
 
-static func begin(s: Dictionary, roster: Dictionary, actor: String, operation: String, id: String, observation: Dictionary, tick: int, equipment: Dictionary) -> bool:
+static func begin(s: Dictionary, roster: Dictionary, actor: String, operation: String, id: String, observation: Dictionary, tick: int, equipment: Dictionary, contact_ticks := CADENCE) -> bool:
     var h: Dictionary = s.harvesting
+    if contact_ticks<4 or contact_ticks>12: return false
     if not roster.has(actor) or roster[actor].status != "active" or equipment.has(actor) or s.actions.has(actor): return false
     var row: Dictionary = h.sources.get(id,h.tools.get(id,{}))
     if row.is_empty() or row.tribe != roster[actor].tribe or observation.get("location") != roster[actor].location or observation.get("target") != id or observation.get("accessible") != true or observation.get("safe_land") != true or not CampGathering.point(observation.get("position")): return false
@@ -56,7 +70,7 @@ static func begin(s: Dictionary, roster: Dictionary, actor: String, operation: S
         if action.target == id: return false
     match operation:
         "harvest":
-            if not h.sources.has(id) or not row.active: return false
+            if not h.sources.has(id) or not row.active or observation.get("landing_clear")!=true: return false
             if row.type == "coconut":
                 if carry != "": return false
             elif not h.tools.has(carry): return false
@@ -67,7 +81,8 @@ static func begin(s: Dictionary, roster: Dictionary, actor: String, operation: S
             if operation == "tool.return" and CampGathering.distance(observation.position,CampGathering.STOCKPILE) > 2.0: return false
         _: return false
     s.positions[actor] = observation.position.duplicate()
-    s.actions[actor] = {"operation":operation,"target":id,"held":carry,"position":observation.position.duplicate(),"deadline":tick+(CADENCE if operation == "harvest" else 5)}
+    s.actions[actor] = {"operation":operation,"target":id,"held":carry,"position":observation.position.duplicate(),"deadline":tick+(contact_ticks if operation == "harvest" else 5)}
+    if operation=="harvest": s.actions[actor]["cadence"]=contact_ticks
     return true
 
 static func complete(s: Dictionary, roster: Dictionary, actor: String, tick: int, day: int) -> bool:
@@ -130,6 +145,7 @@ static func produce(s: Dictionary, actor: String, id: String, tick: int, day: in
     h.production[actor][type] += count
     row.produced += count
     row.active = false
+    row.depleted_day=day
     row.due = day+roll(id,int(row.generation),"due",DAYS[type])
     event(h,actor,id,"production",count,tick,day)
     return true
@@ -158,8 +174,9 @@ static func advance(s: Dictionary, tick: int, day: int) -> void:
         budgets[key] = true
 
 static func valid(h: Variant, s: Dictionary, roster: Dictionary, inventory: Dictionary, day: int, tick: int) -> bool:
-    if h is not Dictionary or h.size()!=9 or h.get("version")!=VERSION: return false
-    var template := initial(roster,inventory,1)
+    if h is not Dictionary or h.size()!=10 or h.get("version")!=VERSION: return false
+    if not GameStateData.integer(h.get("initialized_day"),1,day): return false
+    var template := initial(roster,inventory,int(h.initialized_day))
     for field: String in ["sources","tools","labor","production","produced"]:
         if h.get(field) is not Dictionary or h[field].size()!=template[field].size(): return false
     if not GameStateData.integer(h.get("dawn"),1,day) or not GameStateData.integer(h.get("sequence"),0,CampGathering.LIMIT) or h.get("events") is not Array or h.events.size()!=mini(int(h.sequence),128): return false
@@ -172,13 +189,19 @@ static func valid(h: Variant, s: Dictionary, roster: Dictionary, inventory: Dict
         credited[tribe]=CampGathering.zeros()
     for id: String in template.sources:
         var row: Variant = h.sources.get(id)
-        if row is not Dictionary or row.size()!=8: return false
+        if row is not Dictionary or row.size()!=9: return false
         for field: String in ["tribe","type","position"]:
             if field=="position":
                 if not CampGathering.point(row.get(field)) or Vector3(row.position[0],row.position[1],row.position[2])!=Vector3(template.sources[id].position[0],template.sources[id].position[1],template.sources[id].position[2]): return false
             elif row.get(field)!=template.sources[id][field]: return false
         var type: String = row.type
         if row.get("active") is not bool or not GameStateData.integer(row.get("generation"),1,CampGathering.LIMIT) or not GameStateData.integer(row.get("contacts"),0,CONTACTS[type]) or not GameStateData.integer(row.get("due"),1,day+int(DAYS[type][1])) or not GameStateData.integer(row.get("produced"),0,CampGathering.LIMIT): return false
+        if not GameStateData.integer(row.get("depleted_day"),0,day): return false
+        if row.active and row.generation==1:
+            if row.depleted_day!=0 or row.due!=h.initialized_day: return false
+        else:
+            var generation := int(row.generation)-int(row.active)
+            if int(row.depleted_day)<int(h.initialized_day) or int(row.due)!=int(row.depleted_day)+roll(id,generation,"due",DAYS[type]): return false
         if not row.active and row.contacts!=CONTACTS[type]: return false
         var cycles := int(row.generation)-int(row.active)
         if int(row.produced)<cycles*int(YIELDS[type][0]) or int(row.produced)>cycles*int(YIELDS[type][1]): return false
@@ -205,10 +228,14 @@ static func valid(h: Variant, s: Dictionary, roster: Dictionary, inventory: Dict
         for field: String in ["tribe","instance","index"]:
             if row.get(field)!=template.tools[id][field]: return false
         if row.state=="carried":
-            if not roster.has(row.get("owner")) or roster[row.owner].tribe!=row.tribe or carriers.has(row.owner): return false
+            if not roster.has(row.get("owner")) or roster[row.owner].tribe!=row.tribe or roster[row.owner].status!="active" or carriers.has(row.owner): return false
             carriers[row.owner]=true
         elif row.get("owner")!="": return false
         if row.state=="storage" and Vector3(row.position[0],row.position[1],row.position[2])!=Vector3(CampGathering.STOCKPILE[0],CampGathering.STOCKPILE[1],CampGathering.STOCKPILE[2]): return false
+    var expected_sequence := 0
+    for type: String in CONTACTS: expected_sequence+=int(labor[type])
+    for row: Dictionary in h.sources.values(): expected_sequence+=int(row.generation)-int(row.active)
+    if expected_sequence!=h.sequence: return false
     var previous := maxi(0,int(h.sequence)-128)
     for e: Variant in h.events:
         if e is not Dictionary or e.size()!=7 or e.get("id")!=previous+1 or not roster.has(e.get("actor")) or not h.sources.has(e.get("source")) or roster[e.actor].tribe!=h.sources[e.source].tribe or e.get("kind") not in ["contact","production"] or not GameStateData.integer(e.get("tick"),0,tick) or not GameStateData.integer(e.get("day"),1,day): return false

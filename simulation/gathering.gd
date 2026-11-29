@@ -109,9 +109,9 @@ static func target(s: Dictionary, id: String) -> Dictionary:
 static func cancel(s: Dictionary, actor: String) -> void:
     s.actions.erase(actor)
 
-static func begin(s: Dictionary, roster: Dictionary, actor: String, operation: String, id: String, observation: Dictionary, tick: int, equipment: Dictionary) -> bool:
+static func begin(s: Dictionary, roster: Dictionary, actor: String, operation: String, id: String, observation: Dictionary, tick: int, equipment: Dictionary, contact_ticks := CampHarvesting.CADENCE) -> bool:
     if s.has("harvesting") and (operation == "harvest" or operation.begins_with("tool.")):
-        return CampHarvesting.begin(s,roster,actor,operation,id,observation,tick,equipment)
+        return CampHarvesting.begin(s,roster,actor,operation,id,observation,tick,equipment,contact_ticks)
     if not roster.has(actor) or roster[actor].status != "active" or s.actions.has(actor) or equipment.has(actor): return false
     if s.has("harvesting") and (s.harvesting.sources.has(id) or s.harvesting.tools.has(id)): return false
     var row := target(s, id)
@@ -313,11 +313,12 @@ static func valid(s: Variant, roster: Dictionary, inventory: Dictionary, day: in
     var reserved := {}
     for actor: String in s.actions:
         var a: Variant = s.actions[actor]
-        if not roster.has(actor) or a is not Dictionary or a.size() != 5 or not point(a.get("position")) or not GameStateData.integer(a.get("deadline"), tick, tick + (CampHarvesting.CADENCE if a.get("operation")=="harvest" else 5)) or a.get("held") != held(s, actor) or target(s, str(a.get("target"))).is_empty(): return false
+        if not roster.has(actor) or a is not Dictionary or a.size() != (6 if a.get("operation")=="harvest" else 5) or not point(a.get("position")) or not GameStateData.integer(a.get("deadline"), tick, tick + (12 if a.get("operation")=="harvest" else 5)) or a.get("held") != held(s, actor) or target(s, str(a.get("target"))).is_empty(): return false
         if a.get("operation") not in ["pickup", "place", "insert", "deposit", "unload", "harvest", "tool.pickup", "tool.place", "tool.return"]: return false
+        if a.operation=="harvest" and not GameStateData.integer(a.get("cadence"),4,12): return false
         var trial: Dictionary = s.duplicate(true)
         trial.actions.erase(actor)
-        if not begin(trial, roster, actor, a.operation, a.target, {"location":roster[actor].location, "target":a.target, "position":a.position, "accessible":true, "safe_land":true}, int(a.deadline) - (CampHarvesting.CADENCE if a.operation=="harvest" else 5), {}): return false
+        if not begin(trial, roster, actor, a.operation, a.target, {"location":roster[actor].location, "target":a.target, "position":a.position, "accessible":true, "safe_land":true,"landing_clear":true}, int(a.deadline) - (int(a.cadence) if a.operation=="harvest" else 5), {},int(a.cadence) if a.operation=="harvest" else CampHarvesting.CADENCE): return false
         if a.operation in ["pickup", "unload"]:
             if reserved.has(a.target): return false
             reserved[a.target] = true

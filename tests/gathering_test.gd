@@ -303,3 +303,12 @@ func migration_byte_headroom() -> void:
     check(provider.write(1,state,0).status=="valid","near-limit v4 slot writes and reads back")
     check(provider.write(1,migrated.snapshot(),1).status=="valid","near-limit v4-to-v5 slot migration writes and reads back")
     provider.erase(1)
+
+    var history: Dictionary = migrated.snapshot().opening_history.duplicate(true)
+    migrated.upgrade_harvesting()
+    var v6 := SaveCodec.encode(migrated.snapshot(),1,100)
+    print("Legacy/v6 byte-headroom fixture v6: ",v6.length())
+    check(SaveCodec.decode(v6).status=="valid" and migrated.snapshot().opening_history==history,"near-cap v5-to-v6 migration preserves exact history")
+    var v6_provider:=LocalSaveProvider.new(LocalDataStore.new("v6-headroom-"+GameStateData.new_id()))
+    check(v6_provider.write(1,migrated.snapshot(),0).status=="valid","near-cap v6 local readback")
+    v6_provider.erase(1)
