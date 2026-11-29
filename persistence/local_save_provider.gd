@@ -61,6 +61,10 @@ func _write(slot: int, state: Dictionary, expected_revision: int, replacement: b
             return {"status":"conflict"}
     if not replacement and previous.status == "valid" and previous.state.get("ruleset_version", 0) >= 4 and state.get("ruleset_version", 0) >= 4:
         if int(state.get("transaction_state", {}).get("sequence", -1)) < int(previous.state.transaction_state.sequence) or int(state.get("water_state", {}).get("completion", -1)) < int(previous.state.water_state.completion): return {"status":"conflict"}
+        for tribe: String in previous.state.tribal_inventory:
+            for instance: String in previous.state.tribal_inventory[tribe]:
+                var old_item: Dictionary = previous.state.tribal_inventory[tribe][instance]
+                if int(state.get("tribal_inventory", {}).get(tribe, {}).get(instance, {}).get("acquired_quantity", -1)) < int(old_item.acquired_quantity): return {"status":"conflict"}
         for actor: String in previous.state.water_state.statistics:
             for key: String in ["delivered_ml", "services", "points_milli"]:
                 if int(state.get("water_state", {}).get("statistics", {}).get(actor, {}).get(key, -1)) < int(previous.state.water_state.statistics[actor][key]): return {"status":"conflict"}

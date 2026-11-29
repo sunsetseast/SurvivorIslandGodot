@@ -116,6 +116,7 @@ static func begin(s: Dictionary, roster: Dictionary, actor: String, operation: S
             for action: Dictionary in s.actions.values():
                 if action.target == id: return false
         _: return false
+    s.positions[actor] = observation.position.duplicate()
     s.actions[actor] = {"operation":operation, "target":id, "held":carry, "position":observation.position.duplicate(), "deadline":tick + 5}
     return true
 
@@ -199,6 +200,10 @@ static func valid(s: Variant, roster: Dictionary, inventory: Dictionary, day: in
         if not roster.has(actor) or roster[actor].controller != "ai" or r is not Dictionary or r.size() != 5 or not point(r.get("position")) or r.get("stage") not in ["travel", "occupied"] or r.get("operation") not in ["pickup","place","insert","deposit","unload"] or target(s,str(r.get("target"))).is_empty() or not GameStateData.integer(r.get("deadline"),0,tick+5000): return false
         var row := target(s,r.target)
         if row.get("tribe",roster[actor].tribe) != roster[actor].tribe: return false
+        if r.operation in ["deposit","unload"] and distance(r.position,STOCKPILE) > .001: return false
+        if r.operation in ["pickup","insert"] and distance(r.position,row.position) > .001: return false
+        if r.operation == "place" and distance(r.position,STOCKPILE) > .001:
+            if not s.sources.values().any(func(source: Dictionary) -> bool: return distance(source.position,r.position) < .001): return false
         if r.stage == "occupied" and not s.actions.has(actor): return false
     var template := initial(roster, inventory, 1)
     if s.sources.size() != template.sources.size() or s.baskets.size() != template.baskets.size() or s.produced.size() != inventory.size() or s.delivered.size() != inventory.size(): return false

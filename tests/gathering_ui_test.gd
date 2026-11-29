@@ -76,6 +76,7 @@ func run() -> void:
         sim.advance("tonsai")
     await frames(3)
     check(not sim.gathering_state.items.has(wood) and sim.gathering_state.statistics["1"].delivered.wood == 1,"delivery credits once")
+    await loads(sim,adapter)
     for frame in (6000 if OS.get_environment("GATHERING_CAPTURE_DIR").is_empty() else 0):
         camp.local_host.step(1.0/60.0)
         await physics_frame
@@ -109,3 +110,30 @@ func capture(label: String) -> void:
     await process_frame
     await RenderingServer.frame_post_draw
     root.get_texture().get_image().save_png(directory.path_join(label+".png"))
+
+func loads(sim: SeasonSimulation, adapter: TonsaiGathering) -> void:
+    var tribe: String = sim.roster["1"].tribe
+    for type: String in ["coconut","basket","bamboo","palm_frond"]:
+        var id := ""
+        var field := "baskets" if type=="basket" else "items"
+        for key: String in sim.gathering_state[field]:
+            var row: Dictionary = sim.gathering_state[field][key]
+            if row.tribe == tribe and row.get("state","ground")=="ground" and row.get("carrier","")=="" and (type=="basket" or row.type==type): id=key;break
+        if id.is_empty(): continue
+        camp.player.position=adapter.ground(sim.gathering_state[field][id].position)+Vector3(0,.15,.7)
+        await frames(5)
+        check(adapter.perform({"operation":"pickup","target":id}).get("ok",false),"physical " + type + " pickup")
+        for tick in 5:
+            await frames(2)
+            sim.advance("tonsai")
+        await frames(30)
+        check(CampGathering.held(sim.gathering_state,"1")==id,"physical " + type + " held")
+        await capture(type)
+        print(type," grip errors: ",adapter.modifiers["1"].grip_errors)
+        for error: float in adapter.modifiers["1"].grip_errors.values(): check(error < .015,"aligned public " + type + " grip")
+        check(adapter.perform({"operation":"place","target":id}).get("ok",false),"physical " + type + " placement")
+        for tick in 5:
+            await frames(2)
+            sim.advance("tonsai")
+        await frames(3)
+        check(CampGathering.held(sim.gathering_state,"1")=="","placed " + type + " persists on ground")

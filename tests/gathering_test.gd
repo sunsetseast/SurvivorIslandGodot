@@ -130,6 +130,23 @@ func npc_checks() -> void:
     check(sim.project(sim.player_id,"tonsai").gathering.items.values().all(func(row: Dictionary) -> bool: return row.tribe == sim.roster["1"].tribe),"rival logistics private")
     var copy := SeasonSimulation.restore(sim.snapshot())
     check(copy.snapshot() == sim.snapshot(),"travel and loaded items restore exactly")
+    var provider := LocalSaveProvider.new(LocalDataStore.new("gathering-"+GameStateData.new_id()))
+    check(provider.write(1,sim.snapshot(),0).status=="valid","v5 generation verified write")
+    var rollback := sim.snapshot()
+    var modified := false
+    for items: Dictionary in rollback.tribal_inventory.values():
+        for id: String in items:
+            if id.begins_with("pool-") and int(items[id].acquired_quantity)>0:
+                items[id].acquired_quantity-=1
+                items[id].quantity=mini(int(items[id].quantity),int(items[id].acquired_quantity))
+                modified=true
+                break
+        if modified: break
+    check(modified and provider.write(1,rollback,1).status=="conflict","stock acquisition rollback rejected")
+    provider.erase(1)
+    var malformed := sim.snapshot()
+    malformed.gathering_state.items[123] = {}
+    check(SaveCodec.decode(SaveCodec.encode(malformed,1,100)).status=="corrupt","malformed item identity rejected")
 
 func basket_boundaries(sim: SeasonSimulation, teammate: String) -> void:
     var s := CampGathering.initial(sim.roster,sim.opening.tribal_inventory,1)

@@ -67,7 +67,11 @@ func advance_locations(physical_locations: Array[String]) -> void:
         var camp := camps[person.location]
         if ruleset_version == 5 and gathering_state.routes.has(id):
             var route: Dictionary = gathering_state.routes[id]
-            if CampGathering.target(gathering_state,route.target).is_empty() or route.stage == "occupied" and not gathering_state.actions.has(id):
+            var resource_target := CampGathering.target(gathering_state,route.target)
+            var stale: bool = resource_target.is_empty()
+            if not stale and route.operation in ["pickup","insert"]:
+                stale = CampGathering.distance(route.position,resource_target.position) > .001 or resource_target.get("carrier","") != "" or resource_target.get("state","ground") != "ground"
+            if stale or route.stage == "occupied" and not gathering_state.actions.has(id):
                 gathering_state.routes.erase(id)
                 CampGathering.cancel(gathering_state,id)
                 camp.people[id].deadline = tick + 20
@@ -339,7 +343,11 @@ func initialize_opening(packet: Dictionary, version := 5) -> bool:
 
 func _enable_camps() -> void:
     for camp: CampSimulation in camps.values(): camp.living = true
-    for id: String in roster: _profiles[id] = LivingCampRules.profile(roster[id].get("attributes", {}))
+    for id: String in roster:
+        var attributes: Dictionary = roster[id].get("attributes", {})
+        _profiles[id] = LivingCampRules.profile(attributes)
+        if ruleset_version == 5:
+            _profiles[id].ability = .4 * LivingCampRules.rating(attributes,"strength") + .3 * LivingCampRules.rating(attributes,"endurance") + .3 * float(_profiles[id].work)
 
 func upgrade_living() -> void:
     if ruleset_version != 2: return
@@ -482,6 +490,7 @@ func upgrade_gathering() -> void:
     if ruleset_version != 4: return
     gathering_state = CampGathering.initial(roster, opening.tribal_inventory, day())
     ruleset_version = 5
+    _enable_camps()
 
 func gathering_command(actor: String, request: Dictionary, observation: Dictionary) -> Dictionary:
     if request.get("expected_revision") != revision: return _result(request.id, false, "stale")

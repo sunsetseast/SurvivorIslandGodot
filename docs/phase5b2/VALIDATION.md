@@ -1,0 +1,44 @@
+# Phase 5B.2 implementation and acceptance record
+
+PR #22 remains a draft on `phase5b2-living-jungle`. Preparation: `15d37f6`; M1: `762b0a8` + parse correction `c4e57f6`; M2: `9b7b5b3`; M3: `ccc6347` plus final save/route/grip follow-up. The final exact head and remote CI conclusions are reported in the PR/chat handoff. No merge, deployment, SQL changes, multiplayer expansion, paid download, private recovery or full local export was performed.
+
+## Delivered behavior
+
+Season-owned v5 gathering has versioned source slots/generations, bounded detached items, canonical pooled deposits, opening-earned communal baskets, timed reservations, atomic insertion/unload, separate collector/transporter statistics and bounded events. v2/v3/v4 migration preserves opening history, water, clock, roster, RNG and transaction state. V4 continues to validate independently; palm fronds are v5-only runtime records. Full fronds and poles travel directly, never inside baskets.
+
+The physical adapter grounds resources on existing terrain and checks land, reach, LOS and navigation. Carry speed and sprint/water guards preserve both controllers. Context actions offer pickup, placement, insertion and explicit deposit/unload; placement retains basket contents. Stock uses quantity tiers. Existing animation rig/walk and separate post-mixer crouch/grip/foot corrections serve humans and NPCs; state commits at the simulation deadline, independently of animation. No root-motion translation is added.
+
+NPC work decisions use finite source availability and communal stock needs. Gathering work ability uses .4 strength + .3 endurance + .3 workDrive (1.1 minus normalized laziness). Candidates are bounded to eight nearby viable resources; repeated work, water, rest and conditions remain part of existing activity choice. Navigation failure releases jobs without destroying held goods. Offscreen jobs use each tribe's finite template and distance/load travel duration, followed by the same action/stock commits. Own projections exclude rival resources/statistics.
+
+## Assets and animation
+
+Selected CC0 3DAssets.dev frond (324 triangles) and bamboo grove (4464 triangles, 3 material surfaces). Original project basket (1512/2 surfaces), coconut (504/2), wood (72/1), pole (324/3), using existing public primitive/material foundations. Only selected GLBs are committed, no runtime download. Source URLs, original/selected SHA256 and modifications: `tonsai/assets/gathering/PROVENANCE.md`.
+
+The free Quaternius UAL Standard archive was acquired at $0 and its CC0 license verified. Its 43 tracks do not contain the shortlisted kneeling pickup or carrying walk; no unrelated pack tracks were imported. The documented custom-keyframe/arm-solver fallback is used. Kenney returned HTTP 403; original coconut fallback used. The downloaded wood candidate was rendered and rejected for its smooth tapered silhouette. No private model was uploaded anywhere.
+
+## Automated evidence
+
+Pinned binary: Godot `4.7.2.stable.official.ed1daf0bf`; archive checksum matches CI. Commands used writable XDG directories under `/workspace/runtime`; the default sandbox home is read-only. Tests ran on Linux x86_64, public technical cast only.
+
+- `GODOT_BIN=... bash ci/test-simulation.sh`: Foundation 0 failures; season compatibility 0; opening 0; Living Camp 186 checks/0; equipment/water 2351/0; gathering 11155/0 before final follow-up. Focused gathering rerun covers final route/stock guards and malformed identities; see final handoff for count. Includes 1100 repeated physical basket delivery cycles, racing inserts/full capacity, failed whole-unload preflight, exclusive ownership, cancellation, first collector/final transporter, v5 round-trip, conservation, deterministic 6000-tick NPC continuation and byte bound.
+- Prepared public stage once using `TONSAI_STAGE_ONLY=1 ... bash ci/build-tonsai.sh`; subsequent targeted runs copy only changed source/tests into that disposable stage. No repeated local full export.
+- `godot --headless --path build/tonsai-project --fixed-fps 60 --script res://tests/gathering_ui_test.gd`: 0 failures/no script errors. Real terrain/navigation anchor clearance, contextual pickup/carry/direct deposit, coconut/basket/pole/frond pickup/place, water/sprint/speed guard and public-rig hand alignment. Stationary carry wrist-target errors under 0.001mm for all tested resources; assertion tolerance 15mm. This measures bone target alignment, not finger closure or artistic quality. Visible NPCs navigated, collected and delivered 2 units in final expanded fixture. The fixture explicitly waits for the asynchronous map merge before asserting clearance; no assertion disabled.
+- `equipment_water_ui_test.gd`, `tonsai_test.gd`, `title_test.gd`, `session_test.gd` in the prepared stage: 0 failures. Tonsai exercised 668.98m continuous walking, 55 NPC arrivals, two swim cycles, offshore limit, camera orbit and all four controller/steering combinations against corrupt touch deltas. Title boundary remains guarded.
+- `TONSAI_SERVER_BAKE=build/tonsai-project GODOT_BIN=... bash ci/build-server.sh`: explicit public code-only closure imported and `server/main.gd --check-only` passed. Final pure-code check-only also passed. No private cast/brand staged on server.
+- Existing integrated PR CI remains the final export/Docker/Web gate. Its status is distinct from the local targeted evidence above; no gate was weakened. Pages publishing is skipped on this draft PR.
+
+## Visual/performance observations and limits
+
+Actual GL Compatibility public-rig frames were captured through a local X dummy display using Mesa llvmpipe and inspected. This exposed a foliage-obscured first wood source, which was moved into a clear forest edge, and informed planted-foot crouch and grip adjustments. Optional reproduction: set `GATHERING_CAPTURE_DIR` to an existing local directory and run the physical test with a real renderer; it captures pickup, carry and each supported load. Screenshot mode skips the long NPC observation and is not NPC acceptance evidence.
+
+V5 abstract simulation measured roughly 186–208 microseconds/tick for 18 actors on this container (two simulations, including periodic validation). The 6000-tick save was about 88KB against a 1MB limit. V1 technical reference ~42 microseconds/tick is a different workload, not a v4 regression baseline. Mesh triangles/material surfaces were measured, not estimated. No comparable GPU draw-call/FPS benchmark or actual iPhone performance was obtained; llvmpipe FPS is not device evidence. Projection refreshes are cached by revision and distant grip correction is presentation-only.
+
+Remaining acceptance: private cast/body proportions and 11 branding inputs are unavailable and remain guarded; no restricted assets regenerated. iPhone 17 Pro Max Safari landscape/touch/resume and visual polish need owner acceptance. Fronds are not folded; no basket insertion. Abstract travel uses habitat straight-line distances/load speed, not offscreen navigation meshes, so exact physical path duration parity is not demonstrated. Only the public technical body has been measured. Full finger articulation, all-resource walking/placement quality and comparative device performance are unverified. Offscreen physical positions resolve to saved validated ground positions on scene entry rather than pretending to have rendered the route.
+
+## Owner playtest
+
+1. Use the final PR build with authorized private inputs when restored. Start both 2- and 3-tribe seasons; also resume an authentic v4 slot. Check original opening results, water/canteens and supplies. No earned basket means no camp basket.
+2. In each steering mode, keep one thumb moving and orbit with the other. Pick up a coconut/wood piece, walk, place, re-pick and explicitly deposit near the camp work area. Check hand contact, crouch/feet, labels and load slowdown. Move away/cancel during pickup; no unit should be granted.
+3. If a basket was earned, carry it out, place it, fill it with short wood/coconuts while another survivor contributes, then pick up and unload at camp. Placement, conversation, menus and save/reload must retain contents. Check 12-unit capacity and inability to insert into a carried basket. Bamboo/full fronds should offer direct carrying/deposit only.
+4. Observe NPC gathering without directing them, including contested resources and return trips. Check rest/water still happen. Walk toward shallow/deep water with a load; it should stop unsafe entry without losing goods. Save with loose/basket loads, reopen and resume; no free refill/duplicate stock/credit.
+5. Check stock tiers, dawn replenishment after the minimum depletion delay, absence of re-entry/offline refill, landscape safe areas, background/resume and sustained device performance. Record exact SHA, device/OS and any grip/camera failure with a short capture.

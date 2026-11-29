@@ -95,6 +95,6 @@ static func grip(type: String) -> Array[Vector3]:
     match type:
         "basket": return [Vector3(-.26,.32,0),Vector3(.26,.32,0)]
         "bamboo": return [Vector3(-.15,.065,0),Vector3(.25,.065,0)]
-        "palm_frond": return [Vector3(0,.05,-.7),Vector3(0,.05,-.25)]
+        "palm_frond": return [Vector3(0,.05,-.4),Vector3(0,.05,-.1)]
         "wood": return [Vector3(-.15,.12,0),Vector3(.15,.12,0)]
         _: return [Vector3(-.08,.17,0)]
