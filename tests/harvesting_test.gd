@@ -1,0 +1,128 @@
+extends SceneTree
+var checks := 0
+var failures := 0
+func check(ok: bool, label: String) -> void:
+    checks += 1
+    if not ok:
+        failures += 1
+        printerr("FAIL: ",label)
+
+func valid(sim: SeasonSimulation) -> bool:
+    return SaveCodec.decode(SaveCodec.encode(sim.snapshot(),1,100)).status=="valid"
+
+func action(sim: SeasonSimulation, operation: String, id: String, actor := "1") -> bool:
+    var row := CampGathering.target(sim.gathering_state,id)
+    var observation := {"location":sim.roster[actor].location,"target":id,"position":row.position.duplicate(),"safe_land":true,"accessible":true}
+    return CampGathering.begin(sim.gathering_state,sim.roster,actor,operation,id,observation,sim.tick,sim.water_state.reservations)
+
+func finish(sim: SeasonSimulation, actor := "1") -> bool:
+    if not sim.gathering_state.actions.has(actor): return false
+    sim.tick=int(sim.gathering_state.actions[actor].deadline)
+    sim.revision=maxi(sim.tick,sim.revision)
+    return CampGathering.complete(sim.gathering_state,sim.roster,actor,sim.tick,sim.day(),sim.opening.tribal_inventory,sim.transaction_state,sim.season_id)
+
+func _initialize() -> void:
+    var catalog := OpeningFixture.catalog()
+    for count_value in [2,3]:
+        var config := OpeningFixture.config(catalog,count_value)
+        var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,false,"unclaimed").result(),config,catalog)
+        var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+        sim.configure(config,catalog)
+        check(sim.initialize_opening(packet),"legacy init")
+        var previous := sim.snapshot()
+        sim.upgrade_harvesting()
+        var s: Dictionary = sim.gathering_state
+        var h: Dictionary = s.harvesting
+        check(valid(sim),"v6 initialization validates")
+        check(previous.opening_history==sim.snapshot().opening_history and previous.tribal_inventory==sim.snapshot().tribal_inventory and previous.rng_state==sim.snapshot().rng_state,"migration preserves history stock rng")
+        check(sim.snapshot().gathering_state.items==previous.gathering_state.items,"migration preserves loose items")
+        var tribe: String = sim.roster["1"].tribe
+        var tool := ""
+        for id: String in h.tools:
+            if h.tools[id].tribe==tribe: tool=id; break
+        check(tool!="","canonical earned machete exists")
+        if tool=="": continue
+        check(action(sim,"tool.pickup",tool),"physical tool pickup begins")
+        check(valid(sim),"tool reservation saves")
+        check(finish(sim),"physical tool pickup completes")
+        check(valid(sim),"tool held saves")
+        check(CampGathering.held(s,"1")==tool,"unified carry slot")
+        for type: String in CampHarvesting.CONTACTS:
+            if type=="coconut":
+                check(action(sim,"tool.place",tool) and finish(sim),"empty hands for shake")
+            var source := ""
+            for id: String in h.sources:
+                if h.sources[id].tribe==tribe and h.sources[id].type==type: source=id; break
+            var old_items: int = s.items.size()
+            check(action(sim,"harvest",source),"begin "+type)
+            check(valid(sim),"active contact saves "+type)
+            CampGathering.cancel(s,"1")
+            check(h.sources[source].contacts==0,"fractional contact discarded")
+            var total := int(CampHarvesting.CONTACTS[type])
+            for contact in total:
+                check(action(sim,"harvest",source),"contact begin")
+                check(finish(sim),"contact commits")
+                check(valid(sim),"completed contact validates")
+            check(not h.sources[source].active,"source depletes")
+            var amount := CampHarvesting.roll(source,1,"yield",CampHarvesting.YIELDS[type])
+            check(s.items.size()==old_items+amount,"whole deterministic yield")
+            check(not action(sim,"harvest",source),"depleted no retry mint")
+            sim.tick+=CampHarvesting.SETTLE
+            sim.revision=sim.tick
+            CampHarvesting.advance(s,sim.tick,sim.day())
+            check(valid(sim),"settled outputs validate")
+            check(SeasonSimulation.restore(sim.snapshot(),false).snapshot()==sim.snapshot(),"exact v6 restore")
+            var bad := sim.snapshot()
+            bad.gathering_state.harvesting.labor["1"][type]+=1
+            check(SaveCodec.decode(SaveCodec.encode(bad,1,100)).status=="corrupt","labor corruption rejected")
+            if type=="coconut": check(action(sim,"tool.pickup",tool) and finish(sim),"retrieve placed tool")
+    atomic_checks()
+    print("Harvesting: %d checks, %d failures" % [checks,failures])
+    quit(1 if failures else 0)
+
+func atomic_checks() -> void:
+    var catalog := OpeningFixture.catalog()
+    var config := OpeningFixture.config(catalog,3)
+    var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,false,"unclaimed").result(),config,catalog)
+    var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+    sim.configure(config,catalog)
+    sim.initialize_opening(packet,6)
+    var s: Dictionary = sim.gathering_state
+    var tribe: String = sim.roster["1"].tribe
+    var source := ""
+    for id: String in s.harvesting.sources:
+        if s.harvesting.sources[id].tribe==tribe and s.harvesting.sources[id].type=="coconut": source=id; break
+    check(action(sim,"harvest",source) and finish(sim),"partial progress contact")
+    var saved := sim.snapshot()
+    var provider := LocalSaveProvider.new(LocalDataStore.new("harvest-"+GameStateData.new_id()))
+    check(provider.write(1,saved,0).status=="valid","v6 local readback")
+    var teammate: String = PersonalWater.members(sim.roster,"1")[1]
+    check(action(sim,"harvest",source,teammate),"second actor resumes")
+    check(not action(sim,"harvest",source),"source contention excluded")
+    var items: Dictionary = s.items.duplicate(true)
+    while s.items.size()<CampGathering.MAX_ACTIVE:
+        s.items["cap-fixture-"+str(s.items.size())]={"tribe":tribe,"state":"ground","position":[100,0,100]}
+    check(not finish(sim,teammate),"full output rejected at cap")
+    check(s.harvesting.sources[source].contacts==2 and s.harvesting.sources[source].active,"completed contacts retained after blocked production")
+    var labor: Dictionary = s.harvesting.labor.duplicate(true)
+    s.items=items
+    check(action(sim,"harvest",source,teammate) and finish(sim,teammate),"production retries when cap frees")
+    check(labor==s.harvesting.labor,"retry awards no extra labor")
+    check(valid(sim),"atomic retry strict save")
+    var old := SeasonSimulation.restore(saved,false)
+    old.revision=sim.revision
+    check(provider.write(1,sim.snapshot(),1).status=="valid","forward counters accepted")
+    check(provider.write(1,old.snapshot(),2).status=="conflict","labor rollback rejected")
+    provider.erase(1)
+    var output := ""
+    for id: String in s.items:
+        if s.items[id].get("source")==source: output=id; break
+    sim.tick+=CampHarvesting.SETTLE
+    sim.revision=sim.tick
+    CampHarvesting.advance(s,sim.tick,sim.day())
+    check(action(sim,"pickup",output) and finish(sim),"harvest output uses canonical pickup")
+    check(not s.harvesting.sources[source].active,"pickup does not reactivate harvest source")
+    var row := CampGathering.target(s,"stockpile")
+    var observation := {"location":sim.roster["1"].location,"target":"stockpile","position":row.position,"safe_land":true,"accessible":true}
+    check(CampGathering.begin(s,sim.roster,"1","deposit","stockpile",observation,sim.tick,{}) and finish(sim),"harvest output uses canonical deposit")
+    check(s.delivered[tribe].coconut==1 and valid(sim),"harvest conservation after delivery")

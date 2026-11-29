@@ -68,7 +68,7 @@ func _write(slot: int, state: Dictionary, expected_revision: int, replacement: b
         for actor: String in previous.state.water_state.statistics:
             for key: String in ["delivered_ml", "services", "points_milli"]:
                 if int(state.get("water_state", {}).get("statistics", {}).get(actor, {}).get(key, -1)) < int(previous.state.water_state.statistics[actor][key]): return {"status":"conflict"}
-    if not replacement and previous.status == "valid" and previous.state.get("ruleset_version") == 5:
+    if not replacement and previous.status == "valid" and previous.state.get("ruleset_version",0) >= 5:
         var old: Dictionary = previous.state.gathering_state
         var next: Dictionary = state.get("gathering_state", {})
         if int(next.get("sequence", -1)) < int(old.sequence) or int(next.get("dawn", -1)) < int(old.dawn): return {"status":"conflict"}
@@ -79,6 +79,18 @@ func _write(slot: int, state: Dictionary, expected_revision: int, replacement: b
                     if int(next.get("statistics", {}).get(actor, {}).get(field, {}).get(type, -1)) < int(old.statistics[actor][field][type]): return {"status":"conflict"}
         for source: String in old.sources:
             if int(next.get("sources", {}).get(source, {}).get("generation", -1)) < int(old.sources[source].generation): return {"status":"conflict"}
+    if not replacement and previous.status == "valid" and previous.state.get("ruleset_version",0) == 6:
+        var old: Dictionary = previous.state.gathering_state.harvesting
+        var next: Dictionary = state.get("gathering_state",{}).get("harvesting",{})
+        if int(next.get("sequence",-1))<int(old.sequence) or int(next.get("dawn",-1))<int(old.dawn): return {"status":"conflict"}
+        for actor: String in old.labor:
+            for field: String in ["labor","production"]:
+                for type: String in CampGathering.TYPES:
+                    if int(next.get(field,{}).get(actor,{}).get(type,-1))<int(old[field][actor][type]): return {"status":"conflict"}
+        for id: String in old.sources:
+            var row: Dictionary = next.get("sources",{}).get(id,{})
+            if int(row.get("generation",-1))<int(old.sources[id].generation) or int(row.get("produced",-1))<int(old.sources[id].produced): return {"status":"conflict"}
+            if row.get("generation")==old.sources[id].generation and int(row.get("contacts",-1))<int(old.sources[id].contacts): return {"status":"conflict"}
     var next_revision := expected_revision + 1
     var raw := SaveCodec.encode(state, next_revision, int(Time.get_unix_time_from_system()))
     if SaveCodec.decode(raw).status != "valid":

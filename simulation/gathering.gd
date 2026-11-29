@@ -76,6 +76,9 @@ static func dawn(s: Dictionary, day: int, roster: Dictionary) -> void:
         if s.items.size() > before: budgets[source.tribe][source.type] -= 1
 
 static func held(s: Dictionary, actor: String) -> String:
+    if s.has("harvesting"):
+        var tool := CampHarvesting.held(s.harvesting,actor)
+        if tool != "": return tool
     for id: String in s.items:
         if s.items[id].state == "carried" and s.items[id].owner == actor: return id
     for id: String in s.baskets:
@@ -98,13 +101,19 @@ static func distance(a: Array, b: Array) -> float:
 
 static func target(s: Dictionary, id: String) -> Dictionary:
     if id == "stockpile": return {"position":STOCKPILE}
+    if s.has("harvesting"):
+        if s.harvesting.tools.has(id): return s.harvesting.tools[id]
+        if s.harvesting.sources.has(id): return s.harvesting.sources[id]
     return s.items.get(id, s.baskets.get(id, {}))
 
 static func cancel(s: Dictionary, actor: String) -> void:
     s.actions.erase(actor)
 
 static func begin(s: Dictionary, roster: Dictionary, actor: String, operation: String, id: String, observation: Dictionary, tick: int, equipment: Dictionary) -> bool:
+    if s.has("harvesting") and (operation == "harvest" or operation.begins_with("tool.")):
+        return CampHarvesting.begin(s,roster,actor,operation,id,observation,tick,equipment)
     if not roster.has(actor) or roster[actor].status != "active" or s.actions.has(actor) or equipment.has(actor): return false
+    if s.has("harvesting") and (s.harvesting.sources.has(id) or s.harvesting.tools.has(id)): return false
     var row := target(s, id)
     if row.is_empty() or observation.get("location") != roster[actor].location or observation.get("target") != id or observation.get("accessible") != true or observation.get("safe_land") != true or not point(observation.get("position")) or distance(observation.position, row.position) > (HAND_REACH if operation in ["pickup","insert"] else 2.0) and not (held(s, actor) == id and operation in ["place", "unload"]): return false
     if row.get("tribe", roster[actor].tribe) != roster[actor].tribe: return false
@@ -133,6 +142,8 @@ static func begin(s: Dictionary, roster: Dictionary, actor: String, operation: S
 
 static func complete(s: Dictionary, roster: Dictionary, actor: String, tick: int, day: int, inventory: Dictionary, ledger: Dictionary, season: String) -> bool:
     if not s.actions.has(actor) or tick < int(s.actions[actor].deadline): return false
+    if s.has("harvesting") and (s.actions[actor].operation == "harvest" or str(s.actions[actor].operation).begins_with("tool.")):
+        return CampHarvesting.complete(s,roster,actor,tick,day)
     var action: Dictionary = s.actions[actor]
     s.actions.erase(actor)
     var id: String = action.target
@@ -147,8 +158,8 @@ static func complete(s: Dictionary, roster: Dictionary, actor: String, tick: int
                 row.state = "carried"
                 row.owner = actor
                 if row.collector == "": row.collector = actor
-                var source: Dictionary = s.sources[row.source]
-                if source.available and item_id(row.source, source.generation) == id:
+                var source: Dictionary = s.sources.get(row.source,{})
+                if not source.is_empty() and source.available and item_id(row.source, source.generation) == id:
                     source.available = false
                     source.due = day + 2
         "place":
@@ -197,7 +208,7 @@ static func complete(s: Dictionary, roster: Dictionary, actor: String, tick: int
     return true
 
 static func valid(s: Variant, roster: Dictionary, inventory: Dictionary, day: int, tick: int) -> bool:
-    if s is not Dictionary or s.size() != 13 or s.get("manifest_version") != MANIFEST_VERSION: return false
+    if s is not Dictionary or s.size() != (14 if s.has("harvesting") else 13) or s.get("manifest_version") != MANIFEST_VERSION: return false
     for key: String in ["sources", "items", "baskets", "actions", "statistics", "produced", "delivered", "routes", "positions"]:
         if s.get(key) is not Dictionary: return false
         for id: Variant in s[key]:
@@ -216,6 +227,7 @@ static func valid(s: Variant, roster: Dictionary, inventory: Dictionary, day: in
         if r.operation == "place" and distance(r.position,STOCKPILE) > .001:
             if not s.sources.values().any(func(source: Dictionary) -> bool: return distance(source.position,r.position) < .001): return false
         if r.stage == "occupied" and not s.actions.has(actor): return false
+    if s.has("harvesting") and not CampHarvesting.valid(s.harvesting,s,roster,inventory,day,tick): return false
     var template := initial(roster, inventory, 1)
     if s.sources.size() != template.sources.size() or s.baskets.size() != template.baskets.size() or s.produced.size() != inventory.size() or s.delivered.size() != inventory.size(): return false
     var generations := {}
@@ -259,14 +271,19 @@ static func valid(s: Variant, roster: Dictionary, inventory: Dictionary, day: in
         if cost > 12: return false
     for id: String in s.items:
         var row: Variant = s.items[id]
-        if row is not Dictionary or row.size() != 8 or not s.sources.has(row.get("source")) or not point(row.get("position")): return false
-        var source: Dictionary = s.sources[row.source]
-        if row.get("tribe") != source.tribe or row.get("type") != source.type or not GameStateData.integer(row.get("generation"), 1, source.generation) or id != item_id(row.source, row.generation): return false
-        if row.get("collector") != "" and (not roster.has(row.get("collector")) or roster[row.collector].tribe != row.tribe): return false
-        if row.get("collector") == "":
-            if row.get("state") != "ground" or not source.available or row.generation != source.generation or distance(row.position,source.position) > .001: return false
+        if row is not Dictionary or row.size() != (11 if row.has("ordinal") else 8) or not (s.sources.has(row.get("source")) or s.get("harvesting",{}).get("sources",{}).has(row.get("source"))) or not point(row.get("position")): return false
+        if row.has("ordinal"):
+            if not s.has("harvesting") or not CampHarvesting.valid_item(id,row,s.harvesting,roster,tick): return false
+            if row.get("collector") != "" and (not roster.has(row.collector) or roster[row.collector].tribe != row.tribe): return false
+        else:
+            var source: Dictionary = s.sources[row.source]
+            if row.get("tribe") != source.tribe or row.get("type") != source.type or not GameStateData.integer(row.get("generation"), 1, source.generation) or id != item_id(row.source, row.generation): return false
+            if row.get("collector") != "" and (not roster.has(row.get("collector")) or roster[row.collector].tribe != row.tribe): return false
+            if row.get("collector") == "":
+                if row.get("state") != "ground" or not source.available or row.generation != source.generation or distance(row.position,source.position) > .001: return false
         match row.get("state"):
-            "ground":
+            "ground", "settling":
+                if row.get("state")=="settling" and not row.has("ordinal"): return false
                 if row.get("owner") != "": return false
             "carried":
                 if not roster.has(row.get("owner")) or roster[row.owner].tribe != row.tribe or carriers.has(row.owner) or row.collector == "": return false
@@ -289,18 +306,18 @@ static func valid(s: Variant, roster: Dictionary, inventory: Dictionary, day: in
     var total := 0
     for tribe: String in inventory:
         for type: String in TYPES:
-            if generations[tribe][type] != s.produced[tribe][type]: return false
+            if generations[tribe][type] + int(s.get("harvesting",{}).get("produced",{}).get(tribe,{}).get(type,0)) != s.produced[tribe][type]: return false
             if s.produced[tribe][type] != counted[tribe][type] + s.delivered[tribe][type] or s.delivered[tribe][type] != collected[tribe][type] or s.delivered[tribe][type] != transported[tribe][type]: return false
             total += int(s.delivered[tribe][type])
     if total != s.sequence or trips > total: return false
     var reserved := {}
     for actor: String in s.actions:
         var a: Variant = s.actions[actor]
-        if not roster.has(actor) or a is not Dictionary or a.size() != 5 or not point(a.get("position")) or not GameStateData.integer(a.get("deadline"), tick, tick + 5) or a.get("held") != held(s, actor) or target(s, str(a.get("target"))).is_empty(): return false
-        if a.get("operation") not in ["pickup", "place", "insert", "deposit", "unload"]: return false
+        if not roster.has(actor) or a is not Dictionary or a.size() != 5 or not point(a.get("position")) or not GameStateData.integer(a.get("deadline"), tick, tick + (CampHarvesting.CADENCE if a.get("operation")=="harvest" else 5)) or a.get("held") != held(s, actor) or target(s, str(a.get("target"))).is_empty(): return false
+        if a.get("operation") not in ["pickup", "place", "insert", "deposit", "unload", "harvest", "tool.pickup", "tool.place", "tool.return"]: return false
         var trial: Dictionary = s.duplicate(true)
         trial.actions.erase(actor)
-        if not begin(trial, roster, actor, a.operation, a.target, {"location":roster[actor].location, "target":a.target, "position":a.position, "accessible":true, "safe_land":true}, int(a.deadline) - 5, {}): return false
+        if not begin(trial, roster, actor, a.operation, a.target, {"location":roster[actor].location, "target":a.target, "position":a.position, "accessible":true, "safe_land":true}, int(a.deadline) - (CampHarvesting.CADENCE if a.operation=="harvest" else 5), {}): return false
         if a.operation in ["pickup", "unload"]:
             if reserved.has(a.target): return false
             reserved[a.target] = true
@@ -315,7 +332,11 @@ static func release_to_last_land(s: Dictionary, actor: String) -> bool:
     if id.is_empty() or not point(s.positions.get(actor)): return false
     cancel(s,actor)
     s.routes.erase(actor)
-    if s.baskets.has(id):
+    if s.has("harvesting") and s.harvesting.tools.has(id):
+        s.harvesting.tools[id].state="ground"
+        s.harvesting.tools[id].owner=""
+        s.harvesting.tools[id].position=s.positions[actor].duplicate()
+    elif s.baskets.has(id):
         s.baskets[id].carrier=""
         s.baskets[id].position=s.positions[actor].duplicate()
     else:
