@@ -111,15 +111,17 @@ func run() -> void:
         touch(701,button_point,false,true)
         await frames(2)
         check(not sim.gathering_state.actions.has("1") and adapter._held_press.is_empty(),"canceled native touch releases hold")
-        for steering in [false,true]:
-            camp.player.camera_relative_steering=steering
-            adapter.start_press({"operation":"harvest","target":source})
-            var yaw_before := camp.player.yaw
-            camp.player.orbit(Vector2(35,0),true)
-            await frames(2)
-            check(absf(angle_difference(yaw_before,camp.player.yaw))>.01,"camera orbit remains independent during hold")
-            check(adapter._held_press.get("target")==source,"held source identity remains frozen")
-            adapter.release_press()
+        for controller in [false,true]:
+            camp.player.controller_b=controller
+            for steering in [false,true]:
+                camp.player.camera_relative_steering=steering
+                adapter.start_press({"operation":"harvest","target":source})
+                var yaw_before := camp.player.yaw
+                camp.player.orbit(Vector2(35,0),true)
+                await frames(2)
+                check(absf(angle_difference(yaw_before,camp.player.yaw))>.01,"camera orbit remains independent during hold")
+                check(adapter._held_press.get("target")==source,"held source identity remains frozen")
+                adapter.release_press()
         adapter.start_press({"operation":"harvest","target":source})
         var standing := camp.player.position
         camp.player.position.x+=.4
