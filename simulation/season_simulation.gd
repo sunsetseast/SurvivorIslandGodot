@@ -88,16 +88,26 @@ func advance_locations(physical_locations: Array[String]) -> void:
                     camp.people[id].deadline = tick + 20
             continue
         if ruleset_version == 5 and gathering_state.actions.has(id):
-            LivingCampRules.advance(conditions[id], "light")
+            LivingCampRules.advance(conditions[id], "strenuous")
             continue
         var activity: Dictionary = camp.people[id]
         if activity.get("needs_presence", false): continue
         if ruleset_version >= 3:
-            LivingCampRules.advance(conditions[id], LivingCampRules.effort(activity.activity, activity.stage))
+            var effort := "light" if ruleset_version==5 and CampGathering.held(gathering_state,id)!="" else LivingCampRules.effort(activity.activity, activity.stage)
+            LivingCampRules.advance(conditions[id],effort)
         var water_mode := str(activity.get("water_mode", "personal"))
         if ruleset_version >= 4 and activity.stage == "waiting" and tick >= int(activity.deadline) and person.controller == "ai":
             if int(conditions[id].hydration) <= 75 * LivingCampRules.SCALE and not camp.conversations.values().has(id):
                 drink_canteen(id)
+        if ruleset_version == 5 and person.controller == "ai" and activity.stage == "waiting" and tick >= int(activity.deadline) and not camp.conversations.values().has(id):
+            var held := CampGathering.held(gathering_state,id)
+            if held != "":
+                var continuation := GatheringJobs.route(gathering_state,roster,opening.tribal_inventory,id,tick,float(_profiles[id].ability))
+                if int(conditions[id].energy) < 25*LivingCampRules.SCALE or int(conditions[id].hydration) < 25*LivingCampRules.SCALE:
+                    continuation=GatheringJobs.job("place",held,gathering_state.positions[id],gathering_state.positions[id],tick,1.0)
+                if not continuation.is_empty():
+                    gathering_state.routes[id]=continuation
+                    continue
         var previous: String = activity.activity
         var traveling: bool = activity.stage == "travel"
         var resuming: bool = activity.has("remaining")
@@ -109,13 +119,15 @@ func advance_locations(physical_locations: Array[String]) -> void:
             _profiles[id]["canteen_ml"] = water_state.canteens[id]
         if person.controller == "ai" or ruleset_version >= 3 and performing:
             camp.schedule(id, tick, physical_locations.has(person.location), rng, conditions.get(id, {}), _profiles.get(id, {}))
+        if ruleset_version == 5 and traveling and activity.stage=="occupied" and not physical_locations.has(person.location):
+            gathering_state.positions[id]=GatheringPaths.activity_point(activity.activity)
         if ruleset_version == 5 and person.controller == "ai" and activity.activity == "work" and activity.stage == "travel" and not resuming:
             var carry := CampGathering.held(gathering_state,id)
             var skill := .4 * LivingCampRules.rating(person.get("attributes",{}),"strength") + .3 * LivingCampRules.rating(person.get("attributes",{}),"endurance") + .3 * float(_profiles[id].work)
             var route := GatheringJobs.route(gathering_state,roster,opening.tribal_inventory,id,tick,skill)
             camp.interrupt(id,tick)
             if not route.is_empty(): gathering_state.routes[id] = route
-            elif carry != "": camp.people[id].deadline = tick + 20
+            else: camp.people[id].deadline = tick + 20
         if ruleset_version >= 4 and previous != "spring" and activity.activity == "spring" and not activity.has("water_mode"):
             var mode := "tribal" if PersonalWater.needed(water_state, roster, id, "tribal") and rng.randf() < float(_profiles[id].work) * .75 else "personal"
             if not _water_activity(id, mode): camp.interrupt(id, tick)
@@ -170,7 +182,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
     var event := {}
     match kind:
         "talk.begin":
-            if ruleset_version == 5 and (gathering_state.routes.has(target) or gathering_state.actions.has(target)):
+            if ruleset_version == 5 and (gathering_state.routes.has(target) or gathering_state.actions.has(target) or CampGathering.held(gathering_state,target)!=""):
                 return _result(id,false,"busy")
             if camp.conversations.has(actor) or camp.conversations.values().has(target) or observation.get("target") != target \
                     or observation.get("location") != roster[actor].location \
@@ -493,6 +505,9 @@ func upgrade_gathering() -> void:
     if ruleset_version != 4: return
     gathering_state = CampGathering.initial(roster, opening.tribal_inventory, day())
     ruleset_version = 5
+    for id: String in roster:
+        var activity: Dictionary = camps[roster[id].location].people[id]
+        if activity.stage=="occupied": gathering_state.positions[id]=GatheringPaths.activity_point(activity.activity)
     _enable_camps()
 
 func gathering_command(actor: String, request: Dictionary, observation: Dictionary) -> Dictionary:

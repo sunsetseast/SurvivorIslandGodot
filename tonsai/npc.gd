@@ -95,7 +95,8 @@ func _physics_process(delta: float) -> void:
             else: _approach = destinations.get(target_activity,global_position)
             if local_host != null and not session.view(TonsaiCamp.LOCATION).get("condition", {}).is_empty():
                 var angle := float(contestant.hash() % 18) * TAU / 18.0
-                _approach += Vector3(cos(angle), 0, sin(angle)) * .7
+                _approach += Vector3(cos(angle), 0, sin(angle)) * (.05 if activity.get("gathering",false) else .7)
+            agent.target_desired_distance=.15 if activity.get("gathering",false) else .60
             agent.target_position = _approach
     if target_activity.is_empty():
         walk_direction(Vector3.ZERO, false, delta)
@@ -107,7 +108,7 @@ func _physics_process(delta: float) -> void:
             _activity_pose()
         return
     var observed := false
-    if local_host != null and _close_to(_approach):
+    if local_host != null and _close_to(_approach, .3 if activity.get("gathering",false) else .83):
         if activity.get("gathering",false):
             var camp := get_parent() as TonsaiCamp
             var reachable := camp != null and camp.gathering != null and camp.gathering.safe(self)
@@ -133,8 +134,8 @@ func _physics_process(delta: float) -> void:
         else: local_host.report_travel(contestant, String(target_activity), false)
         _leave()
 
-func _close_to(p: Vector3) -> bool:
-    return Vector2(p.x - global_position.x, p.z - global_position.z).length() < .83 and absf(p.y - global_position.y) < 1.05
+func _close_to(p: Vector3, reach := .83) -> bool:
+    return Vector2(p.x - global_position.x, p.z - global_position.z).length() < reach and absf(p.y - global_position.y) < 1.05
 
 func _leave() -> void:
     if motion_clip == &"SitDown":

@@ -184,7 +184,7 @@ func refresh() -> void:
     var context: Dictionary = camp.gathering.context() if camp.gathering != null else {}
     gather_button.visible = not context.is_empty() and not dialog.visible
     gather_button.text = str(context.get("label", ""))
-    place_button.visible = not context.is_empty() and context.get("operation") in ["insert", "deposit", "unload"] and not dialog.visible
+    place_button.visible = not context.is_empty() and context.get("operation") in ["insert", "deposit", "unload"] and not dialog.visible and not camp.gathering.held(view.controlled).is_empty()
 
     condition_button.visible = living and not dialog.visible
     rest_button.visible = living and not dialog.visible and camp.player.position.distance_to(camp.destinations[&"shelter"]) <= SeasonSimulation.REACH
@@ -228,7 +228,8 @@ func refresh() -> void:
                 camp.terrain.sun.light_color = Color("#ffc18a")
     var person := camp.nearby()
     nearby_actor = person.contestant if is_instance_valid(person) else &""
-    run_button.text = "Run" if camp.player.run_toggled else "Walk"
+    run_button.text = "Carrying" if camp.player.carry_blocks_sprint else "Run" if camp.player.run_toggled else "Walk"
+    run_button.disabled = camp.player.carry_blocks_sprint
     run_button.visible = not camp.player.swimming() and not dialog.visible
     dive_button.visible = not dialog.visible and (camp.player.can_dive() or camp.player.dive_requested)
     dive_button.text = "Surface" if camp.player.dive_requested else "Dive"
@@ -252,7 +253,8 @@ func hide_dialog() -> void:
 
 func _toggle_run() -> void:
     camp.player.run_toggled = not camp.player.run_toggled
-    run_button.text = "Run" if camp.player.run_toggled else "Walk"
+    run_button.text = "Carrying" if camp.player.carry_blocks_sprint else "Run" if camp.player.run_toggled else "Walk"
+    run_button.disabled = camp.player.carry_blocks_sprint
     camp.remember_preference("run", camp.player.run_toggled)
 
 func _toggle_dive() -> void:

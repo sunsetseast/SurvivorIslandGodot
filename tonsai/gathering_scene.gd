@@ -33,7 +33,7 @@ func reachable(body: CampHumanoidMotor, id: String) -> bool:
     var row := target(id)
     if row.is_empty() or not safe(body): return false
     var destination := ground(row.position)
-    if destination.distance_to(body.global_position) > 2.0: return false
+    if destination.distance_to(body.global_position) > (2.0 if id == "stockpile" else CampGathering.HAND_REACH): return false
     var query := PhysicsRayQueryParameters3D.create(body.global_position + Vector3.UP*.8, destination + Vector3.UP*.3, 1|4)
     query.exclude = [body.get_rid()]
     return body.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
@@ -54,6 +54,13 @@ func _physics_process(delta: float) -> void:
         if body == null: continue
         camp.local_host.report_gathering_position(id,coords(body.global_position),safe(body))
         var carry := held(id)
+        if not carry.is_empty() and (body.swimming() or camp.terrain.water.depth_at(body.global_position)>.4):
+            # The last position was recorded only after land/nav validation. Keep the
+            # same object/contents there if gravity or restored motion crosses water.
+            camp.local_host.release_unsafe_gathering_load(id)
+            body.carry_blocks_water=false
+            body.carry_blocks_sprint=false
+            return
         var type := "basket" if projection.baskets.has(carry) else str(projection.items.get(carry, {}).get("type", ""))
         body.carry_blocks_water = not carry.is_empty()
         body.carry_blocks_sprint = not carry.is_empty()
@@ -73,15 +80,19 @@ func _physics_process(delta: float) -> void:
         if not action.is_empty(): goal = smoothstep(0,1,1.0 - maxf(0,float(action.deadline) - camp.local_host.current_tick())/5.0)
         _bend[id] = move_toward(float(_bend.get(id,0)),goal,delta*4)
         modifier.bend = _bend[id]
+        modifier.forward_direction=Vector3(sin(body.travel_heading),0,cos(body.travel_heading))
         modifier.grips.clear()
         if not carry.is_empty() and props.has(carry):
             var prop: Node3D = props[carry]
-            var offset := Vector3(0,.88,.36) if type == "basket" else Vector3(.19,1.36,.03) if type == "bamboo" else Vector3(.12,.94,.32)
-            offset.y -= .55 * float(_bend[id])
+            var offset := Vector3(0,.88,.36) if type == "basket" else Vector3(.19,1.36,.03) if type == "bamboo" else Vector3(0,.98,.28) if type == "palm_frond" else Vector3(.12,.94,.32)
+            offset.y *= 1.0 - float(_bend[id])
             prop.global_transform = Transform3D(Basis(Vector3.UP,body.travel_heading),body.to_global(Vector3.ZERO))
             prop.global_position += prop.global_basis * offset
+            if type == "palm_frond": prop.global_basis = prop.global_basis * Basis(Vector3.RIGHT,-PI/2*(1.0-float(_bend[id])))
+            if action.get("operation")=="insert" and projection.baskets.has(action.target):
+                prop.global_position = prop.global_position.lerp(ground(projection.baskets[action.target].position)+Vector3.UP*.1,float(_bend[id]))
             for grip: Vector3 in GatheringVisual.grip(type): modifier.grips.append(prop.to_global(grip))
-        elif not action.is_empty() and action.operation == "pickup" and props.has(action.target):
+        elif not action.is_empty() and action.operation in ["pickup","unload"] and props.has(action.target):
             var prop: Node3D = props[action.target]
             var resource := "basket" if projection.baskets.has(action.target) else str(projection.items[action.target].type)
             for grip: Vector3 in GatheringVisual.grip(resource): modifier.grips.append(prop.to_global(grip))
@@ -181,7 +192,8 @@ func context() -> Dictionary:
             var d := camp.player.position.distance_to(ground(row.position))
             if d < distance:
                 distance = d
-                best = {"operation":"pickup", "target":key, "label":"Pick up " + ("basket · %d/12" % basket_load(key) if field == "baskets" else str(row.type).replace("_"," "))}
+                var unload: bool = field == "baskets" and not row.contents.is_empty() and reachable(camp.player,"stockpile") and ground(row.position).distance_to(ground(CampGathering.STOCKPILE)) <= 2.0
+                best = {"operation":"unload" if unload else "pickup", "target":key, "label":"Unload basket" if unload else "Pick up " + ("basket · %d/12" % basket_load(key) if field == "baskets" else str(row.type).replace("_"," "))}
     return best
 
 func perform(value: Dictionary) -> Dictionary:
@@ -189,7 +201,7 @@ func perform(value: Dictionary) -> Dictionary:
     var view := camp.session.view("tonsai")
     var carry := held(view.controlled)
     var held_target: bool = value.target == carry and value.operation in ["place", "unload"]
-    if value.operation == "pickup" and not target(value.target).is_empty():
+    if value.operation in ["pickup","insert"] and not target(value.target).is_empty():
         var toward := ground(target(value.target).position) - camp.player.global_position
         camp.player.set_heading(atan2(toward.x,toward.z))
     camp.local_host.observe_gathering(value.target,coords(camp.player.global_position),safe(camp.player) if held_target else reachable(camp.player,value.target),safe(camp.player))

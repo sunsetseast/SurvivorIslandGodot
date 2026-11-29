@@ -4,6 +4,8 @@ extends RefCounted
 const MANIFEST_VERSION := 1
 const TYPES := ["coconut", "wood", "bamboo", "palm_frond"]
 const COST := {"coconut":2, "wood":3}
+const HAND_REACH := .5
+const BASE_WALK_SPEED := 1.96
 const MAX_ACTIVE := 256
 const LIMIT := 1_000_000_000
 const STOCKPILE := [2.0, 0.0, -39.6]
@@ -57,13 +59,21 @@ static func spawn(s: Dictionary, id: String) -> void:
 static func dawn(s: Dictionary, day: int, roster: Dictionary) -> void:
     if day <= int(s.dawn): return
     s.dawn = day
+    var budgets := {}
     for tribe: String in s.produced:
         var large := roster.values().filter(func(p: Dictionary) -> bool: return p.tribe == tribe).size() > 6
-        for type: String in TYPES:
-            var cap: int = {"coconut":4 if large else 3, "wood":4 if large else 3, "bamboo":1, "palm_frond":3 if large else 2}[type]
-            var due: Array = s.sources.keys().filter(func(id: String) -> bool: return s.sources[id].tribe == tribe and s.sources[id].type == type and not s.sources[id].available and int(s.sources[id].due) <= day)
-            due.sort_custom(func(a: String, b: String) -> bool: return int(s.sources[a].due) < int(s.sources[b].due) if s.sources[a].due != s.sources[b].due else a < b)
-            for id: String in due.slice(0, cap): spawn(s, id)
+        budgets[tribe] = {"coconut":4 if large else 3,"wood":4 if large else 3,"bamboo":1,"palm_frond":3 if large else 2}
+    # Oldest eligible slot wins even at the shared active cap. Neither dictionary
+    # insertion order nor JSON key sorting may change the replenished source.
+    var due: Array = s.sources.keys().filter(func(id: String) -> bool: return not s.sources[id].available and int(s.sources[id].due) <= day)
+    due.sort_custom(func(a: String,b: String) -> bool: return int(s.sources[a].due)<int(s.sources[b].due) if s.sources[a].due!=s.sources[b].due else a<b)
+    for id: String in due:
+        if s.items.size() >= MAX_ACTIVE: break
+        var source: Dictionary = s.sources[id]
+        if int(budgets[source.tribe][source.type]) <= 0: continue
+        var before: int = s.items.size()
+        spawn(s,id)
+        if s.items.size() > before: budgets[source.tribe][source.type] -= 1
 
 static func held(s: Dictionary, actor: String) -> String:
     for id: String in s.items:
@@ -96,7 +106,7 @@ static func cancel(s: Dictionary, actor: String) -> void:
 static func begin(s: Dictionary, roster: Dictionary, actor: String, operation: String, id: String, observation: Dictionary, tick: int, equipment: Dictionary) -> bool:
     if not roster.has(actor) or roster[actor].status != "active" or s.actions.has(actor) or equipment.has(actor): return false
     var row := target(s, id)
-    if row.is_empty() or observation.get("location") != roster[actor].location or observation.get("target") != id or observation.get("accessible") != true or observation.get("safe_land") != true or not point(observation.get("position")) or distance(observation.position, row.position) > 2.0 and not (held(s, actor) == id and operation in ["place", "unload"]): return false
+    if row.is_empty() or observation.get("location") != roster[actor].location or observation.get("target") != id or observation.get("accessible") != true or observation.get("safe_land") != true or not point(observation.get("position")) or distance(observation.position, row.position) > (HAND_REACH if operation in ["pickup","insert"] else 2.0) and not (held(s, actor) == id and operation in ["place", "unload"]): return false
     if row.get("tribe", roster[actor].tribe) != roster[actor].tribe: return false
     var carry := held(s, actor)
     match operation:
@@ -299,3 +309,17 @@ static func valid(s: Variant, roster: Dictionary, inventory: Dictionary, day: in
         if e is not Dictionary or e.size() != 9 or e.get("id") != previous + 1 or not roster.has(e.get("collector")) or not roster.has(e.get("transporter")) or e.get("tribe") != roster[e.collector].tribe or e.tribe != roster[e.transporter].tribe or e.get("location") != roster[e.transporter].location or e.get("resource") not in TYPES or e.get("amount") != 1 or not GameStateData.integer(e.get("tick"), 0, tick) or not GameStateData.integer(e.get("day"), 1, day): return false
         previous += 1
     return previous == s.sequence
+
+static func release_to_last_land(s: Dictionary, actor: String) -> bool:
+    var id:=held(s,actor)
+    if id.is_empty() or not point(s.positions.get(actor)): return false
+    cancel(s,actor)
+    s.routes.erase(actor)
+    if s.baskets.has(id):
+        s.baskets[id].carrier=""
+        s.baskets[id].position=s.positions[actor].duplicate()
+    else:
+        s.items[id].state="ground"
+        s.items[id].owner=""
+        s.items[id].position=s.positions[actor].duplicate()
+    return true

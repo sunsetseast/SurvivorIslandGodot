@@ -75,6 +75,9 @@ func _initialize() -> void:
             check(s.items.size() == previous + 1, "same dawn no refill")
             basket_checks(sim, teammate)
             basket_boundaries(sim,teammate)
+    migration_byte_headroom()
+    dawn_order()
+    basket_job_order()
     npc_checks()
     print("Gathering: %d checks, %d failures" % [checks, failures])
     quit(1 if failures else 0)
@@ -212,3 +215,91 @@ func basket_boundaries(sim: SeasonSimulation, teammate: String) -> void:
     check(not CampGathering.complete(s,sim.roster,"1",5,1,sim.opening.tribal_inventory,sim.transaction_state,sim.season_id),"whole basket preflight failure")
     check(CampGathering.load_units(s,basket)==12 and before==sim.opening.tribal_inventory and s.sequence==0,"failed whole unload preserves all goods credits and stock")
     sim.transaction_state.sequence=sequence
+    check(CampGathering.release_to_last_land(s,"1"),"unsafe basket release uses existing physical gear")
+    check(CampGathering.held(s,"1")=="" and CampGathering.load_units(s,basket)==12 and s.sequence==0,"unsafe loaded basket release retains every item and gives no credit")
+    check(not CampGathering.release_to_last_land(s,"1"),"repeated unsafe release cannot duplicate goods")
+    check(CampGathering.valid(s,sim.roster,sim.opening.tribal_inventory,1,5),"released loaded basket remains canonical")
+
+func basket_job_order() -> void:
+    var roster := {"worker":{"tribe":"own","location":"tonsai","status":"active","controller":"ai"}}
+    var inventory := {"own":{}}
+    for index in 4:
+        var id := "basket-%02d" % index
+        inventory.own[id]=SurvivorOpeningHandoff.item_record(SurvivorOpeningHandoff.instances()[id])
+    var s := CampGathering.initial(roster,inventory,1)
+    var ids: Array=s.baskets.keys()
+    ids.sort()
+    ids.reverse()
+    var reverse := {}
+    for id: String in ids: reverse[id]=s.baskets[id]
+    s.baskets=reverse
+    var restored: Dictionary=SurvivorContestantCatalog._integers(JSON.parse_string(JSON.stringify(s)))
+    var tick := 5-int("worker".hash()%5)
+    var live:=GatheringJobs.route(s,roster,inventory,"worker",tick,.5)
+    var loaded:=GatheringJobs.route(restored,roster,inventory,"worker",tick,.5)
+    check(live.get("operation")=="pickup" and s.baskets.has(live.get("target")),"four earned baskets reach actual NPC gear decision")
+    check(SurvivorContestantCatalog._integers(live)==loaded,"NPC shared basket selection survives JSON key sorting")
+
+func dawn_order() -> void:
+    var roster: Dictionary={"worker":{"tribe":"z","location":"tonsai","status":"active","controller":"ai"},"other":{"tribe":"a","location":"rival","status":"active","controller":"ai"}}
+    var inventory: Dictionary={"z":{},"a":{}}
+    var ledger: Dictionary={"sequence":0}
+    var s:=CampGathering.initial(roster,inventory,1)
+    var source: String="z:wood:0"
+    while s.items.size()<CampGathering.MAX_ACTIVE-1:
+        var id:=CampGathering.item_id(source,s.sources[source].generation)
+        collect_and_drop(s,roster,inventory,ledger,"worker",id,1)
+        CampGathering.spawn(s,source)
+    collect_and_drop(s,roster,inventory,ledger,"other",CampGathering.item_id("a:wood:0",1),1)
+    collect_and_drop(s,roster,inventory,ledger,"worker",CampGathering.item_id("z:coconut:0",1),2)
+    var restored: Dictionary=SurvivorContestantCatalog._integers(JSON.parse_string(JSON.stringify(s)))
+    CampGathering.dawn(s,4,roster)
+    CampGathering.dawn(restored,4,roster)
+    check(s.items.size()==CampGathering.MAX_ACTIVE,"last active slot replenishes without erasing items")
+    check(s.sources["a:wood:0"].available and not s.sources["z:coconut:0"].available,"globally oldest eligible source wins last active slot")
+    check(SurvivorContestantCatalog._integers(s)==restored,"active-cap dawn remains deterministic after JSON sorting")
+
+func collect_and_drop(s: Dictionary, roster: Dictionary, inventory: Dictionary, ledger: Dictionary, actor: String, id: String, day: int) -> void:
+    var obs: Dictionary={"location":roster[actor].location,"target":id,"position":s.items[id].position,"accessible":true,"safe_land":true}
+    check(CampGathering.begin(s,roster,actor,"pickup",id,obs,0,{}),"stress pickup reserves real source")
+    check(CampGathering.complete(s,roster,actor,5,day,inventory,ledger,"fixture"),"stress pickup commits")
+    check(CampGathering.begin(s,roster,actor,"place",id,obs,0,{}),"stress placement starts")
+    check(CampGathering.complete(s,roster,actor,5,day,inventory,ledger,"fixture"),"stress placement retains detached item")
+
+func migration_byte_headroom() -> void:
+    # Bounded structural stress fixture, not evidence of a real opening/playthrough.
+    var cast:=OpeningFixture.catalog()
+    var config:=OpeningFixture.config(cast,3)
+    var packet:=SurvivorOpeningHandoff.build(OpeningFixture.session(config,cast).result(),config,cast)
+    var old:=SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+    old.configure(config,cast)
+    old.initialize_opening(packet,3)
+    for tribe: String in old.opening.tribal_inventory:
+        var actor: String=old.roster.keys().filter(func(id: String) -> bool: return old.roster[id].tribe==tribe)[0]
+        while old.opening.tribal_inventory[tribe].size()<256:
+            check(old.resource_transaction(actor,tribe,int(old.transaction_state.sequence)+1,"acquire",{"type":"wood","quantity":CampResources.MAX_QUANTITY,"source":"camp_gameplay"}),"authentic v3 high-provenance acquisition")
+    old.upgrade_equipment_water()
+    var state:=old.snapshot()
+    check(state.tribal_inventory.values().all(func(items: Dictionary) -> bool: return items.size()==258),"rare full v4 provenance rows retained")
+    var row: Dictionary={"source":"supplies","at":state.opening_history.elapsed,"actor":"1","action":"x".repeat(64),"witness_candidates":old.roster.keys().filter(func(id: String) -> bool: return id!="1"),"instance":"wood-00","outcome":"x".repeat(64),"victim":"0"}
+    var base:=SaveCodec.encode(state,1,100).length()
+    state.opening_history.events.append(row)
+    var step:=SaveCodec.encode(state,1,100).length()-base
+    var count:=mini(SurvivorOpeningHandoff.MAX_EVENTS-state.opening_history.events.size(),maxi(0,(1_000_000-base-1500)/step-1))
+    for index in count: state.opening_history.events.append(row.duplicate(true))
+    var raw:=SaveCodec.encode(state,1,100)
+    var decoded:=SaveCodec.decode(raw)
+    print("Legacy/v5 byte-headroom fixture v4: ",raw.length())
+    check(raw.length()>950_000 and decoded.status=="valid","near-limit v4 history and full inventory are authentic-schema valid")
+    if decoded.status!="valid": return
+    var too_large:=state.duplicate(true)
+    for index in 10: too_large.opening_history.events.append(row.duplicate(true))
+    check(SaveCodec.decode(SaveCodec.encode(too_large,1,100)).status=="corrupt","legacy byte cap remains unchanged")
+    var migrated:=SeasonSimulation.restore(decoded.state)
+    var next:=SaveCodec.encode(migrated.snapshot(),1,100)
+    print("Legacy/v5 byte-headroom fixture v5: ",next.length())
+    check(SaveCodec.decode(next).status=="valid","v5 migration retains all near-limit v4 history without exceeding codec headroom")
+    var provider:=LocalSaveProvider.new(LocalDataStore.new("headroom-"+GameStateData.new_id()))
+    check(provider.write(1,state,0).status=="valid","near-limit v4 slot writes and reads back")
+    check(provider.write(1,migrated.snapshot(),1).status=="valid","near-limit v4-to-v5 slot migration writes and reads back")
+    provider.erase(1)

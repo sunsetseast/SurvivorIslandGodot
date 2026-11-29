@@ -151,3 +151,9 @@ func report_gathering_arrival(actor: String, position: Array, safe: bool, arrive
         _simulation.camps[_physical_location].people[actor].deadline = _simulation.tick+20
         return true
     return GatheringJobs.arrived(_simulation.gathering_state,_simulation.roster,actor,position,safe,_simulation.tick,_simulation.water_state.reservations)
+
+func release_unsafe_gathering_load(actor: String) -> bool:
+    if _simulation.ruleset_version!=5 or not _simulation.roster.has(actor) or _simulation.roster[actor].location!=_physical_location: return false
+    var released:=CampGathering.release_to_last_land(_simulation.gathering_state,actor)
+    if released: _simulation.revision+=1
+    return released

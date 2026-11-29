@@ -3,7 +3,9 @@ extends RefCounted
 
 const SCHEMA := 2
 const GAME_VERSION := "0.3.0"
-const MAX_BYTES := 1_000_000
+const LEGACY_MAX_BYTES := 1_000_000
+# Preserve every formerly valid v4 record while adding bounded v5 world state.
+const MAX_BYTES := 1_250_000
 const MAX_REVISION := 4_000_000_000
 
 static func encode(state: Dictionary, revision: int, stamp: int) -> String:
@@ -31,6 +33,7 @@ static func decode(raw: String) -> Dictionary:
             or not GameStateData.integer(envelope.get("timestamp"), 1, 4_102_444_800) \
             or envelope.get("game_version") is not String:
         return bad
+    if state.get("ruleset_version") != 5 and raw.length() > LEGACY_MAX_BYTES: return bad
     if state.get("ruleset") not in [SeasonSimulation.RULESET, SurvivorSeasonConfiguration.RULESET] or (state.get("ruleset_version") != 1 and (state.get("ruleset") != SurvivorSeasonConfiguration.RULESET or (state.get("ruleset_version") != 2 and state.get("ruleset_version") != 3 and state.get("ruleset_version") != 4 and state.get("ruleset_version") != 5))):
         return {"status": "unsupported"}
     if envelope.schema == 1:
@@ -181,6 +184,7 @@ static func _valid_configurable(state: Dictionary) -> bool:
             for actor: String in state.get("gathering_state", {}).get("actions", {}):
                 if not roster.has(actor) or state.world[roster[actor].location].people[actor].stage != "waiting" or state.water_state.reservations.has(actor): return false
         if state.ruleset_version == 5 and not CampGathering.valid(state.get("gathering_state"), roster, state.tribal_inventory, int(state.day), int(state.tick)): return false
+        if state.ruleset_version==5 and state.pose.get("underwater",false) and CampGathering.held(state.gathering_state,state.controlled)!="": return false
     elif state.has("inventory_version") or state.has("tribal_inventory") or state.has("opening_history") or state.has("initialization"):
         return false
     return true
