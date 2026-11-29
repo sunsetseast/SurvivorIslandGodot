@@ -22,7 +22,7 @@ func build(type: String) -> void:
     add_child(parts)
     match type:
         "basket":
-            parts.vessel(.25, .28, parts.cloth)
+            parts.vessel(.28, .28, parts.cloth)
             for i in 6:
                 var torus := TorusMesh.new()
                 torus.inner_radius = .212 + i * .005
@@ -30,7 +30,7 @@ func build(type: String) -> void:
                 torus.rings = 16
                 torus.ring_segments = 4
                 parts.part(torus, Vector3(0,.045 + i * .04,0), parts.light)
-            for x: float in [-.26,.26]:
+            for x: float in [-.29,.29]:
                 var torus := TorusMesh.new()
                 torus.inner_radius = .05
                 torus.outer_radius = .065
@@ -41,10 +41,10 @@ func build(type: String) -> void:
             var husk := SphereMesh.new()
             husk.radial_segments = 16
             husk.rings = 8
-            husk.radius = .135
-            husk.height = .32
-            parts.part(husk, Vector3(0,.155,0), parts.timber).scale = Vector3(.94,1, .88)
-            for i in 3: parts.rod(Vector3((i-1)*.027,.3,.01 if i==1 else -.01),.008,.01,parts.dark)
+            husk.radius = .125
+            husk.height = .28
+            parts.part(husk, Vector3(0,.14,0), parts.timber).scale = Vector3(.94,1, .88)
+            for i in 3: parts.rod(Vector3((i-1)*.027,.27,.01 if i==1 else -.01),.008,.01,parts.dark)
         "wood":
             var tool := SurfaceTool.new()
             tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -53,11 +53,11 @@ func build(type: String) -> void:
                 var b := (i+1)*TAU/9
                 var radius := .075 + .012*sin(i*2.3)
                 var r2 := .075 + .012*sin((i+1)*2.3)
-                var p := Vector3(-.33, .085+cos(a)*radius,sin(a)*radius)
-                var q := Vector3(-.33, .085+cos(b)*r2,sin(b)*r2)
-                var r := Vector3(.32, .1+cos(a)*radius*.7,sin(a)*radius*.7)
-                var t := Vector3(.32, .1+cos(b)*r2*.7,sin(b)*r2*.7)
-                for v: Vector3 in [p,q,r,r,q,t,p,Vector3(-.33,.085,0),q,r,t,Vector3(.32,.1,0)]: tool.add_vertex(v)
+                var p := Vector3(-.22, .085+cos(a)*radius,sin(a)*radius)
+                var q := Vector3(-.22, .085+cos(b)*r2,sin(b)*r2)
+                var r := Vector3(.22, .1+cos(a)*radius*.7,sin(a)*radius*.7)
+                var t := Vector3(.22, .1+cos(b)*r2*.7,sin(b)*r2*.7)
+                for v: Vector3 in [p,q,r,r,q,t,p,Vector3(-.22,.085,0),q,r,t,Vector3(.22,.1,0)]: tool.add_vertex(v)
             tool.generate_normals()
             parts.part(tool.commit(),Vector3.ZERO,parts.timber)
             var branch := parts.rod(Vector3(.12,.14,.05),.028,.24,parts.timber)
@@ -93,8 +93,8 @@ func build(type: String) -> void:
 
 static func grip(type: String) -> Array[Vector3]:
     match type:
-        "basket": return [Vector3(-.26,.32,0),Vector3(.26,.32,0)]
-        "bamboo": return [Vector3(-.15,.065,0),Vector3(.25,.065,0)]
+        "basket": return [Vector3(-.29,.32,0),Vector3(.29,.32,0)]
+        "bamboo": return [Vector3(-.15,.12,0)]
         "palm_frond": return [Vector3(0,.05,-.1),Vector3(0,.05,.1)]
         "wood": return [Vector3(-.15,.12,0),Vector3(.15,.12,0)]
         _: return [Vector3(-.08,.17,0)]

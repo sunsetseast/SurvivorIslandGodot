@@ -88,6 +88,13 @@ func _physics_process(delta: float) -> void:
             offset.y *= 1.0 - float(_bend[id])
             prop.global_transform = Transform3D(Basis(Vector3.UP,body.travel_heading),body.to_global(Vector3.ZERO))
             prop.global_position += prop.global_basis * offset
+            if type == "bamboo":
+                var sk: Skeleton3D=body.presentation.skeleton
+                var shoulder:=sk.find_bone("upperarm_r")
+                if shoulder>=0:
+                    var support:=sk.to_global(sk.get_bone_global_pose(shoulder).origin)+Vector3.UP*.04-Basis(Vector3.UP,body.travel_heading).x*.04
+                    prop.global_position=support.lerp(body.global_position+Basis(Vector3.UP,body.travel_heading)*Vector3(0,0,.45),float(_bend[id]))
+                prop.global_basis=prop.global_basis*Basis(Vector3.UP,PI/2*(1.0-float(_bend[id])))
             if type == "palm_frond": prop.global_basis = prop.global_basis * Basis(Vector3.RIGHT,-PI/2*(1.0-float(_bend[id])))
             if action.get("operation")=="insert" and projection.baskets.has(action.target):
                 prop.global_position = prop.global_position.lerp(ground(projection.baskets[action.target].position)+Vector3.UP*.1,float(_bend[id]))
@@ -95,12 +102,13 @@ func _physics_process(delta: float) -> void:
         elif not action.is_empty() and action.operation in ["pickup","unload"] and props.has(action.target):
             var prop: Node3D = props[action.target]
             var resource := "basket" if projection.baskets.has(action.target) else str(projection.items[action.target].type)
-            for grip: Vector3 in GatheringVisual.grip(resource): modifier.grips.append(prop.to_global(grip))
+            if resource=="bamboo": modifier.grips.append(prop.to_global(Vector3(0,.12,0)))
+            else:
+                for grip: Vector3 in GatheringVisual.grip(resource): modifier.grips.append(prop.to_global(grip))
     for key: String in projection.items:
         var resource: Dictionary = projection.items[key]
         if resource.state == "in_basket" and props.has(key) and props.has(resource.owner):
-            var index: int = projection.baskets[resource.owner].contents.find(key)
-            props[key].global_position = props[resource.owner].to_global(Vector3((index%2-.5)*.19,.05+(index/2)*.07,0))
+            props[key].global_transform=props[resource.owner].global_transform*Transform3D(Basis.IDENTITY,content_offset(resource.owner,key))
     if int(view.revision) != _revision:
         _revision = int(view.revision)
         sync_props(view)
@@ -134,12 +142,9 @@ func sync_props(view: Dictionary) -> void:
             if field == "baskets" and row.carrier == "" or field == "items" and row.state == "ground":
                 node.scale = Vector3.ONE
                 node.position = ground(row.position)
-                node.rotation = Vector3.ZERO
+                node.rotation = Vector3(0,PI/2 if type=="bamboo" else 0,0)
             elif field == "items" and row.state == "in_basket" and props.has(row.owner):
-                var basket: Dictionary = projection.baskets[row.owner]
-                var index: int = basket.contents.find(id)
-                node.global_position = props[row.owner].to_global(Vector3((index%2-.5)*.19,.05+(index/2)*.07,0))
-                node.scale = Vector3.ONE * .65
+                node.global_transform=props[row.owner].global_transform*Transform3D(Basis.IDENTITY,content_offset(row.owner,id))
             else: node.scale = Vector3.ONE
     for id: String in props.keys():
         if not alive.has(id):
@@ -206,3 +211,17 @@ func perform(value: Dictionary) -> Dictionary:
         camp.player.set_heading(atan2(toward.x,toward.z))
     camp.local_host.observe_gathering(value.target,coords(camp.player.global_position),safe(camp.player) if held_target else reachable(camp.player,value.target),safe(camp.player))
     return camp.session.submit({"id":GameStateData.new_id(), "actor":view.controlled, "kind":"gather."+value.operation, "target":value.target, "expected_revision":view.revision})
+
+func content_offset(basket: String, item: String) -> Vector3:
+    var type: String=projection.items[item].type
+    var index:=0
+    var woods:=0
+    for id: String in projection.baskets[basket].contents:
+        if projection.items[id].type=="wood": woods+=1
+        if id!=item and projection.items[id].type==type and projection.baskets[basket].contents.find(id)<projection.baskets[basket].contents.find(item): index+=1
+    if type=="wood":
+        return Vector3(0,.04+(index/2)*.13,(index%2-.5)*.2) if woods==4 else Vector3(0,.04,(index-(woods-1)/2.0)*.15)
+    if woods==1: return Vector3((index%2-.5)*.234,.05+(index/2)*.23,.065)
+    var triangle: Array[Vector2]=[Vector2(-.117,-.0675),Vector2(.117,-.0675),Vector2(0,.135)]
+    var point: Vector2=triangle[index%3]
+    return Vector3(point.x,(.24 if woods>1 else .05)+(index/3)*.23,point.y)

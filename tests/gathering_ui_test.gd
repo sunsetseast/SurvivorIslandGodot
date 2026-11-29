@@ -152,6 +152,13 @@ func loads(sim: SeasonSimulation, adapter: TonsaiGathering) -> void:
         await frames(30)
         check(CampGathering.held(sim.gathering_state,"1")==id,"physical " + type + " held")
         await capture(type)
+        if type=="bamboo":
+            var pole: Node3D=adapter.props[id]
+            var sk: Skeleton3D=camp.player.presentation.skeleton
+            var shoulder:=sk.to_global(sk.get_bone_global_pose(sk.find_bone("upperarm_r")).origin)
+            var support:=pole.to_global(Vector3(0,.065,0)).distance_to(shoulder)
+            check(support>.08 and support<.14,"pole rests against actual shoulder support")
+            check(absf(pole.global_basis.x.dot(Vector3(sin(camp.player.travel_heading),0,cos(camp.player.travel_heading))))>.99,"shoulder pole points along travel rather than across the neck")
         print(type," grip errors: ",adapter.modifiers["1"].grip_errors)
         for error: float in adapter.modifiers["1"].grip_errors.values(): check(error < .015,"aligned public " + type + " grip")
         check(adapter.perform({"operation":"place","target":id}).get("ok",false),"physical " + type + " placement")
@@ -194,8 +201,12 @@ func basket_trip(sim: SeasonSimulation, adapter: TonsaiGathering) -> void:
     check(adapter.perform({"operation":"insert","target":basket}).get("ok",false),"physical insertion begins")
     await complete_action(sim)
     check(adapter.basket_load(basket)==3,"physical basket has actual contents")
+    check(adapter.props[wood].global_basis.get_scale().is_equal_approx(Vector3.ONE),"insertion keeps the same physical resource size")
     check(adapter.perform({"operation":"pickup","target":basket}).get("ok",false),"loaded basket carried")
     await complete_action(sim)
+    camp.player.set_heading(.7)
+    await frames(20)
+    check(adapter.props[wood].global_basis.is_equal_approx(adapter.props[basket].global_basis),"loaded contents rotate with the same basket")
     camp.player.position=adapter.ground(CampGathering.STOCKPILE)+Vector3(0,.15,.45)
     await frames(5)
     check(adapter.perform({"operation":"place","target":basket}).get("ok",false),"loaded basket placed at camp without automatic unload")
