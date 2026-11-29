@@ -157,3 +157,16 @@ Final server stage import/check-only with corrected navigation dependency: PASS.
 No local web export. Remaining task is final-head Actions: concurrent arrival
 at unchanged 360-second limit, code-only Docker image, and remaining integrated
 regressions. Do not repeat completed local tests/research while waiting.
+
+## Integrated stabilization evidence / controlled retry
+Implementation 280ac10e41a8ec72c9e6be0d348661da49ffa81a:
+Actions run 46208492053 passes new stalled-approach regression and existing full
+2/3 concurrent arrival tests (Concurrent physical: 0 failures). Simulation/save
+gate also passes. It then fails existing marooning collection acceptance:
+"Each NPC collects or chooses a seeded early swim: 16", before the modified
+raft-recovery path, and Docker is skipped. No collection code/test changed.
+Record this as a separate integrated blocker, not an arrival regression or green
+pipeline. This documentation-only push provides one controlled repeat of the
+existing workflow to reach the required Docker verification. Do not weaken or
+expand into collection gameplay; if repeated, report blocker and verify exact
+Docker command separately. No local re-export.

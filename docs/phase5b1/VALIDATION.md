@@ -154,3 +154,12 @@ and Docker results must be checked on the final pushed head.
 
 Private continuity remains blocked by authorized source retrieval; see
 PRIVATE_CONTINUITY.md. No private build, deployment or device acceptance claimed.
+
+Final implementation 280ac10e41a8ec72c9e6be0d348661da49ffa81a, Actions run
+46208492053: stalled-approach and full concurrent 2/3 arrival checks PASS;
+simulation/save PASS. Later existing collection acceptance fails for NPC 16
+("Each NPC collects or chooses a seeded early swim"), blocking Docker. This
+collection gate runs before the altered raft navigation phase; neither collection
+code nor its assertion was changed. It is a separate blocker, not evidence of a
+server compilation failure. A documentation-only evidence push provides one
+controlled existing-workflow retry; retain all assertions and timeouts.
