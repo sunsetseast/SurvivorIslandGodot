@@ -1,12 +1,12 @@
 # Phase 5 — Living Camp roadmap
-Planning baseline: merged PR #20, a51e89d14d708f33a5faf8eb01fa5e04df7e24e0. Approved creative direction and proposed implementation defaults are distinguished below. Single-player first; deep simulation, light presentation; $0; Godot 4.7.2 Compatibility, iPhone landscape. Preserve private branding/likeness boundaries.
+Planning baseline: merged PR #21, 6eb9f7b97a77801e5a99e1731dd95c2a6448c59c. Approved creative direction and proposed implementation defaults are distinguished below. Single-player first; deep simulation, light presentation; $0; Godot 4.7.2 Compatibility, iPhone landscape. Preserve private branding/likeness boundaries.
 
 | Phase | Scope |
 | --- | --- |
 | 5A | Merged: clock, condition, canonical inventory, activities; physical iPhone acceptance still outstanding |
-| 5B.1 | Equipment, sustainable stock, personal canteens, tribal water service, objective contributions. See ../phase5b1/SPEC.md |
-| 5B.2 | Living jungle: physical depleted/replenishing ground resources, carry/delivery, assets |
-| 5B.3 | Chopping, palm shaking, basket/machete bonuses; climbing deferred until feasible |
+| 5B.1 | Merged: Equipment, sustainable stock, personal canteens, tribal water service, objective contributions. See ../phase5b1/SPEC.md |
+| 5B.2 | Physical ground resources, animated pickup/carry/place, portable fillable baskets, communal stockpile, NPC delivery; see ../phase5b2/SPEC.md |
+| 5B.3 | Individual bamboo stalk felling, deadwood chopping, palm shaking, machete bonuses; climbing deferred until feasible |
 | 5C | Directional affinity/trust, firsthand observation, owner-specific memory |
 | 5D | First impressions, emergent roles/leadership, cooperative expectations |
 | 5E | Contextual conversations, NPC approaches, consent, actual shared presence |
