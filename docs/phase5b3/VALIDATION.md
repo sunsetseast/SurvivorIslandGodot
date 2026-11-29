@@ -27,7 +27,7 @@ Pure commands: `godot --headless --path /workspace/phase5b3-test --script res://
 | living_camp_test | 186 checks, 0 failures |
 | equipment_water_test | 2,351 checks, 0 failures |
 | gathering_test | 13,049 checks, 0 failures; original 13,047 assertions retained plus two v6 near-cap assertions |
-| harvesting_test | **224 checks, 0 failures** on final gameplay code |
+| harvesting_test | **225 checks, 0 failures** on final gameplay code |
 
 Harvesting coverage includes normal v6 initialization/one-time migration, both tribe sizes, tool lifecycle/races/legacy bridge/urgent drop, each source, fractional cancellation, retained contacts, whole-cap/overflow rejection and retry without extra labor, canonical pickup/deposit, stale/duplicate commands, malformed provenance/coordinates/ordinal/producer/settle/due rejection, local readback/rollback, same-dawn idempotence, failed-placement return route and seeded JSON continuation.
 
@@ -92,3 +92,5 @@ Remaining limitations are owner acceptance, not an unimplemented milestone: real
 
 ### Final motion regression
 A temporal 60 Hz check found a real 1.501 m single-frame tool reset between repeated bamboo/wood strokes. The regression failed before correction. The swing now returns through a continuous recovery/lift phase and ends at the next cycle's starting strike pose; canceled tool carry and v6 stance transitions blend rather than reset. Bind/load relocations attach immediately instead of interpolating from an unrelated world origin. The unchanged <0.15 m per-frame continuity assertion passes for repeated work, alongside the full native/physical fixture. Static contact capture waits for the stance transition to settle; hand/foot tolerances remain 15 mm. This is a presentation correction only: authoritative contacts, yields, save schema, mesh counts and navigation remain unchanged. Paired performance above was measured on e65df03 before this curve-only correction; it is not claimed as a new benchmark of the successor.
+
+Final save-clock corruption regression: a genuinely depleted/regenerated fixture was rewound to an earlier day while retaining otherwise conserved state; the decoder previously accepted it. It now rejects source generations earlier than their minimum biological interval, active generations whose last due date is still future, and a dawn marker older than the current/previous simulation day. The new production codec regression failed before the fix and the 225-check suite passes afterward. Normal v6 gameplay and legacy validation remain unchanged. Final recovery/cancellation capture also passes all four public-rig hand/foot checks. Observe final current-head CI, not superseded milestone runs.

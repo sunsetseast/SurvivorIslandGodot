@@ -189,7 +189,7 @@ static func valid(h: Variant, s: Dictionary, roster: Dictionary, inventory: Dict
     var template := initial(roster,inventory,int(h.initialized_day))
     for field: String in ["sources","tools","labor","production","produced"]:
         if h.get(field) is not Dictionary or h[field].size()!=template[field].size(): return false
-    if not GameStateData.integer(h.get("dawn"),1,day) or not GameStateData.integer(h.get("sequence"),0,CampGathering.LIMIT) or h.get("events") is not Array or h.events.size()!=mini(int(h.sequence),128): return false
+    if not GameStateData.integer(h.get("dawn"),maxi(int(h.initialized_day),day-1),day) or not GameStateData.integer(h.get("sequence"),0,CampGathering.LIMIT) or h.get("events") is not Array or h.events.size()!=mini(int(h.sequence),128): return false
     var contacts := CampGathering.zeros()
     var labor := CampGathering.zeros()
     var produced := {}
@@ -212,6 +212,8 @@ static func valid(h: Variant, s: Dictionary, roster: Dictionary, inventory: Dict
         else:
             var generation := int(row.generation)-int(row.active)
             if int(row.depleted_day)<int(h.initialized_day) or int(row.due)!=int(row.depleted_day)+roll(id,generation,"due",DAYS[type]): return false
+        if int(row.generation)>1+(day-int(h.initialized_day))/int(DAYS[type][0]): return false
+        if row.active and int(row.generation)>1 and int(row.due)>day: return false
         if not row.active and row.contacts!=CONTACTS[type]: return false
         var cycles := int(row.generation)-int(row.active)
         if int(row.produced)<cycles*int(YIELDS[type][0]) or int(row.produced)>cycles*int(YIELDS[type][1]): return false

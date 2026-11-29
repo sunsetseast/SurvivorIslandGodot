@@ -221,6 +221,12 @@ func boundary_checks() -> void:
     check(future.harvesting.sources[source].generation==2,"due source matures once")
     CampHarvesting.advance(future,sim.tick+4,old_due)
     check(future.harvesting.sources[source].generation==2,"duplicate dawn cannot mature again")
+    var premature := sim.snapshot()
+    premature.gathering_state=future.duplicate(true)
+    premature.gathering_state.harvesting.dawn=sim.day()
+    premature.tick=sim.tick+4
+    premature.revision=maxi(int(premature.revision),int(premature.tick))
+    check(SaveCodec.decode(SaveCodec.encode(premature,1,100)).status=="corrupt","future regeneration cannot be rewound into an earlier day")
     # Conservative serialization upper bound, deliberately not a playable state.
     var bound: Dictionary=s.harvesting.duplicate(true)
     for field: String in ["labor","production","produced"]:
