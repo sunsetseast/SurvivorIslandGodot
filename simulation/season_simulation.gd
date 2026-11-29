@@ -306,7 +306,7 @@ func snapshot() -> Dictionary:
     if ruleset_version >= 7: result["social_state"] = social_state.duplicate(true)
     return result
 
-static func restore(data: Dictionary, upgrade := true, target_version := 6) -> SeasonSimulation:
+static func restore(data: Dictionary, upgrade := true, target_version := 7) -> SeasonSimulation:
     var sim := SeasonSimulation.new(data.player_id, data.season_id, int(data.seed))
     if data.get("ruleset") == SurvivorSeasonConfiguration.RULESET:
         sim.configure(data.configuration, SurvivorContestantCatalog.new())
@@ -363,7 +363,7 @@ func configure(config: Dictionary, catalog: SurvivorContestantCatalog) -> void:
     for id: String in roster:
         camps[roster[id].location].add(id, "")
 
-func initialize_opening(packet: Dictionary, version := 6) -> bool:
+func initialize_opening(packet: Dictionary, version := 7) -> bool:
     if configuration.is_empty() or not opening.is_empty() or tick != 0 or revision != 0 or not SurvivorOpeningHandoff.valid(packet, configuration):
         return false
     opening = packet.duplicate(true)
@@ -593,6 +593,12 @@ func social_cursors() -> Dictionary:
 func upgrade_social() -> void:
     if ruleset_version!=6: return
     social_state=SocialState.initial(roster,tick,social_cursors())
+    # Existing replies seed only rejection guards, never impressions or memories.
+    for owner: String in roster:
+        for record: Dictionary in camps[roster[owner].location].people[owner].journal:
+            var subject: String=record.with
+            var initiator: String=owner if roster[owner].controller=="human" else subject
+            SocialState._receipt_seen(social_state.owners[owner].edges[subject],"talk:"+(initiator+":"+str(record.id)).sha256_text())
     ruleset_version=7
 
 func _social_available(owner: String, actor: String) -> bool:
@@ -609,7 +615,7 @@ func _social_event(actor: String, kind: int, key: String, at: int, event_day: in
         var mode := "physical" if social_physical_locations.has(location) else "abstract"
         var witnessed := false
         if mode=="physical" and social_observer.is_valid():
-            witnessed=social_observer.call(owner,actor,location,at,anchor)
+            witnessed=social_observer.call(owner,actor,location,at,anchor.duplicate())
         elif mode=="abstract":
             witnessed=_social_abstract(owner,actor,anchor)
         if not witnessed: continue

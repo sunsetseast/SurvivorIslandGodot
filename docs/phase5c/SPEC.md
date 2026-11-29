@@ -31,3 +31,12 @@ Propose configurable ruleset v7 with v6 unchanged for explicit old test/load val
 
 ## Scope fence
 No 5D first impressions, reputations/leadership/roles, no 5E new conversations/invitations/group speech/gossip/rumor/lying, no alliances/loyalty/promises/negotiation/votes, challenge/Tribal/idols, new camp mechanics/maps, no UI redesign or assets, cloud/network expansion or deployment/merge. Preserve current opening, water, harvesting and NPC work. Implement all 5C acceptance criteria then stop.
+
+## Implementation notes — M3
+Base tuning remains exactly as proposed above. Work-drive uses the existing derived work profile minus its scheduler's 0.1 incentive offset, so absent ratings produce the specified neutral 100% multiplier. Source generations are captured synchronously at completion, never reconstructed after regeneration.
+
+Conversation replay rejection uses a persistent 2048-bit, three-hash filter per directed pair in addition to per-topic/day limits. This bounds storage independently of journal/memory eviction and rejects already credited receipts on later days. A false positive conservatively omits a social effect; the existing accepted reply/journal and gameplay are unchanged. At 100 distinct receipts per pair the approximate filter false-positive probability is 0.25%; this is an engineering storage tradeoff, not a balance adjustment. Migration seeds only rejection guards from existing accepted journals, with no memory or score credit. Filters never clear at dawn and local writes cannot remove their bits.
+
+Memory IDs are owner-local; the internal global counter and source keys never enter normal projections. Owner evidence has local IDs, visible subject/type/quantity, semantic time/location and provenance. Strict FIFO validation checks owner sequence and global sum. No incoming scores or witness counts are projected.
+
+The abstract visibility relation is deliberately narrow: current verified occupation of the exact same action anchor. Near-but-distinct sites, travel intent, safe-last-position caches and merely shared tribe membership provide no witness. Physical observations use actual avatar heading and position, terrain-adjusted action anchors and both subject/action eye rays; the callback runs synchronously at each commit after the existing per-step guard, including catch-up. No rendered-view cache is used.

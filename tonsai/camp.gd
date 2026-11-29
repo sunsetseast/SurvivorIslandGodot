@@ -437,7 +437,7 @@ func _social_witness(owner: String, actor: String, location: String, at: int, an
     var offset := subject.global_position-observer.global_position
     if offset.length()>8.0: return false
     var flat := Vector3(offset.x,0,offset.z)
-    if flat.length()>1.5 and Vector3(sin(observer.travel_heading),0,cos(observer.travel_heading)).dot(flat.normalized())<cos(deg_to_rad(70)): return false
+    if offset.length()>1.5 and Vector3(sin(observer.travel_heading),0,cos(observer.travel_heading)).dot(flat.normalized())<cos(deg_to_rad(70)): return false
     var eye := observer.global_position+Vector3.UP*1.35
     for point: Vector3 in [subject.global_position+Vector3.UP*1.35,target+Vector3.UP*.8]:
         var ray := PhysicsRayQueryParameters3D.create(eye,point,1)

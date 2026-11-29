@@ -99,10 +99,16 @@ func _write(slot: int, state: Dictionary, expected_revision: int, replacement: b
             if int(next.get("cursors",{}).get(key,-1))<int(old.cursors[key]): return {"status":"conflict"}
         if int(state.get("tick",-1))<int(previous.state.tick): return {"status":"conflict"}
         for owner: String in old.owners:
+            if int(next.get("owners",{}).get(owner,{}).get("sequence",-1))<int(old.owners[owner].sequence): return {"status":"conflict"}
             for subject: String in old.owners[owner].edges:
                 var a: Dictionary=old.owners[owner].edges[subject]
                 var b: Dictionary=next.get("owners",{}).get(owner,{}).get("edges",{}).get(subject,{})
                 if int(b.get("day",-1))<int(a.day): return {"status":"conflict"}
+                if b.get("receipts") is not String or b.receipts.length()!=512: return {"status":"conflict"}
+                for index in 512:
+                    var bits: int = a.receipts.substr(index,1).hex_to_int()
+                    if (b.receipts.substr(index,1).hex_to_int() & bits)!=bits: return {"status":"conflict"}
+
                 if b.get("cooldowns") is not Array or b.cooldowns.size()!=3: return {"status":"conflict"}
                 for i in 3:
                     if int(b.cooldowns[i])<int(a.cooldowns[i]): return {"status":"conflict"}

@@ -26,6 +26,7 @@ func _initialize() -> void:
         check(migrated==before,"lossless migration")
         check(SaveCodec.decode(SaveCodec.encode(sim.snapshot(),1,100)).status=="valid","v7 codec")
         check(SeasonSimulation.restore(before,true,7).snapshot()==sim.snapshot(),"restore migration")
+        check(SeasonSimulation.restore(before).snapshot()==sim.snapshot(),"normal migration enables v7 exactly once")
         var old := before.duplicate(true)
         old.social_state=s
         check(SaveCodec.decode(SaveCodec.encode(old,1,100)).status=="corrupt","foreign state rejected")
@@ -54,9 +55,19 @@ func _initialize() -> void:
         check(edge.scores==[500,500,500,0],"signed separate caps")
         SocialState.apply(edge,[2,0,12,2],2)
         check(edge.scores==[502,500,512,2],"day reset without decay")
+        var first := "talk:"+"old-receipt".sha256_text()
+        SocialState.remember(s,roster,owner,subject,5,first,14000,2,roster[owner].location,"participant",0,"",0,"camp")
+        for i in 110:
+            SocialState.remember(s,roster,owner,subject,5,"talk:"+str(i).sha256_text(),14001+i,2,roster[owner].location,"participant",0,"",0,"camp")
+        check(not s.owners[owner].memories.any(func(m: Dictionary) -> bool: return m.key==first),"receipt evicted from ring")
+        var scores: Array=edge.scores.duplicate()
+        SocialState.remember(s,roster,owner,subject,5,first,15000,3,roster[owner].location,"participant",0,"",0,"camp")
+        check(edge.scores==scores,"evicted receipt cannot farm on a later day")
+
         var bad := sim.snapshot()
         bad.social_state.owners[owner].edges[subject].scores[0]=1001
         check(SaveCodec.decode(SaveCodec.encode(bad,1,100)).status=="corrupt","bad scores rejected")
+    migration_receipts(catalog)
     size_bound(catalog)
     print("Social checks: ",checks," failures: ",failures)
     quit(1 if failures else 0)
@@ -67,7 +78,7 @@ func size_bound(catalog: SurvivorContestantCatalog) -> void:
         var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,false,"unclaimed").result(),config,catalog)
         var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
         sim.configure(config,catalog)
-        sim.initialize_opening(packet,7)
+        check(sim.initialize_opening(packet) and sim.ruleset_version==7,"normal gameplay v7")
         # Conservative maximal structure, not a playable state. All bounded strings
         # use their longest permitted ASCII form; include outer JSON escaping.
         var bound: Dictionary=sim.social_state.duplicate(true)
@@ -76,6 +87,7 @@ func size_bound(catalog: SurvivorContestantCatalog) -> void:
         for key: String in bound.cursors: bound.cursors[key]=SocialState.LIMIT
         for owner: String in bound.owners:
             var bucket: Dictionary=bound.owners[owner]
+            bucket.sequence=SocialState.LIMIT
             for subject: String in bucket.edges:
                 var e: Dictionary=bucket.edges[subject]
                 e.scores=[1000,1000,1000,1000]
@@ -101,3 +113,45 @@ func size_bound(catalog: SurvivorContestantCatalog) -> void:
         check(provider.write(1,bad,1).status=="conflict","initialized tick rollback/replacement denied")
         check(provider.inspect(1).state==sim.snapshot(),"local exact readback")
         provider.erase(1)
+        for field: String in ["owner","self","score","positive","negative","day","cooldown","topic","source","cursor","tick","sequence","filter","memory","foreign"]:
+            var bad_state := sim.snapshot()
+            var social: Dictionary=bad_state.social_state
+            var owner: String=sim.roster.keys()[0]
+            var subject: String=sim.roster.keys()[1]
+            var edge: Dictionary=social.owners[owner].edges[subject]
+            match field:
+                "owner": social.owners["alien"]=social.owners[owner]; social.owners.erase(owner)
+                "self": social.owners[owner].edges[owner]=edge; social.owners[owner].edges.erase(subject)
+                "score": edge.scores[0]=1001
+                "positive": edge.positive[0]=26
+                "negative": edge.negative[1]=16
+                "day": edge.day=sim.day()+1
+                "cooldown": edge.cooldowns[0]=sim.tick+1
+                "topic": edge.topics["gossip"]=true
+                "source": edge.episodes["foreign"]={"generation":1,"reward":[0,0,0,0]}
+                "cursor": social.cursors.water=-1
+                "tick": social.initialized_tick=sim.tick+1
+                "sequence": social.sequence=-1
+                "filter": edge.receipts="z".repeat(512)
+                "memory": social.owners[owner].memories.append({"mode":"hearsay"})
+                "foreign": social["opponent_knowledge"]={}
+            check(SaveCodec.decode(SaveCodec.encode(bad_state,1,100)).status=="corrupt","corrupt social "+field+" rejected")
+
+func migration_receipts(catalog: SurvivorContestantCatalog) -> void:
+    var config := OpeningFixture.config(catalog,2)
+    var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,false,"unclaimed").result(),config,catalog)
+    var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+    sim.configure(config,catalog)
+    sim.initialize_opening(packet,6)
+    var subject: String=PersonalWater.members(sim.roster,"1")[1]
+    var location: String=sim.roster["1"].location
+    sim.camps[location].respond("1",subject,"camp",0,"c".repeat(32))
+    var old := sim.snapshot()
+    check(SaveCodec.decode(SaveCodec.encode(old,1,100)).status=="valid","legacy accepted journal validates")
+    sim.upgrade_social()
+    var edge: Dictionary=sim.social_state.owners["1"].edges[subject]
+    check(edge.scores==[500,500,500,0] and sim.social_state.owners["1"].memories.is_empty(),"legacy reply never credited retroactively")
+    SocialState.remember(sim.social_state,sim.roster,"1",subject,5,"talk:"+("1:"+"c".repeat(32)).sha256_text(),0,1,location,"participant",0,"",0,"camp")
+    check(edge.scores==[500,500,500,0] and sim.social_state.owners["1"].memories.is_empty(),"legacy receipt guard seeded without synthetic memory")
+    var recency := {"confidence":1000,"day":1}
+    check(SocialState.recency(recency,2)==800 and recency=={"confidence":1000,"day":1},"semantic recency read-only")
