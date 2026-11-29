@@ -24,6 +24,15 @@ func run() -> void:
     for source: Dictionary in state.sources.values():
         var p:=site.ground(float(source.position[0]),float(source.position[2]))
         if not points.has(p): points.append(p)
+    var harvest := CampHarvesting.initial(roster,{"habitat":{}},1)
+    for source: Dictionary in harvest.sources.values():
+        var position: Array=CampHarvesting.approach(source)
+        var p:=site.ground(position[0],position[2])
+        if not points.has(p): points.append(p)
+        for ordinal in int(CampHarvesting.YIELDS[source.type][1]):
+            position=CampHarvesting.landing(source,ordinal)
+            p=site.ground(position[0],position[2])
+            if not points.has(p): points.append(p)
     var anchors: Array=[]
     var lengths: Array=[]
     for p: Vector3 in points: anchors.append([p.x,p.y,p.z])

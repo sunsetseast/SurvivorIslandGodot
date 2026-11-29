@@ -64,6 +64,7 @@ func advance_locations(physical_locations: Array[String]) -> void:
             if tick + 1 >= int(a.deadline):
                 CampGathering.complete(gathering_state, roster, actor, tick + 1, day(), opening.tribal_inventory, transaction_state, season_id)
                 gathering_state.routes.erase(actor)
+                if ruleset_version==6 and roster[actor].controller=="ai": camps[roster[actor].location].people[actor].deadline=tick+1
     tick += 1
     revision += 1
     if ruleset_version >= 3: calendar_seconds += LivingCampRules.STEP_SECONDS
@@ -90,7 +91,7 @@ func advance_locations(physical_locations: Array[String]) -> void:
             LivingCampRules.advance(conditions[id], "light" if route.stage == "travel" else "strenuous")
             if route.stage == "travel":
                 if not physical_locations.has(person.location) and tick >= int(route.deadline):
-                    GatheringJobs.arrived(gathering_state, roster, id, route.position, true, tick, water_state.reservations)
+                    GatheringJobs.arrived(gathering_state, roster, id, route.position, true, tick, water_state.reservations,CampHarvesting.cadence(person.get("attributes",{}),conditions[id]) if ruleset_version==6 else CampHarvesting.CADENCE,true)
                 elif tick > int(route.deadline) + 240:
                     gathering_state.routes.erase(id)
                     camp.people[id].deadline = tick + 20
@@ -293,7 +294,7 @@ func snapshot() -> Dictionary:
     if ruleset_version >= 5: result["gathering_state"] = SurvivorContestantCatalog._integers(gathering_state)
     return result
 
-static func restore(data: Dictionary, upgrade := true) -> SeasonSimulation:
+static func restore(data: Dictionary, upgrade := true, target_version := 6) -> SeasonSimulation:
     var sim := SeasonSimulation.new(data.player_id, data.season_id, int(data.seed))
     if data.get("ruleset") == SurvivorSeasonConfiguration.RULESET:
         sim.configure(data.configuration, SurvivorContestantCatalog.new())
@@ -328,6 +329,7 @@ static func restore(data: Dictionary, upgrade := true) -> SeasonSimulation:
     if upgrade and sim.ruleset_version == 3: sim.upgrade_equipment_water()
     if sim.ruleset_version >= 5: sim.gathering_state = data.gathering_state.duplicate(true)
     if upgrade and sim.ruleset_version == 4: sim.upgrade_gathering()
+    if upgrade and target_version>=6 and sim.ruleset_version==5: sim.upgrade_harvesting()
     return sim
 
 func tribe_locations() -> Dictionary:
@@ -347,7 +349,7 @@ func configure(config: Dictionary, catalog: SurvivorContestantCatalog) -> void:
     for id: String in roster:
         camps[roster[id].location].add(id, "")
 
-func initialize_opening(packet: Dictionary, version := 5) -> bool:
+func initialize_opening(packet: Dictionary, version := 6) -> bool:
     if configuration.is_empty() or not opening.is_empty() or tick != 0 or revision != 0 or not SurvivorOpeningHandoff.valid(packet, configuration):
         return false
     opening = packet.duplicate(true)
@@ -543,6 +545,8 @@ func gathering_projection(actor: String) -> Dictionary:
             if gathering_state[field][id].tribe == roster[actor].tribe:
                 result[field][id] = gathering_state[field][id].duplicate(true)
     if ruleset_version == 6:
+        result.statistics["labor"]=gathering_state.harvesting.labor[actor].duplicate(true)
+        result.statistics["production"]=gathering_state.harvesting.production[actor].duplicate(true)
         for field: String in ["tools","sources"]:
             result[field]={}
             for id: String in gathering_state.harvesting[field]:
@@ -561,8 +565,9 @@ func upgrade_harvesting() -> void:
             var id := CampHarvesting.tool_id(r.tribe,r.instance,int(r.unit_index))
             if gathering_state.harvesting.tools.has(id):
                 var tool: Dictionary = gathering_state.harvesting.tools[id]
-                tool.state="carried"
-                tool.owner=actor
+                tool.state="carried" if CampGathering.held(gathering_state,actor)=="" else "ground"
+                tool.owner=actor if tool.state=="carried" else ""
                 tool.position=gathering_state.positions[actor].duplicate()
             water_state.reservations.erase(actor)
+            camps[roster[actor].location].interrupt(actor,tick)
     ruleset_version=6

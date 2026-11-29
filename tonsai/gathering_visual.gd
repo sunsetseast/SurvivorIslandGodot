@@ -93,6 +93,7 @@ func build(type: String) -> void:
 
 static func grip(type: String) -> Array[Vector3]:
     match type:
+        "machete": return [Vector3.ZERO]
         "basket": return [Vector3(-.29,.32,0),Vector3(.29,.32,0)]
         "bamboo": return [Vector3(-.15,.12,0)]
         "palm_frond": return [Vector3(0,.05,-.1),Vector3(0,.05,.1)]

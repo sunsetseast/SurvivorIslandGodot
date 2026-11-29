@@ -30,8 +30,11 @@ static func initial(roster: Dictionary, inventory: Dictionary, day: int) -> Dict
         for type: String in CONTACTS:
             for index in int(COUNTS[type][large]):
                 var id := tribe+":harvest:"+type+":"+str(index)
-                # Candidate anchors only: physical-stage clearance must approve before enabling.
+                # Curated anchors: full output footprints verified against Tonsai land/nav/collision.
                 var base: Array = CampGathering.SITES[index % CampGathering.SITES.size()]
+                if index==0 and type=="bamboo": base=[base[0],base[1]-2.0]
+                if index==4 and type=="bamboo": base=[-28.0,base[1]]
+                if index==2 and type=="bamboo": base=[base[0]-2.0,base[1]-1.0]
                 if index==0 and type in ["wood","coconut"]: base=[-23.0,base[1]]
                 h.sources[id] = {"tribe":tribe,"type":type,"position":[base[0]+3.0,0.0,base[1]+index*1.5+CONTACTS.keys().find(type)*4.0],"generation":1,"contacts":0,"active":true,"due":day,"produced":0,"depleted_day":0}
         for instance: String in inventory[tribe]:
@@ -65,7 +68,7 @@ static func begin(s: Dictionary, roster: Dictionary, actor: String, operation: S
     var row: Dictionary = h.sources.get(id,h.tools.get(id,{}))
     if row.is_empty() or row.tribe != roster[actor].tribe or observation.get("location") != roster[actor].location or observation.get("target") != id or observation.get("accessible") != true or observation.get("safe_land") != true or not CampGathering.point(observation.get("position")): return false
     var carry := CampGathering.held(s,actor)
-    if CampGathering.distance(observation.position,row.position) > 2.0 and not (carry == id and operation == "tool.place"): return false
+    if CampGathering.distance(observation.position,row.position) > 2.0 and not (carry == id and operation in ["tool.place","tool.return"]): return false
     for action: Dictionary in s.actions.values():
         if action.target == id: return false
     match operation:
@@ -119,7 +122,12 @@ static func complete(s: Dictionary, roster: Dictionary, actor: String, tick: int
     if row.contacts != CONTACTS[type]: return true
     return produce(s,actor,a.target,tick,day)
 
+static func approach(row: Dictionary) -> Array:
+    return [float(row.position[0]),float(row.position[1]),float(row.position[2])-(.45 if row.type=="coconut" else .65)]
+
 static func landing(row: Dictionary, ordinal: int) -> Array:
+    if row.type in ["bamboo","palm_frond"]:
+        return [float(row.position[0])+1.5,float(row.position[1]),float(row.position[2])+1.5+ordinal*(.8 if row.type=="bamboo" else 1.4)]
     return [float(row.position[0])+(ordinal+1)*.65,float(row.position[1]),float(row.position[2])+1.0]
 
 static func produce(s: Dictionary, actor: String, id: String, tick: int, day: int) -> bool:
@@ -248,5 +256,10 @@ static func valid_item(id: String, row: Dictionary, h: Dictionary, roster: Dicti
     if row.size()!=11 or source.is_empty() or row.get("tribe")!=source.tribe or row.get("type")!=source.type or not GameStateData.integer(row.get("generation"),1,source.generation) or not GameStateData.integer(row.get("ordinal"),0,roll(row.source,int(row.generation),"yield",YIELDS[source.type])-1) or not GameStateData.integer(row.get("settle_tick"),SETTLE,tick+SETTLE): return false
     if id!=output_id(row.source,int(row.generation),int(row.ordinal)) or not roster.has(row.get("producer")) or roster[row.producer].tribe!=row.tribe: return false
     if int(row.generation)==int(source.generation) and source.active: return false
+    if row.get("collector")=="":
+        if not CampGathering.point(row.get("position")): return false
+        var expected := landing(source,int(row.ordinal))
+        if Vector3(row.position[0],row.position[1],row.position[2])!=Vector3(expected[0],expected[1],expected[2]): return false
+        if row.get("state")=="ground" and int(row.settle_tick)>tick: return false
     if row.get("state")=="settling" and (int(row.settle_tick)<=tick or row.get("collector")!="" or row.get("owner")!=""): return false
     return true

@@ -28,7 +28,7 @@ func _initialize() -> void:
         var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,false,"unclaimed").result(),config,catalog)
         var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
         sim.configure(config,catalog)
-        check(sim.initialize_opening(packet),"legacy init")
+        check(sim.initialize_opening(packet,5),"legacy init")
         var previous := sim.snapshot()
         sim.upgrade_harvesting()
         var s: Dictionary = sim.gathering_state
@@ -77,6 +77,9 @@ func _initialize() -> void:
             check(SaveCodec.decode(SaveCodec.encode(bad,1,100)).status=="corrupt","labor corruption rejected")
             if type=="coconut": check(action(sim,"tool.pickup",tool) and finish(sim),"retrieve placed tool")
     check(CampHarvesting.cadence({"strength":10,"endurance":10,"laziness":1},LivingCampRules.initial(0)) < CampHarvesting.cadence({"strength":1,"endurance":1,"laziness":10},{"energy":1,"hydration":1,"nutrition":1}),"attributes and condition change bounded cadence")
+    default_checks()
+    npc_checks()
+    boundary_checks()
     ownership_checks()
     atomic_checks()
     print("Harvesting: %d checks, %d failures" % [checks,failures])
@@ -138,7 +141,7 @@ func ownership_checks() -> void:
     var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,false,"unclaimed").result(),config,catalog)
     var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
     sim.configure(config,catalog)
-    sim.initialize_opening(packet)
+    sim.initialize_opening(packet,5)
     var tribe: String = sim.roster["1"].tribe
     var instance := CampResources.starting_id(tribe,"machete")
     var activity: Dictionary = sim.camps[sim.roster["1"].location].people["1"]
@@ -163,3 +166,102 @@ func ownership_checks() -> void:
     sim.advance_locations([])
     check(CampGathering.held(s,"1")=="" and s.harvesting.tools[tool].state=="ground" and s.harvesting.tools[tool].position==[-12,0,-40],"urgent needs drops tool on last safe land")
     check(valid(sim),"urgent drop remains savable")
+
+func boundary_checks() -> void:
+    var catalog := OpeningFixture.catalog()
+    var config := OpeningFixture.config(catalog,2)
+    var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,false,"unclaimed").result(),config,catalog)
+    var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+    sim.configure(config,catalog)
+    sim.initialize_opening(packet,6)
+    var s: Dictionary=sim.gathering_state
+    var tribe: String=sim.roster["1"].tribe
+    var source := ""
+    for id: String in s.harvesting.sources:
+        if s.harvesting.sources[id].tribe==tribe and s.harvesting.sources[id].type=="coconut": source=id;break
+    var request := {"id":GameStateData.new_id(),"actor":"1","kind":"gather.harvest","target":source,"expected_revision":sim.revision}
+    var obs := {"location":sim.roster["1"].location,"target":source,"position":s.harvesting.sources[source].position,"accessible":true,"safe_land":true,"landing_clear":false}
+    check(not sim.command(sim.player_id,request,obs).ok,"unsafe whole template denied")
+    obs.landing_clear=true
+    check(sim.command(sim.player_id,request,obs).ok,"trusted production command starts")
+    check(not sim.command(sim.player_id,request,obs).ok,"stale revision cannot repeat contact")
+    check(finish(sim),"first contact production command")
+    var before: Dictionary=s.harvesting.labor.duplicate(true)
+    check(not CampGathering.complete(s,sim.roster,"1",sim.tick,sim.day(),sim.opening.tribal_inventory,sim.transaction_state,sim.season_id) and before==s.harvesting.labor,"duplicate deadline cannot grant labor")
+    check(action(sim,"harvest",source) and finish(sim),"second contact depletes")
+    var clean := sim.snapshot()
+    var output := ""
+    for id: String in s.items:
+        if s.items[id].get("source")==source: output=id;break
+    for field: String in ["ordinal","generation","producer","position","settle_tick"]:
+        var bad := clean.duplicate(true)
+        var row: Dictionary=bad.gathering_state.items[output]
+        match field:
+            "ordinal": row.ordinal=4
+            "generation": row.generation=0
+            "producer": row.producer="not-a-member"
+            "position": row.position=[0,0,0]
+            "settle_tick": row.settle_tick=sim.tick+100
+        check(SaveCodec.decode(SaveCodec.encode(bad,1,100)).status=="corrupt","corrupt harvest "+field+" rejected")
+    var old_due: int=s.harvesting.sources[source].due
+    var future: Dictionary=s.duplicate(true)
+    CampHarvesting.advance(future,sim.tick+4,old_due)
+    check(future.harvesting.sources[source].generation==2,"due source matures once")
+    CampHarvesting.advance(future,sim.tick+4,old_due)
+    check(future.harvesting.sources[source].generation==2,"duplicate dawn cannot mature again")
+    # Conservative serialization upper bound, deliberately not a playable state.
+    var bound: Dictionary=s.harvesting.duplicate(true)
+    for field: String in ["labor","production","produced"]:
+        for row: Dictionary in bound[field].values():
+            for type: String in row: row[type]=CampGathering.LIMIT
+    for row: Dictionary in bound.sources.values():
+        row.generation=CampGathering.LIMIT;row.produced=CampGathering.LIMIT;row.due=CampGathering.LIMIT;row.depleted_day=CampGathering.LIMIT
+    var event := {"id":CampGathering.LIMIT,"actor":"18","source":s.harvesting.sources.keys()[0],"kind":"production","amount":4,"tick":SeasonSimulation.MAX_TICK,"day":1_000_000}
+    bound.events.clear()
+    for index in 128: bound.events.append(event.duplicate(true))
+    # Include JSON wrapper escaping and conservative 256 per-item provenance additions.
+    var overhead := JSON.stringify(JSON.stringify(bound)).length()+256*220+18*200
+    print("v6 conservative extra-state byte bound: ",overhead)
+    check(overhead<SaveCodec.MAX_BYTES-SaveCodec.V5_MAX_BYTES,"v6 maximum-shape extension fits independent headroom")
+
+func npc_checks() -> void:
+    var catalog := OpeningFixture.catalog()
+    var config := OpeningFixture.config(catalog,3)
+    var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,true,"unclaimed").result(),config,catalog)
+    var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+    sim.configure(config,catalog)
+    sim.initialize_opening(packet,6)
+    var copy := SeasonSimulation.restore(sim.snapshot(),false)
+    for index in 9000:
+        sim.advance_locations([])
+        copy.advance_locations([])
+        if index%1000==0:
+            check(valid(sim),"NPC v6 strict save during actual jobs")
+            var decoded := SaveCodec.decode(SaveCodec.encode(sim.snapshot(),1,100))
+            if decoded.status=="valid": copy=SeasonSimulation.restore(decoded.state,false)
+    check(sim.snapshot()==copy.snapshot(),"v6 multi-day seeded JSON continuation")
+    var produced := 0
+    var delivered := 0
+    for row: Dictionary in sim.gathering_state.harvesting.produced.values():
+        for amount: int in row.values(): produced+=amount
+    for row: Dictionary in sim.gathering_state.delivered.values():
+        for amount: int in row.values(): delivered+=amount
+    check(produced>0,"NPCs retrieve tools and harvest offscreen")
+    check(delivered>0,"NPCs transport real goods")
+    print("v6 offscreen produced ",produced," delivered ",delivered," active ",sim.gathering_state.items.size()," save bytes ",SaveCodec.encode(sim.snapshot(),1,100).length())
+
+func default_checks() -> void:
+    var catalog := OpeningFixture.catalog()
+    var config := OpeningFixture.config(catalog,2)
+    var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,false,"unclaimed").result(),config,catalog)
+    var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+    sim.configure(config,catalog)
+    check(sim.initialize_opening(packet) and sim.ruleset_version==6,"normal gameplay initializes v6")
+    var legacy := SeasonSimulation.new(sim.player_id,sim.season_id,42)
+    legacy.configure(config,catalog)
+    legacy.initialize_opening(packet,5)
+    var snapshot := legacy.snapshot()
+    var restored := SeasonSimulation.restore(snapshot)
+    check(restored.ruleset_version==6 and restored.snapshot().opening_history==snapshot.opening_history and restored.tick==legacy.tick and restored.rng.state==legacy.rng.state,"normal v5 load migrates once to v6")
+    check(valid(restored),"normal migration validates")
+    check(SeasonSimulation.restore(restored.snapshot()).snapshot()==restored.snapshot(),"normal v6 load never reinitializes tools/sources")

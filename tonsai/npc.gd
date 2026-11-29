@@ -115,7 +115,7 @@ func _physics_process(delta: float) -> void:
             if reachable:
                 var query := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.8,_approach+Vector3.UP*.3,1|4)
                 reachable = get_world_3d().direct_space_state.intersect_ray(query).is_empty()
-            observed = local_host.report_gathering_arrival(contestant,TonsaiGathering.coords(global_position),reachable,true)
+            observed = local_host.report_gathering_arrival(contestant,TonsaiGathering.coords(global_position),reachable,true,camp.gathering.landing_clear(str(target_activity)) if camp.gathering.projection.get("sources",{}).has(str(target_activity)) else true)
         else: observed = local_host.report_travel(contestant, String(target_activity), true)
     if observed:
         at_activity = true

@@ -5,6 +5,12 @@ static func route(s: Dictionary, roster: Dictionary, inventory: Dictionary, acto
     var tribe: String = roster[actor].tribe
     var origin: Array = s.positions[actor]
     var carry := CampGathering.held(s, actor)
+    if s.has("harvesting") and s.harvesting.tools.has(carry):
+        var source := harvest(s,roster,inventory,actor,skill)
+        # Ready goods are useful immediately; safely free the shared hands first.
+        if resource(s,inventory,roster,actor,skill)!="": return job("tool.place",carry,origin,origin,tick,.95)
+        if source!="": return job("harvest",source,CampHarvesting.approach(s.harvesting.sources[source]),origin,tick,.95)
+        return job("tool.return",carry,CampGathering.STOCKPILE,origin,tick,.95)
     var basket_ids: Array = s.baskets.keys()
     basket_ids.sort()
     if s.baskets.has(carry):
@@ -25,6 +31,18 @@ static func route(s: Dictionary, roster: Dictionary, inventory: Dictionary, acto
         if basket.tribe != tribe or basket.carrier != "" or reserved(s,id): continue
         var units := CampGathering.load_units(s,id)
         if units > 0 and (units >= 6 or chosen == "" or CampGathering.distance(basket.position,s.items[chosen].position) > 8): return job("pickup",id,basket.position,origin,tick,1.0)
+    if chosen == "" and s.has("harvesting"):
+        var source := harvest(s,roster,inventory,actor,skill)
+        if source=="": return {}
+        if s.harvesting.sources[source].type=="coconut": return job("harvest",source,CampHarvesting.approach(s.harvesting.sources[source]),origin,tick,1.0)
+        var tools: Array=s.harvesting.tools.keys()
+        tools.sort_custom(func(a: String,b: String) -> bool:
+            var da := GatheringPaths.distance(origin,s.harvesting.tools[a].position)
+            var db := GatheringPaths.distance(origin,s.harvesting.tools[b].position)
+            return da<db if da!=db else a<b)
+        for id: String in tools:
+            if s.harvesting.tools[id].tribe==tribe and s.harvesting.tools[id].owner=="" and not reserved(s,id): return job("tool.pickup",id,s.harvesting.tools[id].position,origin,tick,1.0)
+        return {}
     if chosen == "": return {}
     # Occasionally transport an earned empty communal basket to a distant site.
     if (tick + actor.hash()) % 5 == 0:
@@ -66,15 +84,37 @@ static func resource(s: Dictionary, inventory: Dictionary, roster: Dictionary, a
 static func job(operation: String, target: String, position: Array, origin: Array, tick: int, speed: float) -> Dictionary:
     return {"operation":operation, "target":target, "position":position.duplicate(), "stage":"travel", "deadline":tick+maxi(1,ceili(GatheringPaths.distance(origin,position)/(CampGathering.BASE_WALK_SPEED*SeasonSimulation.TICK_SECONDS*speed)))}
 
-static func arrived(s: Dictionary, roster: Dictionary, actor: String, position: Array, safe: bool, tick: int, equipment: Dictionary) -> bool:
+static func arrived(s: Dictionary, roster: Dictionary, actor: String, position: Array, safe: bool, tick: int, equipment: Dictionary, contact_ticks := CampHarvesting.CADENCE, landing_clear := false) -> bool:
     if not s.routes.has(actor): return false
     var r: Dictionary = s.routes[actor]
     if r.stage != "travel" or not safe or CampGathering.distance(position,r.position) > 1.5: return false
-    var observation := {"location":roster[actor].location,"target":r.target,"position":position,"accessible":true,"safe_land":true}
-    if not CampGathering.begin(s,roster,actor,r.operation,r.target,observation,tick,equipment):
+    var observation := {"location":roster[actor].location,"target":r.target,"position":position,"accessible":true,"safe_land":true,"landing_clear":landing_clear}
+    if not CampGathering.begin(s,roster,actor,r.operation,r.target,observation,tick,equipment,contact_ticks):
         s.routes.erase(actor)
         return false
     s.positions[actor] = position.duplicate()
     r.stage = "occupied"
-    r.deadline = tick + 5
+    r.deadline = s.actions[actor].deadline
     return true
+
+static func harvest(s: Dictionary, roster: Dictionary, inventory: Dictionary, actor: String, skill: float) -> String:
+    var tribe: String=roster[actor].tribe
+    var totals := CampGathering.zeros()
+    for row: Dictionary in inventory[tribe].values():
+        if totals.has(row.type): totals[row.type]+=int(row.quantity)
+    var carry := CampHarvesting.held(s.harvesting,actor)
+    var best := ""
+    var value := -INF
+    var ids: Array=s.harvesting.sources.keys()
+    ids.sort()
+    for id: String in ids:
+        var row: Dictionary=s.harvesting.sources[id]
+        if row.tribe!=tribe or not row.active or reserved(s,id) or (row.type=="coconut" and carry!=""): continue
+        var goal := PersonalWater.members(roster,actor).size()*(2 if row.type=="wood" else 1)
+        if int(totals[row.type])>=goal: continue
+        var effort := maxi(0,int(CampHarvesting.CONTACTS[row.type])-int(row.contacts))*CampHarvesting.CADENCE
+        var travel := GatheringPaths.distance(s.positions[actor],row.position)+GatheringPaths.distance(row.position,CampGathering.STOCKPILE)
+        var score := float(goal-int(totals[row.type]))/goal*(1.0+skill)/(1.0+travel*.08+effort*.12)
+        if int(row.contacts)>0: score*=1.5
+        if score>value: value=score;best=id
+    return best

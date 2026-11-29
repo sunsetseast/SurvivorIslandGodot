@@ -98,10 +98,14 @@ func _ready() -> void:
     close_button = _button("Back to camp", camp.end_talk)
     stack.add_child(close_button)
     dialog.hide()
-    gather_button = _button("Gather", func() -> void: camp.gathering.perform(camp.gathering.context()))
+    gather_button = _button("Gather", func() -> void: pass)
+    gather_button.button_down.connect(func() -> void: camp.gathering.start_press(camp.gathering.context()))
+    gather_button.button_up.connect(func() -> void: camp.gathering.release_press())
     place_button = _button("Place held item", func() -> void:
         var place_view := camp.session.view("tonsai")
-        camp.gathering.perform({"operation":"place", "target":camp.gathering.held(place_view.controlled)}))
+        var carry := camp.gathering.held(place_view.controlled)
+        camp.gathering.release_press()
+        camp.gathering.perform({"operation":"tool.place" if camp.gathering.projection.get("tools",{}).has(carry) else "place", "target":carry}))
     add_child(gather_button)
     add_child(place_button)
     condition_button = _button("Condition", func() -> void: condition_detail = not condition_detail)
@@ -184,7 +188,8 @@ func refresh() -> void:
     var context: Dictionary = camp.gathering.context() if camp.gathering != null else {}
     gather_button.visible = not context.is_empty() and not dialog.visible
     gather_button.text = str(context.get("label", ""))
-    place_button.visible = not context.is_empty() and context.get("operation") in ["insert", "deposit", "unload"] and not dialog.visible and not camp.gathering.held(view.controlled).is_empty()
+    gather_button.disabled = context.get("operation","")==""
+    place_button.visible = not context.is_empty() and (context.get("operation") in ["insert", "deposit", "unload"] or camp.gathering.projection.get("tools",{}).has(camp.gathering.held(view.controlled))) and not dialog.visible and not camp.gathering.held(view.controlled).is_empty()
 
     condition_button.visible = living and not dialog.visible
     rest_button.visible = living and not dialog.visible and camp.player.position.distance_to(camp.destinations[&"shelter"]) <= SeasonSimulation.REACH
@@ -216,7 +221,7 @@ func refresh() -> void:
         if int(view.get("canteen_ml", -1)) >= 0: stats.text += "   Canteen %d/1000 ml" % int(view.canteen_ml)
         if camp.gathering != null:
             var carry := camp.gathering.held(view.controlled)
-            if not carry.is_empty(): stats.text += "   Basket %d/12" % camp.gathering.basket_load(carry) if camp.gathering.projection.baskets.has(carry) else "   Carrying " + str(camp.gathering.projection.items[carry].type).replace("_"," ")
+            if not carry.is_empty(): stats.text += "   Basket %d/12" % camp.gathering.basket_load(carry) if camp.gathering.projection.baskets.has(carry) else "   Carrying " + ("Machete" if camp.gathering.projection.get("tools",{}).has(carry) else str(camp.gathering.projection.items[carry].type).replace("_"," "))
         if condition_detail:
             stats.text += "   Health %d" % (condition.health / LivingCampRules.SCALE)
             if not view.get("contribution", {}).is_empty(): stats.text += "   Team %.1f" % (float(view.contribution.points_milli) / 1000)

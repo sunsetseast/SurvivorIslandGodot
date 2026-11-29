@@ -219,13 +219,15 @@ static func valid(s: Variant, roster: Dictionary, inventory: Dictionary, day: in
         if not point(s.positions.get(actor)): return false
     for actor: String in s.routes:
         var r: Variant = s.routes[actor]
-        if not roster.has(actor) or roster[actor].controller != "ai" or r is not Dictionary or r.size() != 5 or not point(r.get("position")) or r.get("stage") not in ["travel", "occupied"] or r.get("operation") not in ["pickup","place","insert","deposit","unload"] or target(s,str(r.get("target"))).is_empty() or not GameStateData.integer(r.get("deadline"),0,tick+5000): return false
+        if not roster.has(actor) or roster[actor].controller != "ai" or r is not Dictionary or r.size() != 5 or not point(r.get("position")) or r.get("stage") not in ["travel", "occupied"] or r.get("operation") not in (["pickup","place","insert","deposit","unload","harvest","tool.pickup","tool.place","tool.return"] if s.has("harvesting") else ["pickup","place","insert","deposit","unload"]) or target(s,str(r.get("target"))).is_empty() or not GameStateData.integer(r.get("deadline"),0,tick+5000): return false
         var row := target(s,r.target)
         if row.get("tribe",roster[actor].tribe) != roster[actor].tribe: return false
-        if r.operation in ["deposit","unload"] and distance(r.position,STOCKPILE) > .001: return false
-        if r.operation in ["pickup","insert"] and distance(r.position,row.position) > .001: return false
+        if r.operation in ["deposit","unload","tool.return"] and distance(r.position,STOCKPILE) > .001: return false
+        if r.operation in ["pickup","insert","tool.pickup"] and distance(r.position,row.position) > .001: return false
         if r.operation == "place" and distance(r.position,STOCKPILE) > .001:
             if not s.sources.values().any(func(source: Dictionary) -> bool: return distance(source.position,r.position) < .001): return false
+        if r.operation=="harvest" and (not s.has("harvesting") or not s.harvesting.sources.has(r.target) or distance(r.position,CampHarvesting.approach(row))>.001): return false
+        if r.operation=="tool.place" and distance(r.position,s.positions[actor])>.001: return false
         if r.stage == "occupied" and not s.actions.has(actor): return false
     if s.has("harvesting") and not CampHarvesting.valid(s.harvesting,s,roster,inventory,day,tick): return false
     var template := initial(roster, inventory, 1)

@@ -135,7 +135,7 @@ func gathering_presence(actor: String, position: Array, safe: bool, accessible: 
     if _simulation.ruleset_version < 5 or not _simulation.gathering_state.actions.has(actor): return
     var action: Dictionary = _simulation.gathering_state.actions[actor]
     var row := CampGathering.target(_simulation.gathering_state, action.target)
-    if (action.operation=="harvest" and not landing_clear) or not safe or not accessible or not CampGathering.point(position) or row.is_empty() or (CampGathering.distance(position, row.position) > 2.0 and not (action.target == CampGathering.held(_simulation.gathering_state, actor) and action.operation in ["place", "unload","tool.place"])) or CampGathering.distance(position, action.position) > .35:
+    if (action.operation=="harvest" and not landing_clear) or not safe or not accessible or not CampGathering.point(position) or row.is_empty() or (CampGathering.distance(position, row.position) > 2.0 and not (action.target == CampGathering.held(_simulation.gathering_state, actor) and action.operation in ["place", "unload","tool.place","tool.return"])) or CampGathering.distance(position, action.position) > .35:
         CampGathering.cancel(_simulation.gathering_state, actor)
         _simulation.gathering_state.routes.erase(actor)
 
@@ -143,14 +143,14 @@ func report_gathering_position(actor: String, position: Array, safe: bool) -> vo
     if _simulation.ruleset_version < 5 or not _simulation.roster.has(actor) or _simulation.roster[actor].location != _physical_location or not CampGathering.point(position) or not safe: return
     _simulation.gathering_state.positions[actor] = position.duplicate()
 
-func report_gathering_arrival(actor: String, position: Array, safe: bool, arrived: bool) -> bool:
+func report_gathering_arrival(actor: String, position: Array, safe: bool, arrived: bool, landing_clear := false) -> bool:
     if _simulation.ruleset_version < 5 or not _simulation.roster.has(actor) or _simulation.roster[actor].location != _physical_location: return false
     if not arrived:
         _simulation.gathering_state.routes.erase(actor)
         CampGathering.cancel(_simulation.gathering_state,actor)
         _simulation.camps[_physical_location].people[actor].deadline = _simulation.tick+20
         return true
-    return GatheringJobs.arrived(_simulation.gathering_state,_simulation.roster,actor,position,safe,_simulation.tick,_simulation.water_state.reservations)
+    return GatheringJobs.arrived(_simulation.gathering_state,_simulation.roster,actor,position,safe,_simulation.tick,_simulation.water_state.reservations,CampHarvesting.cadence(_simulation.roster[actor].get("attributes",{}),_simulation.conditions[actor]) if _simulation.ruleset_version==6 else CampHarvesting.CADENCE,landing_clear)
 
 func release_unsafe_gathering_load(actor: String) -> bool:
     if _simulation.ruleset_version<5 or not _simulation.roster.has(actor) or _simulation.roster[actor].location!=_physical_location: return false

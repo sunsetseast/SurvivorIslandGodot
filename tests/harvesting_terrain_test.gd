@@ -19,10 +19,17 @@ func run() -> void:
     var h := CampHarvesting.initial(roster,packet.tribal_inventory,1)
     for id: String in h.sources:
         var row: Dictionary = h.sources[id]
-        var points: Array = [row.position]
+        var points: Array = [row.position,CampHarvesting.approach(row)]
         for ordinal in int(CampHarvesting.YIELDS[row.type][1]): points.append(CampHarvesting.landing(row,ordinal))
         for point: Array in points:
             var p := site.ground(point[0],point[2])
+            var origin := site.ground(CampGathering.STOCKPILE[0],CampGathering.STOCKPILE[2])
+            var path := NavigationServer3D.map_get_path(map,origin,p,true)
+            var length := 0.0
+            for index in range(1,path.size()): length+=Vector2(path[index].x-path[index-1].x,path[index].z-path[index-1].z).length()
+            if path.is_empty() or absf(length-GatheringPaths.distance(CampGathering.STOCKPILE,point))>.75:
+                failures+=1
+                print("DISTANCE ",id," ",point," ",length)
             var closest := NavigationServer3D.map_get_closest_point(map,p)
             if Vector2(p.x-closest.x,p.z-closest.z).length()>.25 or absf(p.y-closest.y)>.6:
                 failures+=1
