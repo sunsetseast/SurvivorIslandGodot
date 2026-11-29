@@ -112,3 +112,15 @@ unchanged title_test PASS (all HUD Buttons <=147 minimum width). Existing baked
 stage reused, no new export. Actions triggered on correction push; verify final
 head's three workflows before handoff. No private staging recovery yet: saved
 private archive exists but download authorization/resolution fails.
+
+## Foundation stabilization — server staging
+Starting point eb453992db9ef30a592fd54bdded981c46a54382.
+Server root cause: ci/build-server.sh retained a four-file simulation allowlist,
+omitting LivingCampRules, CampResources, SurvivorOpeningHandoff and PersonalWater.
+Opening validation also requires pure MarooningSession/Race/Scramble/SupplyCatalog.
+Added only those code dependencies; no UI/private art/catalog bytes added.
+Reused existing Tonsai stage, baked 459 public collision bodies (no export).
+TONSAI_SERVER_BAKE=$PWD/build/tonsai-project GODOT_BIN=/usr/local/bin/godot
+bash ci/build-server.sh: PASS editor import + server/main.gd --check-only.
+Next: verify Docker through existing workflow after navigation fix. Raft fixture
+and correction under development separately; no camp gameplay changes.
