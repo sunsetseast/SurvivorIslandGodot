@@ -26,6 +26,8 @@ func run() -> void:
         if not points.has(p): points.append(p)
     var harvest := CampHarvesting.initial(roster,{"habitat":{}},1)
     for source: Dictionary in harvest.sources.values():
+        var anchor:=site.ground(source.position[0],source.position[2])
+        if not points.has(anchor): points.append(anchor)
         var position: Array=CampHarvesting.approach(source)
         var p:=site.ground(position[0],position[2])
         if not points.has(p): points.append(p)

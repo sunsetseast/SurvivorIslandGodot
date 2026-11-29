@@ -82,7 +82,7 @@ func activity(location: String, id: String) -> Dictionary:
         return {}
     if _simulation.ruleset_version >= 5 and _simulation.gathering_state.routes.has(id):
         var route: Dictionary = _simulation.gathering_state.routes[id]
-        return {"activity":route.target, "stage":route.stage, "remaining":maxi(0,int(route.deadline)-_simulation.tick), "gathering":true, "point":route.position.duplicate()}
+        return {"activity":route.target, "stage":route.stage, "remaining":maxi(0,int(route.deadline)-_simulation.tick), "gathering":true, "point":route.position.duplicate(),"operation":route.operation}
     var person: Dictionary = _simulation.camps[location].people[id]
     return {"activity": person.activity, "stage": person.stage, "remaining":maxi(0, int(person.deadline) - _simulation.tick), "water_result":person.get("water_result", {}).duplicate(true)}
 
@@ -150,6 +150,12 @@ func report_gathering_arrival(actor: String, position: Array, safe: bool, arrive
         CampGathering.cancel(_simulation.gathering_state,actor)
         _simulation.camps[_physical_location].people[actor].deadline = _simulation.tick+20
         return true
+    var state: Dictionary=_simulation.gathering_state
+    if arrived and not safe and state.has("harvesting") and state.routes.has(actor) and state.routes[actor].operation=="tool.place":
+        var tool := CampHarvesting.held(state.harvesting,actor)
+        if tool!="": state.routes[actor]=GatheringJobs.job("tool.return",tool,CampGathering.STOCKPILE,state.positions[actor],_simulation.tick,.95)
+        _simulation.revision+=1
+        return false
     return GatheringJobs.arrived(_simulation.gathering_state,_simulation.roster,actor,position,safe,_simulation.tick,_simulation.water_state.reservations,CampHarvesting.cadence(_simulation.roster[actor].get("attributes",{}),_simulation.conditions[actor]) if _simulation.ruleset_version==6 else CampHarvesting.CADENCE,landing_clear)
 
 func release_unsafe_gathering_load(actor: String) -> bool:

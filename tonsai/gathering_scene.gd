@@ -55,7 +55,6 @@ func _physics_process(delta: float) -> void:
     for id: String in view.cast:
         var body := actor(id)
         if body == null: continue
-        camp.local_host.report_gathering_position(id,coords(body.global_position),safe(body))
         var carry := held(id)
         if not carry.is_empty() and (body.swimming() or camp.terrain.water.depth_at(body.global_position)>.4):
             # The last position was recorded only after land/nav validation. Keep the
@@ -65,6 +64,7 @@ func _physics_process(delta: float) -> void:
             body.carry_blocks_sprint=false
             return
         var type := "basket" if projection.baskets.has(carry) else "machete" if projection.get("tools",{}).has(carry) else str(projection.items.get(carry, {}).get("type", ""))
+        camp.local_host.report_gathering_position(id,coords(body.global_position),safe(body) and (type!="machete" or clear_rest(type,coords(body.global_position))))
         body.carry_blocks_water = not carry.is_empty()
         body.carry_blocks_sprint = not carry.is_empty()
         var load := basket_load(carry) if type == "basket" else 0
@@ -171,7 +171,7 @@ func sync_props(view: Dictionary) -> void:
             var node: Node3D = props[id]
             if field=="sources" or field=="tools" and row.state!="carried" or field == "baskets" and row.carrier == "" or field == "items" and row.state in ["ground","settling"]:
                 node.scale = Vector3.ONE
-                node.position = ground(row.position)
+                node.position = rest_point(type,row.position) if row.has("ordinal") or field=="tools" else ground(row.position)
                 node.rotation = Vector3(0,PI/2 if type=="bamboo" and field=="items" else 0,0)
             elif field == "items" and row.state == "in_basket" and props.has(row.owner):
                 node.global_transform=props[row.owner].global_transform*Transform3D(Basis.IDENTITY,content_offset(row.owner,id))
@@ -251,7 +251,10 @@ func perform(value: Dictionary) -> Dictionary:
     if value.operation in ["pickup","insert","tool.pickup","harvest"] and not target(value.target).is_empty():
         var toward := ground(target(value.target).position) - camp.player.global_position
         camp.player.set_heading(atan2(toward.x,toward.z))
-    camp.local_host.observe_gathering(value.target,coords(camp.player.global_position),safe(camp.player) if held_target else reachable(camp.player,value.target),safe(camp.player),landing_clear(value.target) if value.operation=="harvest" else true)
+    var accessible := safe(camp.player) if held_target else reachable(camp.player,value.target)
+    if value.operation in ["tool.place","tool.return"]:
+        accessible=accessible and clear_rest("machete",CampGathering.STOCKPILE if value.operation=="tool.return" else coords(camp.player.global_position))
+    camp.local_host.observe_gathering(value.target,coords(camp.player.global_position),accessible,safe(camp.player),landing_clear(value.target) if value.operation=="harvest" else true)
     return camp.session.submit({"id":GameStateData.new_id(), "actor":view.controlled, "kind":"gather."+value.operation, "target":value.target, "expected_revision":view.revision})
 
 func content_offset(basket: String, item: String) -> Vector3:
@@ -275,19 +278,30 @@ func landing_clear(id: String, maximum := false) -> bool:
     if NavigationServer3D.map_get_iteration_id(map)==0: return false
     var count := int(CampHarvesting.YIELDS[row.type][1]) if maximum else CampHarvesting.roll(id,int(row.generation),"yield",CampHarvesting.YIELDS[row.type])
     for ordinal in count:
-        var point := ground(CampHarvesting.landing(row,ordinal))
-        var extents := Vector3(1.2,.07,.07) if row.type=="bamboo" else Vector3(.45,.08,.6) if row.type=="palm_frond" else Vector3(.23,.1,.12) if row.type=="wood" else Vector3(.13,.14,.13)
-        for offset: Vector3 in [Vector3.ZERO,Vector3(extents.x,0,extents.z),Vector3(-extents.x,0,-extents.z)]:
-            var sample := camp.site.ground(point.x+offset.x,point.z+offset.z)
-            var nav := NavigationServer3D.map_get_closest_point(map,sample)
-            if Vector2(sample.x-nav.x,sample.z-nav.z).length()>.3 or absf(sample.y-nav.y)>.6 or absf(sample.y-point.y)>.3 or camp.terrain.water.depth_at(sample)>.1: return false
-        var shape := BoxShape3D.new()
-        shape.size=extents*2
-        var query := PhysicsShapeQueryParameters3D.new()
-        query.shape=shape
-        query.transform=Transform3D(Basis.IDENTITY,point+Vector3.UP*(extents.y+.08))
-        query.collision_mask=1|4
-        if not get_world_3d().direct_space_state.intersect_shape(query,1).is_empty(): return false
+        if not clear_rest(row.type,CampHarvesting.landing(row,ordinal)): return false
+    return true
+
+func clear_rest(type: String, position: Array) -> bool:
+    var map := camp.navigation.get_navigation_map()
+    if NavigationServer3D.map_get_iteration_id(map)==0: return false
+    var point := ground(position)
+    var rotation := Basis(Vector3.UP,PI/2) if type=="bamboo" else Basis.IDENTITY
+    var bounds: AABB=Transform3D(rotation,Vector3.ZERO)*GatheringVisual.bounds(type)
+    var extents := bounds.size*.5
+    var center := point+bounds.get_center()
+    var rise := 0.0
+    for offset: Vector3 in [Vector3.ZERO,Vector3(extents.x,0,extents.z),Vector3(-extents.x,0,-extents.z),Vector3(-extents.x,0,extents.z),Vector3(extents.x,0,-extents.z)]:
+        var sample := camp.site.ground(center.x+offset.x,center.z+offset.z)
+        rise=maxf(rise,sample.y-point.y)
+        var nav := NavigationServer3D.map_get_closest_point(map,sample)
+        if Vector2(sample.x-nav.x,sample.z-nav.z).length()>.3 or absf(sample.y-nav.y)>.6 or absf(sample.y-point.y)>.3 or camp.terrain.water.depth_at(sample)>.1: return false
+    var shape := BoxShape3D.new()
+    shape.size=bounds.size+Vector3(.06,.02,.06)
+    var query := PhysicsShapeQueryParameters3D.new()
+    query.shape=shape
+    query.transform=Transform3D(Basis.IDENTITY,center+Vector3.UP*(rise+.04))
+    query.collision_mask=1|4
+    if not get_world_3d().direct_space_state.intersect_shape(query,1).is_empty(): return false
     return true
 
 func harvest_context(carry: String) -> Dictionary:
@@ -351,5 +365,17 @@ func update_harvest_presentation(_delta: float) -> void:
         var source: Dictionary=projection.sources[row.source]
         var phase := clampf(1.0-(row.settle_tick-now)/CampHarvesting.SETTLE,0,1)
         var origin := ground(source.position)+Vector3.UP*(2.2 if row.type=="coconut" else 1.2 if row.type=="bamboo" else .8)
-        props[id].position=origin.lerp(ground(row.position),phase)+Vector3.UP*sin(phase*PI)*.25
+        props[id].position=origin.lerp(rest_point(row.type,row.position),phase)+Vector3.UP*sin(phase*PI)*.25
         props[id].rotation.z=(1.0-phase)*PI/2 if row.type=="bamboo" else sin(phase*PI)*.4
+
+func rest_point(type: String, position: Array) -> Vector3:
+    var point := ground(position)
+    var rotation := Basis(Vector3.UP,PI/2) if type=="bamboo" else Basis.IDENTITY
+    var bounds: AABB=Transform3D(rotation,Vector3.ZERO)*GatheringVisual.bounds(type)
+    var extents := bounds.size*.5
+    var center := point+bounds.get_center()
+    var height := point.y
+    for offset: Vector3 in [Vector3(extents.x,0,extents.z),Vector3(-extents.x,0,-extents.z),Vector3(-extents.x,0,extents.z),Vector3(extents.x,0,-extents.z)]:
+        height=maxf(height,camp.site.height(center.x+offset.x,center.z+offset.z))
+    point.y=height
+    return point

@@ -126,8 +126,10 @@ static func approach(row: Dictionary) -> Array:
     return [float(row.position[0]),float(row.position[1]),float(row.position[2])-(.45 if row.type=="coconut" else .65)]
 
 static func landing(row: Dictionary, ordinal: int) -> Array:
-    if row.type in ["bamboo","palm_frond"]:
-        return [float(row.position[0])+1.5,float(row.position[1]),float(row.position[2])+1.5+ordinal*(.8 if row.type=="bamboo" else 1.4)]
+    if row.type=="bamboo":
+        return [float(row.position[0])+1.5+ordinal*.65,float(row.position[1]),float(row.position[2])+1.5]
+    if row.type=="palm_frond":
+        return [float(row.position[0])+1.5,float(row.position[1]),float(row.position[2])+1.5+ordinal*1.4]
     return [float(row.position[0])+(ordinal+1)*.65,float(row.position[1]),float(row.position[2])+1.0]
 
 static func produce(s: Dictionary, actor: String, id: String, tick: int, day: int) -> bool:

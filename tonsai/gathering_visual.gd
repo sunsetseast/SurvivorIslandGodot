@@ -99,3 +99,21 @@ static func grip(type: String) -> Array[Vector3]:
         "palm_frond": return [Vector3(0,.05,-.1),Vector3(0,.05,.1)]
         "wood": return [Vector3(-.15,.12,0),Vector3(.15,.12,0)]
         _: return [Vector3(-.08,.17,0)]
+
+static var bound_cache: Dictionary = {}
+static func bounds(type: String) -> AABB:
+    if bound_cache.has(type): return bound_cache[type]
+    var node := HarvestingVisual.tool() if type=="machete" else make(type)
+    var value := mesh_bounds(node,Transform3D.IDENTITY)
+    node.free()
+    bound_cache[type]=value
+    return value
+
+static func mesh_bounds(node: Node3D, parent: Transform3D) -> AABB:
+    var transform := parent*node.transform
+    var result: AABB = transform*node.mesh.get_aabb() if node is MeshInstance3D else AABB()
+    for child: Node in node.get_children():
+        if child is not Node3D: continue
+        var value := mesh_bounds(child,transform)
+        if value.size!=Vector3.ZERO: result=value if result.size==Vector3.ZERO else result.merge(value)
+    return result

@@ -77,6 +77,7 @@ func _initialize() -> void:
             check(SaveCodec.decode(SaveCodec.encode(bad,1,100)).status=="corrupt","labor corruption rejected")
             if type=="coconut": check(action(sim,"tool.pickup",tool) and finish(sim),"retrieve placed tool")
     check(CampHarvesting.cadence({"strength":10,"endurance":10,"laziness":1},LivingCampRules.initial(0)) < CampHarvesting.cadence({"strength":1,"endurance":1,"laziness":10},{"energy":1,"hydration":1,"nutrition":1}),"attributes and condition change bounded cadence")
+    failed_place_checks()
     default_checks()
     npc_checks()
     boundary_checks()
@@ -203,6 +204,17 @@ func boundary_checks() -> void:
             "position": row.position=[0,0,0]
             "settle_tick": row.settle_tick=sim.tick+100
         check(SaveCodec.decode(SaveCodec.encode(bad,1,100)).status=="corrupt","corrupt harvest "+field+" rejected")
+    var other := ""
+    for id: String in s.harvesting.sources:
+        if id!=source and s.harvesting.sources[id].tribe==tribe and s.harvesting.sources[id].type=="coconut": other=id;break
+    check(action(sim,"harvest",other) and finish(sim),"overflow fixture retains first real contact")
+    var production: int=s.harvesting.production["1"].coconut
+    var amount_before: int=s.items.size()
+    s.harvesting.production["1"].coconut=CampGathering.LIMIT
+    check(action(sim,"harvest",other) and not finish(sim) and s.items.size()==amount_before,"production counter overflow rejects whole yield")
+    var labor_after: int=s.harvesting.labor["1"].coconut
+    s.harvesting.production["1"].coconut=production
+    check(action(sim,"harvest",other) and finish(sim) and s.harvesting.labor["1"].coconut==labor_after,"overflow retry creates yield without extra labor")
     var old_due: int=s.harvesting.sources[source].due
     var future: Dictionary=s.duplicate(true)
     CampHarvesting.advance(future,sim.tick+4,old_due)
@@ -265,3 +277,20 @@ func default_checks() -> void:
     check(restored.ruleset_version==6 and restored.snapshot().opening_history==snapshot.opening_history and restored.tick==legacy.tick and restored.rng.state==legacy.rng.state,"normal v5 load migrates once to v6")
     check(valid(restored),"normal migration validates")
     check(SeasonSimulation.restore(restored.snapshot()).snapshot()==restored.snapshot(),"normal v6 load never reinitializes tools/sources")
+
+func failed_place_checks() -> void:
+    var catalog := OpeningFixture.catalog()
+    var config := OpeningFixture.config(catalog,3)
+    var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,true,"unclaimed").result(),config,catalog)
+    var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+    sim.configure(config,catalog)
+    sim.initialize_opening(packet,6)
+    var actor: String=PersonalWater.members(sim.roster,"1")[1]
+    var s: Dictionary=sim.gathering_state
+    var tool := CampHarvesting.tool_id(sim.roster[actor].tribe,CampResources.starting_id(sim.roster[actor].tribe,"machete"),0)
+    check(action(sim,"tool.pickup",tool,actor) and finish(sim,actor),"fallback fixture acquires canonical tool")
+    var session := LocalGameSession.new(sim,sim.player_id)
+    session.bind_physical_location(sim.roster[actor].location)
+    s.routes[actor]=GatheringJobs.job("tool.place",tool,s.positions[actor],s.positions[actor],sim.tick,1.0)
+    check(not session.report_gathering_arrival(actor,s.positions[actor],false,true) and s.routes[actor].operation=="tool.return","unsafe NPC tool placement replans to physical storage")
+    check(CampGathering.held(s,actor)==tool and valid(sim),"failed placement retains tool and codec-valid return route")

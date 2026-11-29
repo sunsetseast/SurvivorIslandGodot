@@ -43,6 +43,13 @@ func run() -> void:
     var adapter := camp.gathering
     var ids: Array = adapter.projection.sources.keys()
     for id: String in ids:
+        var manifest: Dictionary=adapter.projection.sources[id]
+        var rotation := Basis(Vector3.UP,PI/2) if manifest.type=="bamboo" else Basis.IDENTITY
+        var boxes: Array[AABB]=[]
+        for ordinal in int(CampHarvesting.YIELDS[manifest.type][1]):
+            var bounds: AABB=Transform3D(rotation,adapter.ground(CampHarvesting.landing(manifest,ordinal)))*GatheringVisual.bounds(manifest.type)
+            for previous: AABB in boxes: check(not previous.intersects(bounds),"whole output meshes never overlap")
+            boxes.append(bounds)
         check(adapter.landing_clear(id,true),"full physical landing template "+id)
     var blocked_id: String=ids[0]
     var blocked_row: Dictionary=adapter.projection.sources[blocked_id]
@@ -89,6 +96,40 @@ func run() -> void:
         await frames(10)
         adapter.release_press()
         check(int(row.contacts)==0,"release before first contact "+type)
+        camp.hud.refresh()
+        var button_point := camp.hud.gather_button.get_global_rect().get_center()
+        touch(701,button_point,true)
+        await frames(2)
+        check(sim.gathering_state.actions.has("1"),"native GUI touch starts hold "+type)
+        var look_point := Vector2(760,260)
+        var native_yaw := camp.player.yaw
+        touch(702,look_point,true)
+        drag(702,look_point+Vector2(40,0))
+        await frames(2)
+        check(absf(angle_difference(native_yaw,camp.player.yaw))>.01,"second native touch orbits during action")
+        touch(702,look_point+Vector2(40,0),false)
+        touch(701,button_point,false,true)
+        await frames(2)
+        check(not sim.gathering_state.actions.has("1") and adapter._held_press.is_empty(),"canceled native touch releases hold")
+        for steering in [false,true]:
+            camp.player.camera_relative_steering=steering
+            adapter.start_press({"operation":"harvest","target":source})
+            var yaw_before := camp.player.yaw
+            camp.player.orbit(Vector2(35,0),true)
+            await frames(2)
+            check(absf(angle_difference(yaw_before,camp.player.yaw))>.01,"camera orbit remains independent during hold")
+            check(adapter._held_press.get("target")==source,"held source identity remains frozen")
+            adapter.release_press()
+        adapter.start_press({"operation":"harvest","target":source})
+        var standing := camp.player.position
+        camp.player.position.x+=.4
+        await frames(2)
+        check(not sim.gathering_state.actions.has("1"),"movement interrupts fractional contact "+type)
+        camp.player.position=standing
+        await frames(8)
+        adapter.start_press({"operation":"harvest","target":source})
+        adapter._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+        check(not sim.gathering_state.actions.has("1"),"background/focus cancellation "+type)
         if camera!=null:
             camera.position=camp.player.global_position+Vector3(-1.8,1.3,-1.5)
             camera.look_at(adapter.ground(row.position)+Vector3.UP*.9)
@@ -148,3 +189,17 @@ func measure(node: Node) -> Dictionary:
         result.triangles+=int(value.triangles)
         result.surfaces+=int(value.surfaces)
     return result
+
+func touch(id: int, point: Vector2, pressed: bool, canceled := false) -> void:
+    var event := InputEventScreenTouch.new()
+    event.index=id
+    event.position=point
+    event.pressed=pressed
+    event.canceled=canceled
+    root.push_input(event,true)
+
+func drag(id: int, point: Vector2) -> void:
+    var event := InputEventScreenDrag.new()
+    event.index=id
+    event.position=point
+    root.push_input(event,true)
