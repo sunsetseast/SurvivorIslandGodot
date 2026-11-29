@@ -17,6 +17,8 @@ var conditions: Dictionary = {}
 var water_state: Dictionary = {}
 var gathering_state: Dictionary = {}
 var social_state: Dictionary = {}
+var social_observer := Callable() # Trusted local scene callback, never serialized.
+var social_physical_locations: Array[String] = []
 var transaction_state := {"sequence":0}
 var _profiles: Dictionary = {}
 var season_id: String
@@ -43,6 +45,7 @@ func advance(physical_location: String) -> void:
     advance_locations([physical_location])
 
 func advance_locations(physical_locations: Array[String]) -> void:
+    social_physical_locations=physical_locations.duplicate()
     if tick >= MAX_TICK:
         return
     if ruleset_version >= 5:
@@ -64,6 +67,7 @@ func advance_locations(physical_locations: Array[String]) -> void:
             # are driven only after abstract arrival by the same scheduler.
             if tick + 1 >= int(a.deadline):
                 CampGathering.complete(gathering_state, roster, actor, tick + 1, day(), opening.tribal_inventory, transaction_state, season_id)
+                if ruleset_version>=7: _social_commits(tick+1)
                 gathering_state.routes.erase(actor)
                 if ruleset_version>=6 and roster[actor].controller=="ai": camps[roster[actor].location].people[actor].deadline=tick+1
     tick += 1
@@ -147,6 +151,7 @@ func advance_locations(physical_locations: Array[String]) -> void:
             if previous == "spring":
                 if ruleset_version >= 4:
                     var result := PersonalWater.complete(water_state, roster, id, water_mode, tick, day())
+                    if ruleset_version>=7: _social_commits(tick)
                     if person.controller == "human": activity["water_result"] = result
                 else: recover(id, "water", true)
             elif previous == "shore" and conditions[id].nutrition < 85 * LivingCampRules.SCALE:
@@ -217,6 +222,9 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
                 if record.id == id:
                     return _result(id, true, "", {"type": "conversation_reply", "with": record.with, "reply": record.reply})
             var reply := camp.respond(actor, target, topic, tick, id)
+            if ruleset_version>=7:
+                for owner: String in [actor,target]:
+                    SocialState.remember(social_state,roster,owner,target if owner==actor else actor,5,"talk:"+(actor+":"+id).sha256_text(),tick,day(),roster[actor].location,"participant",0,"",0,topic)
             event = {"type": "conversation_reply", "with": target, "reply": reply}
         "talk.end":
             if camp.conversations.get(actor) != target:
@@ -254,7 +262,7 @@ func project(principal: String, location: String, include_knowledge := true) -> 
         if tribe.id == roster[actor].tribe:
             tribe_name = tribe.name
             tribe_color = tribe.color
-    return {"season_id": season_id, "revision": revision, "tick": tick, "day": day(),
+    var projection := {"season_id": season_id, "revision": revision, "tick": tick, "day": day(),
         "phase": "camp", "cast": cast, "objects": camp.objects.duplicate(true),
         "controlled": actor, "pose": pose.duplicate(true),
         "knowledge": camp.people[actor].journal.duplicate(true) if include_knowledge else [],
@@ -264,6 +272,8 @@ func project(principal: String, location: String, include_knowledge := true) -> 
         "canteen_ml":water_state.get("canteens", {}).get(actor, -1),
         "gathering":gathering_projection(actor),
         "contribution":water_state.get("statistics", {}).get(actor, {}).duplicate(true)}
+    if ruleset_version>=7: projection["social_memory"]=SocialState.projection(social_state,actor) if include_knowledge else []
+    return projection
 
 func contestant_for(principal: String) -> String:
     if not principal.is_empty():
@@ -584,3 +594,64 @@ func upgrade_social() -> void:
     if ruleset_version!=6: return
     social_state=SocialState.initial(roster,tick,social_cursors())
     ruleset_version=7
+
+func _social_available(owner: String, actor: String) -> bool:
+    if owner==actor or roster[owner].location!=roster[actor].location or roster[owner].status!="active": return false
+    var camp: CampSimulation=camps[roster[owner].location]
+    var activity: Dictionary=camp.people[owner]
+    return not camp.conversations.has(owner) and not camp.conversations.values().has(owner) and not (activity.activity=="shelter" and activity.stage=="occupied") and not activity.get("needs_presence",false)
+
+func _social_event(actor: String, kind: int, key: String, at: int, event_day: int, anchor: Array, amount: int, source := "", generation := 0, recipients: Array = []) -> void:
+    var location: String=roster[actor].location
+    SocialState.remember(social_state,roster,actor,actor,kind,key,at,event_day,location,"participant",amount,source,generation)
+    for owner: String in roster:
+        if not _social_available(owner,actor): continue
+        var mode := "physical" if social_physical_locations.has(location) else "abstract"
+        var witnessed := false
+        if mode=="physical" and social_observer.is_valid():
+            witnessed=social_observer.call(owner,actor,location,at,anchor)
+        elif mode=="abstract":
+            witnessed=_social_abstract(owner,actor,anchor)
+        if not witnessed: continue
+        SocialState.remember(social_state,roster,owner,actor,4 if kind==3 and recipients.has(owner) else kind,key,at,event_day,location,mode,amount,source,generation)
+
+func _social_commits(at: int) -> void:
+    var cursors: Dictionary=social_state.cursors
+    var h: Dictionary=gathering_state.harvesting
+    for e: Dictionary in h.events:
+        if int(e.id)<=int(cursors.harvest): continue
+        # Only events emitted by this completion boundary, never historical scans.
+        if int(e.tick)==at:
+            var source: Dictionary=h.sources[e.source]
+            _social_event(e.actor,0 if e.kind=="contact" else 1,"harvest:"+str(e.id),at,int(e.day),source.position,int(e.amount),e.source,int(source.generation))
+    cursors.harvest=int(h.sequence)
+    var deliveries := {}
+    for e: Dictionary in gathering_state.events:
+        if int(e.id)<=int(cursors.delivery) or int(e.tick)!=at: continue
+        var key: String=e.transporter
+        if not deliveries.has(key): deliveries[key]={"id":e.id,"day":e.day,"amount":0}
+        deliveries[key].amount+=int(e.amount)
+    for actor: String in deliveries:
+        var row: Dictionary=deliveries[actor]
+        _social_event(actor,2,"delivery:"+str(row.id),at,int(row.day),CampGathering.STOCKPILE,int(row.amount))
+    cursors.delivery=int(gathering_state.sequence)
+    for e: Dictionary in water_state.events:
+        if int(e.id)<=int(cursors.water) or int(e.tick)!=at: continue
+        _social_event(e.actor,3,"water:"+str(e.id),at,int(e.day),GatheringPaths.activity_point("spring"),0,"",0,e.recipients)
+    cursors.water=int(water_state.completion)
+
+func _social_abstract(owner: String, actor: String, anchor: Array) -> bool:
+    # The only prevalidated abstract visibility relation is co-occupation of the
+    # exact same arrived action anchor. Never infer LOS between different sites.
+    var observer_anchor := _social_occupied_anchor(owner)
+    return not observer_anchor.is_empty() and CampGathering.distance(observer_anchor,anchor)<.01
+
+func _social_occupied_anchor(actor: String) -> Array:
+    if gathering_state.routes.has(actor):
+        var route: Dictionary=gathering_state.routes[actor]
+        if route.stage=="occupied" and gathering_state.actions.has(actor): return route.position
+        return []
+    var activity: Dictionary=camps[roster[actor].location].people[actor]
+    if activity.stage=="occupied" and not activity.get("needs_presence",false) and activity.activity in ["spring","fire","shore","trail","work"]:
+        return GatheringPaths.activity_point(activity.activity)
+    return []

@@ -57,6 +57,7 @@ static func decode(raw: String) -> Dictionary:
     return envelope
 
 static func _valid_state(state: Dictionary) -> bool:
+    if state.get("ruleset_version",1)<7 and state.has("social_state"): return false
     var tick: Variant = state.get("tick")
     if not GameStateData.identity(state.get("season_id")) or not GameStateData.identity(state.get("player_id")) \
             or not GameStateData.int64_text(state.get("seed")) or not GameStateData.int64_text(state.get("rng_state")) \
@@ -135,9 +136,6 @@ static func _parse(text: String) -> Variant:
 
 static func _valid_configurable(state: Dictionary) -> bool:
     if state.ruleset_version < 7 and state.has("social_state"): return false
-    if state.ruleset_version >= 7:
-        var cursors := {"harvest":state.get("gathering_state",{}).get("harvesting",{}).get("sequence",-1),"delivery":state.get("gathering_state",{}).get("sequence",-1),"water":state.get("water_state",{}).get("completion",-1)}
-        if not SocialState.valid(state.get("social_state"),state.get("roster",{}),int(state.tick),int(state.day),cursors,state.get("gathering_state",{}).get("harvesting",{}).get("sources",{})): return false
     var config: Variant = state.get("configuration")
     if config is not Dictionary or config.get("tribes") is not Array or not GameStateData.integer(config.get("selected"), 1, 18) or config.get("information") not in SurvivorNewSeasonSetup.INFORMATION_MODES or config.get("seed") != state.seed:
         return false
@@ -200,4 +198,7 @@ static func _valid_configurable(state: Dictionary) -> bool:
         if state.ruleset_version>=5 and state.pose.get("underwater",false) and CampGathering.held(state.gathering_state,state.controlled)!="": return false
     elif state.has("inventory_version") or state.has("tribal_inventory") or state.has("opening_history") or state.has("initialization"):
         return false
+    if state.ruleset_version >= 7:
+        var cursors := {"harvest":state.get("gathering_state",{}).get("harvesting",{}).get("sequence",-1),"delivery":state.get("gathering_state",{}).get("sequence",-1),"water":state.get("water_state",{}).get("completion",-1)}
+        if not SocialState.valid(state.get("social_state"),state.get("roster",{}),int(state.tick),int(state.day),cursors,state.get("gathering_state",{}).get("harvesting",{}).get("sources",{})): return false
     return true

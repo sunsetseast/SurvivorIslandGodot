@@ -57,5 +57,47 @@ func _initialize() -> void:
         var bad := sim.snapshot()
         bad.social_state.owners[owner].edges[subject].scores[0]=1001
         check(SaveCodec.decode(SaveCodec.encode(bad,1,100)).status=="corrupt","bad scores rejected")
+    size_bound(catalog)
     print("Social checks: ",checks," failures: ",failures)
     quit(1 if failures else 0)
+
+func size_bound(catalog: SurvivorContestantCatalog) -> void:
+    for count_value in [2,3]:
+        var config := OpeningFixture.config(catalog,count_value)
+        var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,false,"unclaimed").result(),config,catalog)
+        var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+        sim.configure(config,catalog)
+        sim.initialize_opening(packet,7)
+        # Conservative maximal structure, not a playable state. All bounded strings
+        # use their longest permitted ASCII form; include outer JSON escaping.
+        var bound: Dictionary=sim.social_state.duplicate(true)
+        bound.sequence=SocialState.LIMIT
+        bound.initialized_tick=SeasonSimulation.MAX_TICK
+        for key: String in bound.cursors: bound.cursors[key]=SocialState.LIMIT
+        for owner: String in bound.owners:
+            var bucket: Dictionary=bound.owners[owner]
+            for subject: String in bucket.edges:
+                var e: Dictionary=bucket.edges[subject]
+                e.scores=[1000,1000,1000,1000]
+                e.positive=SocialState.CAPS.duplicate()
+                e.negative=SocialState.CAPS.duplicate()
+                e.day=1_000_000
+                e.cooldowns=[SeasonSimulation.MAX_TICK,SeasonSimulation.MAX_TICK,SeasonSimulation.MAX_TICK]
+                for source: String in sim.gathering_state.harvesting.sources:
+                    if sim.gathering_state.harvesting.sources[source].tribe==sim.roster[owner].tribe and sim.roster[owner].tribe==sim.roster[subject].tribe:
+                        e.episodes[source]={"generation":SocialState.LIMIT,"reward":[20,20,20,20]}
+                for topic: String in CampSimulation.TOPICS: e.topics[topic]=true
+            for i in 96:
+                bucket.memories.append({"id":SocialState.LIMIT,"subject":"18","kind":5,"key":"talk:"+"f".repeat(64),"tick":SeasonSimulation.MAX_TICK,"day":1_000_000,"location":"longest_location_identifier","mode":"participant","confidence":1000,"salience":12,"amount":128})
+        var overhead := JSON.stringify(JSON.stringify(bound)).length()+1000
+        print("v7 conservative escaped extension bound (",count_value," tribes): ",overhead)
+        check(overhead<SaveCodec.V7_MAX_BYTES-SaveCodec.MAX_BYTES,"maximum-shape fits version-specific headroom")
+        var provider := LocalSaveProvider.new(LocalDataStore.new("social-"+GameStateData.new_id()))
+        check(provider.write(1,sim.snapshot(),0).status=="valid","local v7 writes")
+        var bad := sim.snapshot()
+        bad.social_state.initialized_tick=1
+        bad.tick=1
+        bad.revision=1
+        check(provider.write(1,bad,1).status=="conflict","initialized tick rollback/replacement denied")
+        check(provider.inspect(1).state==sim.snapshot(),"local exact readback")
+        provider.erase(1)

@@ -41,6 +41,8 @@ func step(elapsed: float) -> void:
     last_step_usec = Time.get_ticks_usec() - started
 
 func bind_physical_location(location: String) -> void:
+    _simulation.social_observer=Callable()
+    _simulation.social_physical_locations.assign([location] if location!="" else [])
     _physical_location = location
     if _simulation.ruleset_version >= 3 and _simulation.camps.has(location):
         var camp: CampSimulation = _simulation.camps[location]
@@ -165,3 +167,9 @@ func release_unsafe_gathering_load(actor: String) -> bool:
     var released:=CampGathering.release_to_last_land(_simulation.gathering_state,actor)
     if released: _simulation.revision+=1
     return released
+
+func bind_social_observer(observer: Callable) -> void:
+    _simulation.social_observer=observer
+
+func controls_actor(actor: String) -> bool:
+    return _simulation.contestant_for(_principal)==actor

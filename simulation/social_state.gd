@@ -43,7 +43,7 @@ static func apply(edge: Dictionary, delta: Array, day: int) -> Array:
     for i in 4:
         var negative: bool = int(delta[i])<0
         var budget: Array = edge.negative if negative else edge.positive
-        var amount := mini(absi(int(delta[i])),int(CAPS[i])-int(budget[i]))
+        var amount := mini(absi(clampi(int(delta[i]),-1000,1000)),int(CAPS[i])-int(budget[i]))
         var before := int(edge.scores[i])
         edge.scores[i]=clampi(before+(-amount if negative else amount),0,1000)
         applied[i]=int(edge.scores[i])-before
@@ -78,7 +78,7 @@ static func remember(s: Dictionary, roster: Dictionary, owner: String, subject: 
         elif tick-int(edge.cooldowns[family])<120: delta=[0,0,0,0]
         if delta.any(func(v: int) -> bool: return v!=0):
             apply(edge,delta,day)
-            edge.cooldowns[family]=tick
+            if kind!=5: edge.cooldowns[family]=tick
     if int(s.sequence)>=LIMIT: return
     s.sequence+=1
     bucket.memories.append({"id":s.sequence,"subject":subject,"kind":kind,"key":key,"tick":tick,"day":day,"location":location,"mode":mode,"confidence":1000,"salience":BASE[kind][3],"amount":amount})
@@ -110,12 +110,24 @@ static func valid(s: Variant, roster: Dictionary, tick: int, day: int, cursors: 
             if e.get("episodes") is not Dictionary or e.episodes.size()>sources.size() or e.get("topics") is not Dictionary or e.topics.size()>CampSimulation.TOPICS.size(): return false
             for source: String in e.episodes:
                 var row: Variant=e.episodes[source]
-                if not sources.has(source) or row is not Dictionary or row.size()!=2 or not GameStateData.integer(row.get("generation"),1,int(sources[source].generation)) or not vector(row.get("reward"),20): return false
+                if not sources.has(source) or sources[source].tribe!=roster[owner].tribe or sources[source].tribe!=roster[subject].tribe or row is not Dictionary or row.size()!=2 or not GameStateData.integer(row.get("generation"),1,int(sources[source].generation)) or not vector(row.get("reward"),20): return false
             for topic: String in e.topics:
                 if topic not in CampSimulation.TOPICS or e.topics[topic]!=true: return false
         var previous := 0
+        var keys := {}
         for m: Variant in b.memories:
-            if m is not Dictionary or m.size()!=12 or not GameStateData.integer(m.get("id"),previous+1,int(s.sequence)) or not roster.has(m.get("subject")) or not GameStateData.integer(m.get("kind"),0,5) or m.get("mode") not in MODES: return false
+            if m is not Dictionary or m.size()!=11 or not GameStateData.integer(m.get("id"),previous+1,int(s.sequence)) or not roster.has(m.get("subject")) or not GameStateData.integer(m.get("kind"),0,5) or m.get("mode") not in MODES: return false
             if m.get("key") is not String or m.key.is_empty() or m.key.length()>96 or not GameStateData.integer(m.get("tick"),int(s.initialized_tick),tick) or not GameStateData.integer(m.get("day"),1,day) or m.get("location")!=roster[owner].location or not GameStateData.integer(m.get("amount"),0,128) or m.get("confidence")!=1000 or m.get("salience")!=BASE[m.kind][3]: return false
+            if keys.has(m.key): return false
+            keys[m.key]=true
+            if int(m.kind)>=3 and m.amount!=0: return false
+            if roster[m.subject].location!=m.location: return false
+            if m.mode=="participant" and m.kind!=5 and m.subject!=owner: return false
+            if m.kind==5:
+                if m.mode!="participant" or m.key.length()!=69 or not m.key.begins_with("talk:") or not m.key.substr(5).is_valid_hex_number(false): return false
+            else:
+                var source_family: String="harvest" if int(m.kind)<=1 else "delivery" if int(m.kind)==2 else "water"
+                var parts: PackedStringArray=m.key.split(":")
+                if parts.size()!=2 or parts[0]!=source_family or not parts[1].is_valid_int() or not GameStateData.integer(int(parts[1]),1,int(cursors[source_family])): return false
             previous=int(m.id)
     return true
