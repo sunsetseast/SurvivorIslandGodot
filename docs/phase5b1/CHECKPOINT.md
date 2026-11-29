@@ -124,3 +124,13 @@ TONSAI_SERVER_BAKE=$PWD/build/tonsai-project GODOT_BIN=/usr/local/bin/godot
 bash ci/build-server.sh: PASS editor import + server/main.gd --check-only.
 Next: verify Docker through existing workflow after navigation fix. Raft fixture
 and correction under development separately; no camp gameplay changes.
+
+## Foundation stabilization — private continuity
+Server correction cb642d2 compiles successfully; Docker verification remains for
+existing Actions. Private staging inputs are absent in this environment.
+Authorized private source is registered, but a single refreshed retrieval failed
+"file could not be authorized or resolved". No assets recovered or replaced.
+See PRIVATE_CONTINUITY.md for owner action and private manifest/archive procedure.
+Private metadata and paths are intentionally omitted from this public record.
+Original two-tribe navigation trace is running to check recovery allocation
+before finalizing the bounded navigation correction.
