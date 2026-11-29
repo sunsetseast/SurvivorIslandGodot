@@ -82,11 +82,13 @@ func _physics_process(delta: float) -> void:
         var goal := 0.0
         if not action.is_empty(): goal = smoothstep(0,1,1.0 - maxf(0,float(action.deadline) - camp.local_host.current_tick())/float(action.get("cadence",5)))
         _bend[id] = move_toward(float(_bend.get(id,0)),goal,delta*4)
-        modifier.bend = _bend[id] if action.get("operation")!="harvest" else .75 if target(action.target).get("type")=="wood" else .18 if target(action.target).get("type")=="coconut" else .3
+        var bend_goal: float=_bend[id] if action.get("operation")!="harvest" else .75 if target(action.target).get("type")=="wood" else .18 if target(action.target).get("type")=="coconut" else .3
+        modifier.bend=move_toward(modifier.bend,bend_goal,delta*4) if projection.has("sources") else bend_goal
         modifier.forward_direction=Vector3(sin(body.travel_heading),0,cos(body.travel_heading))
         modifier.grips.clear()
         if not carry.is_empty() and props.has(carry):
             var prop: Node3D = props[carry]
+            var previous := prop.global_transform
             var offset := Vector3(0,.88,.36) if type == "basket" else Vector3(.19,1.36,.03) if type == "bamboo" else Vector3(0,.98,.28) if type == "palm_frond" else Vector3(.12,.94,.32)
             offset.y *= 1.0 - float(_bend[id])
             prop.global_transform = Transform3D(Basis(Vector3.UP,body.travel_heading),body.to_global(Vector3.ZERO))
@@ -101,6 +103,11 @@ func _physics_process(delta: float) -> void:
             if type == "palm_frond": prop.global_basis = prop.global_basis * Basis(Vector3.RIGHT,-PI/2*(1.0-float(_bend[id])))
             if action.get("operation")=="insert" and projection.baskets.has(action.target):
                 prop.global_position = prop.global_position.lerp(ground(projection.baskets[action.target].position)+Vector3.UP*.1,float(_bend[id]))
+            if type=="machete" and action.get("operation")!="harvest":
+                var destination := prop.global_transform
+                if previous.origin.distance_to(destination.origin)>2.5: previous=destination # bind/load or fixture relocation
+                prop.global_transform=previous.interpolate_with(destination,minf(1,delta*12))
+                prop.global_position=previous.origin.move_toward(destination.origin,delta*3)
             for grip: Vector3 in GatheringVisual.grip(type): modifier.grips.append(prop.to_global(grip))
         elif not action.is_empty() and action.operation in ["pickup","unload","tool.pickup"] and props.has(action.target):
             var prop: Node3D = props[action.target]
@@ -124,7 +131,10 @@ func _physics_process(delta: float) -> void:
                 var basis := Basis(Vector3.UP,body.travel_heading)
                 var windup := body.global_position+basis*Vector3(.25,1.55,-.1)
                 var strike := contact-basis*Vector3(0,0,.42)
-                var origin := windup.lerp(strike,smoothstep(.3,1,phase))
+                # End and start share the strike pose: the next contact begins with
+                # recovery/lift, then windup/contact. No deadline-boundary teleport.
+                var lift := smoothstep(0,.4,phase) if phase<.4 else 1.0-smoothstep(.4,1,phase)
+                var origin := strike.lerp(windup,lift)
                 blade.global_transform=Transform3D(basis,origin)
                 modifier.grips.append(origin)
     update_harvest_presentation(delta)

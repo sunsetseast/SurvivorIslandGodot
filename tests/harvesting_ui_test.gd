@@ -147,8 +147,14 @@ func run() -> void:
         camp.local_host.set_paused(false)
         adapter.start_press({"operation":"harvest","target":source})
         var captured := false
+        var previous_tool := Vector3.INF
+        var maximum_step := 0.0
         for attempt in 900:
             await frames(1)
+            if type!="coconut" and adapter.props.has(tool) and sim.gathering_state.actions.has("1"):
+                var point: Vector3=adapter.props[tool].global_position
+                if previous_tool!=Vector3.INF: maximum_step=maxf(maximum_step,point.distance_to(previous_tool))
+                previous_tool=point
             if camera!=null and not captured and sim.gathering_state.actions.has("1"):
                 var action: Dictionary=sim.gathering_state.actions["1"]
                 if action.deadline-sim.tick==1:
@@ -157,6 +163,7 @@ func run() -> void:
                     captured=true
             if not row.active: break
         check(not row.active,"held contact depletes "+type)
+        if type!="coconut": check(maximum_step<.15,"repeat strokes have continuous recovery "+type+" max="+str(maximum_step))
         adapter.release_press()
         if camera!=null: await capture(type+"-fall")
         await frames(80)

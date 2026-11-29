@@ -67,7 +67,7 @@ func run() -> void:
         sim.tick=int(action.deadline)-1
         sim.revision=sim.tick
         camp.local_host._accumulator=.24
-        await frames(3)
+        await frames(15) # allow the post-mixer stance transition to settle at the sampled contact
         await capture(type+"-contact")
         print(type," grip ",adapter.modifiers["1"].grip_errors," feet ",adapter.modifiers["1"].foot_errors)
         for error: float in adapter.modifiers["1"].grip_errors.values(): check(error<.015,"rendered hand alignment "+type)
