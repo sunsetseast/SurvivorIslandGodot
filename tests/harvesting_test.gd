@@ -77,6 +77,7 @@ func _initialize() -> void:
             check(SaveCodec.decode(SaveCodec.encode(bad,1,100)).status=="corrupt","labor corruption rejected")
             if type=="coconut": check(action(sim,"tool.pickup",tool) and finish(sim),"retrieve placed tool")
     check(CampHarvesting.cadence({"strength":10,"endurance":10,"laziness":1},LivingCampRules.initial(0)) < CampHarvesting.cadence({"strength":1,"endurance":1,"laziness":10},{"energy":1,"hydration":1,"nutrition":1}),"attributes and condition change bounded cadence")
+    overlap_checks()
     failed_place_checks()
     default_checks()
     npc_checks()
@@ -300,3 +301,33 @@ func failed_place_checks() -> void:
     s.routes[actor]=GatheringJobs.job("tool.place",tool,s.positions[actor],s.positions[actor],sim.tick,1.0)
     check(not session.report_gathering_arrival(actor,s.positions[actor],false,true) and s.routes[actor].operation=="tool.return","unsafe NPC tool placement replans to physical storage")
     check(CampGathering.held(s,actor)==tool and valid(sim),"failed placement retains tool and codec-valid return route")
+
+func overlap_checks() -> void:
+    for type: String in ["bamboo","palm_frond"]:
+        var catalog := OpeningFixture.catalog()
+        var config := OpeningFixture.config(catalog,3)
+        var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,true,"unclaimed").result(),config,catalog)
+        var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+        sim.configure(config,catalog)
+        sim.initialize_opening(packet,6)
+        var s: Dictionary=sim.gathering_state
+        var tribe: String=sim.roster["1"].tribe
+        var source := ""
+        var loose := ""
+        for id: String in s.harvesting.sources:
+            if s.harvesting.sources[id].tribe==tribe and s.harvesting.sources[id].type==type: source=id;break
+        for id: String in s.items:
+            if s.items[id].tribe==tribe and s.items[id].type==type: loose=id;break
+        check(action(sim,"pickup",loose) and finish(sim),"overlap fixture uses canonical pickup")
+        var point := CampHarvesting.landing(s.harvesting.sources[source],0)
+        point[2 if type=="bamboo" else 0]+=.8
+        var obs := {"location":sim.roster["1"].location,"target":loose,"position":point,"accessible":true,"safe_land":true}
+        check(CampGathering.begin(s,sim.roster,"1","place",loose,obs,sim.tick,{}) and finish(sim),"canonical long resource placed .8m from output")
+        var tool := CampHarvesting.tool_id(tribe,CampResources.starting_id(tribe,"machete"),0)
+        check(action(sim,"tool.pickup",tool) and finish(sim),"overlap worker holds canonical machete")
+        var before: int=s.items.size()
+        for contact in int(CampHarvesting.CONTACTS[type]):
+            check(action(sim,"harvest",source),"authoritative overlap contact starts")
+            var result := finish(sim)
+            check(not result if contact==int(CampHarvesting.CONTACTS[type])-1 else result,"whole output blocks on mesh overlap")
+        check(s.items.size()==before and s.harvesting.sources[source].active and valid(sim),"blocked batch retains progress ownership conservation and valid save")

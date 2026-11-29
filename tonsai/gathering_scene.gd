@@ -16,6 +16,7 @@ var _press_deadline := 0
 
 func _ready() -> void:
     process_priority = 2
+    camp.local_host.gathering_guard=refresh_presence
 
 func actor(id: String) -> CampHumanoidMotor:
     if id == _controlled: return camp.player
@@ -70,9 +71,7 @@ func _physics_process(delta: float) -> void:
         var load := basket_load(carry) if type == "basket" else 0
         body.movement_speed_multiplier = lerpf(.95,.72,load/12.0) if type == "basket" else .95 if type == "coconut" else .9 if type == "wood" else .95 if type=="machete" else .78 if not type.is_empty() else 1.0
         var action: Dictionary = projection.actions.get(id, {})
-        if not action.is_empty():
-            var held_target: bool = action.target == carry and action.operation in ["place", "unload","tool.place","tool.return"]
-            camp.local_host.gathering_presence(id, coords(body.global_position), safe(body), (safe(body) if held_target else reachable(body, action.target)),landing_clear(action.target) if action.operation=="harvest" else true)
+        if not action.is_empty(): check_presence(id,body,carry,action)
         var modifier: GatheringGrip = modifiers.get(id)
         if modifier == null:
             modifier = GatheringGrip.new()
@@ -292,6 +291,7 @@ func landing_clear(id: String, maximum := false) -> bool:
     return true
 
 func clear_rest(type: String, position: Array) -> bool:
+    if not CampHarvesting.space_clear(projection.get("items",{}),str(_view.get("tribe","")),type,position): return false
     var map := camp.navigation.get_navigation_map()
     if NavigationServer3D.map_get_iteration_id(map)==0: return false
     var point := ground(position)
@@ -389,3 +389,19 @@ func rest_point(type: String, position: Array) -> Vector3:
         height=maxf(height,camp.site.height(center.x+offset.x,center.z+offset.z))
     point.y=height
     return point
+
+func refresh_presence() -> void:
+    # Refresh from canonical state before every authoritative step, including catch-up.
+    _view=camp.session.view("tonsai")
+    projection=_view.get("gathering",{})
+    _controlled=str(_view.controlled)
+    for id: String in projection.get("actions",{}):
+        var body := actor(id)
+        if body!=null: check_presence(id,body,held(id),projection.actions[id])
+
+func check_presence(id: String, body: CampHumanoidMotor, carry: String, action: Dictionary) -> void:
+    var held_target: bool = action.target == carry and action.operation in ["place", "unload","tool.place","tool.return"]
+    var accessible := safe(body) if held_target else reachable(body,action.target)
+    if action.operation in ["tool.place","tool.return"]:
+        accessible=accessible and clear_rest("machete",action.position if action.operation=="tool.place" else CampGathering.STOCKPILE)
+    camp.local_host.gathering_presence(id,coords(body.global_position),safe(body),accessible,landing_clear(action.target) if action.operation=="harvest" else true)

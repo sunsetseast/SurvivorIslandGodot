@@ -132,6 +132,20 @@ static func landing(row: Dictionary, ordinal: int) -> Array:
         return [float(row.position[0])+1.5,float(row.position[1]),float(row.position[2])+1.5+ordinal*1.4]
     return [float(row.position[0])+(ordinal+1)*.65,float(row.position[1]),float(row.position[2])+1.0]
 
+# Conservative XZ bounds of existing ground meshes, including the pole's 90° yaw.
+# Shared by physical validation and scene-free production; no new save fields.
+const FOOTPRINTS := {"bamboo":Rect2(-.061,-1.213,.122,2.426),"palm_frond":Rect2(-.732,-.502,1.464,1.004),"wood":Rect2(-.231,-.08,.462,.16),"coconut":Rect2(-.116,-.109,.232,.218)}
+static func space_clear(items: Dictionary, tribe: String, type: String, position: Array) -> bool:
+    if not FOOTPRINTS.has(type): return true
+    var proposed: Rect2=FOOTPRINTS[type]
+    proposed.position+=Vector2(position[0],position[2])
+    for item: Dictionary in items.values():
+        if item.tribe!=tribe or item.state not in ["ground","settling"]: continue
+        var occupied: Rect2=FOOTPRINTS[item.type]
+        occupied.position+=Vector2(item.position[0],item.position[2])
+        if proposed.intersects(occupied) or CampGathering.distance(position,item.position)<.45: return false
+    return true
+
 static func produce(s: Dictionary, actor: String, id: String, tick: int, day: int) -> bool:
     var h: Dictionary = s.harvesting
     var row: Dictionary = h.sources[id]
@@ -145,9 +159,7 @@ static func produce(s: Dictionary, actor: String, id: String, tick: int, day: in
         var key := output_id(id,int(row.generation),ordinal)
         var position := landing(row,ordinal)
         if s.items.has(key) or not CampGathering.point(position): return false
-        # The adapter must approve this whole finite template before beginning work.
-        for item: Dictionary in s.items.values():
-            if item.tribe == row.tribe and item.state in ["ground","settling"] and CampGathering.distance(position,item.position) < .45: return false
+        if not space_clear(s.items,row.tribe,type,position) or not space_clear(outputs,row.tribe,type,position): return false
         outputs[key] = {"source":id,"generation":row.generation,"tribe":row.tribe,"type":type,"state":"settling","owner":"","collector":"","position":position,"ordinal":ordinal,"producer":actor,"settle_tick":tick+SETTLE}
     s.items.merge(outputs)
     s.produced[row.tribe][type] += count

@@ -9,6 +9,7 @@ var _talk_observation: Dictionary = {}
 var _accumulator := 0.0
 var last_step_usec := 0
 var paused := false
+var gathering_guard := Callable() # Trusted physical adapter; never serialized.
 
 func _init(simulation: SeasonSimulation, principal: String) -> void:
     _simulation = simulation
@@ -34,6 +35,7 @@ func step(elapsed: float) -> void:
         return
     var started := Time.get_ticks_usec()
     while _accumulator >= interval:
+        if gathering_guard.is_valid(): gathering_guard.call()
         _simulation.advance(_physical_location)
         _accumulator -= interval
     last_step_usec = Time.get_ticks_usec() - started
