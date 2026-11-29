@@ -21,6 +21,11 @@ func _initialize() -> void:
             var location: String = sim.roster["1"].location
             check(sim.ruleset_version == 5 and s.baskets.is_empty() == empty, "earned baskets only")
             check(valid(sim), "initial strict codec")
+            var positions := {}
+            for row: Dictionary in s.sources.values():
+                var key := str(row.tribe)+":"+str(row.type)+":"+str(row.position)
+                check(not positions.has(key),"source instances have distinct per-type positions")
+                positions[key]=true
             var old_water := sim.water_state.duplicate(true)
             var old_history: Dictionary = sim.opening.opening_history.duplicate(true)
             var wood := ""

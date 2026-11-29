@@ -23,10 +23,11 @@ static func initial(roster: Dictionary, inventory: Dictionary, day: int) -> Dict
         for type: String in TYPES:
             for index in int(COUNTS[type][large]):
                 var site: Array = SITES[index % SITES.size()]
+                var site_count := 2 if type in ["coconut","palm_frond","bamboo"] else SITES.size()
                 if type == "bamboo": site = [[24.0,-25.0],[30.0,-15.0]][index%2]
                 if type in ["coconut","palm_frond"]: site = [[18.0,-23.0],[-18.0,-5.0]][index % 2]
                 var id := tribe + ":" + type + ":" + str(index)
-                s.sources[id] = {"tribe":tribe, "type":type, "position":[site[0] + (index / 4) * 1.5, 0.0, site[1] + TYPES.find(type) * 1.25], "generation":0, "available":false, "due":day}
+                s.sources[id] = {"tribe":tribe, "type":type, "position":[site[0] + (index / site_count) * 1.5, 0.0, site[1] + TYPES.find(type) * 1.25], "generation":0, "available":false, "due":day}
                 spawn(s, id)
         for id: String in inventory[tribe]:
             var row: Dictionary = inventory[tribe][id]
