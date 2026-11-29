@@ -46,7 +46,10 @@ func advance_locations(physical_locations: Array[String]) -> void:
         return
     if ruleset_version == 5:
         CampGathering.dawn(gathering_state, day(), roster)
-        for actor: String in gathering_state.actions.keys():
+        # JSON key sorting must not change same-tick reservation outcomes.
+        # The canonical roster order is preserved on restore, including for AI/humans.
+        for actor: String in roster:
+            if not gathering_state.actions.has(actor): continue
             var a: Dictionary = gathering_state.actions[actor]
             # Physical adapters refresh reach every simulation tick. Offscreen actions
             # are driven only after abstract arrival by the same scheduler.

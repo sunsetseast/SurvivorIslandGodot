@@ -113,7 +113,7 @@ static func begin(s: Dictionary, roster: Dictionary, actor: String, operation: S
         "deposit":
             if id != "stockpile" or not s.items.has(carry): return false
         "unload":
-            if not s.baskets.has(id) or row.contents.is_empty() or row.carrier not in ["", actor] or distance(row.position if row.carrier == "" else observation.position, STOCKPILE) > 2: return false
+            if not s.baskets.has(id) or row.contents.is_empty() or row.carrier not in ["", actor] or distance(observation.position, STOCKPILE) > 2 or (row.carrier == "" and distance(row.position, STOCKPILE) > 2): return false
             for action: Dictionary in s.actions.values():
                 if action.target == id: return false
         _: return false

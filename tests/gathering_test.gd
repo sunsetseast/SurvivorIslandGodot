@@ -116,7 +116,9 @@ func npc_checks() -> void:
     var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
     sim.configure(config,cast)
     sim.initialize_opening(packet)
-    var twin := SeasonSimulation.restore(sim.snapshot())
+    var encoded := SaveCodec.decode(SaveCodec.encode(sim.snapshot(),1,100))
+    check(encoded.status=="valid","JSON continuation fixture validates")
+    var twin := SeasonSimulation.restore(encoded.state)
     var started := Time.get_ticks_usec()
     for step in 6000:
         sim.advance("")
@@ -174,9 +176,32 @@ func basket_boundaries(sim: SeasonSimulation, teammate: String) -> void:
     obs.target=basket;obs.position=s.baskets[basket].position
     check(CampGathering.begin(s,sim.roster,"1","insert",basket,obs,0,{}),"first final-slot insert")
     check(CampGathering.begin(s,sim.roster,teammate,"insert",basket,obs,0,{}),"concurrent final-slot insert")
+    var race := sim.snapshot()
+    race.gathering_state = SurvivorContestantCatalog._integers(s)
+    var pending: Dictionary = race.gathering_state.actions
+    var own: Dictionary = pending["1"]
+    pending.erase("1")
+    pending["1"] = own # Save key order must not decide who wins a same-tick race.
+    for action: Dictionary in pending.values(): action.deadline = sim.tick + 5
+    var encoded := SaveCodec.decode(SaveCodec.encode(race,1,100))
+    check(encoded.status=="valid","in-flight contested basket JSON validates")
+    if encoded.status=="valid":
+        var live := SeasonSimulation.restore(race,false)
+        var loaded := SeasonSimulation.restore(encoded.state,false)
+        for step in 5:
+            live.advance(str(sim.roster["1"].location))
+            loaded.advance(str(sim.roster["1"].location))
+        check(live.snapshot()==loaded.snapshot(),"same-tick basket race survives JSON round-trip deterministically")
     check(CampGathering.complete(s,sim.roster,"1",5,1,sim.opening.tribal_inventory,sim.transaction_state,sim.season_id),"first fills basket")
     check(not CampGathering.complete(s,sim.roster,teammate,5,1,sim.opening.tribal_inventory,sim.transaction_state,sim.season_id),"competing insert fails atomically")
     check(CampGathering.load_units(s,basket)==12 and CampGathering.held(s,teammate)==woods[4],"full basket retains rejected held item")
+    var anchor: Array = s.baskets[basket].position.duplicate()
+    s.baskets[basket].position = [float(anchor[0])+1.5,anchor[1],anchor[2]]
+    obs.position = [float(anchor[0])+3.0,anchor[1],anchor[2]]
+    check(not CampGathering.begin(s,sim.roster,"1","unload",basket,obs,0,{}),"grounded unload requires actor inside stockpile too")
+    CampGathering.cancel(s,"1")
+    s.baskets[basket].position=anchor
+    obs.position=anchor
     check(CampGathering.begin(s,sim.roster,"1","pickup",basket,obs,0,{}),"any contributor can carry shared basket")
     CampGathering.complete(s,sim.roster,"1",5,1,sim.opening.tribal_inventory,sim.transaction_state,sim.season_id)
     check(not CampGathering.begin(s,sim.roster,teammate,"insert",basket,obs,0,{}),"no inserting into carried basket")
