@@ -134,3 +134,26 @@ See PRIVATE_CONTINUITY.md for owner action and private manifest/archive procedur
 Private metadata and paths are intentionally omitted from this public record.
 Original two-tribe navigation trace is running to check recovery allocation
 before finalizing the bounded navigation correction.
+
+## Foundation stabilization — navigation evidence
+Private continuity note committed as 75e78f5, without sensitive source metadata.
+Original observed-position/exhausted-budget fixture: 0.021 m in 120 s, arrival
+FAIL. Unspent control reaches shore. Small correction splits the finite recovery
+budget between contested approach and one-time resolved-reward dock detour:
+three attempts each, no resetting counters or unlimited loops. No change to hull
+queries, strokes, physical displacement, cargo or arrival/timeout rules.
+Both-format fixtures pass (~58.6 m, 33.1/35.8 s, one dock recovery); denied-clearance
+case proves the finite cap and no ghost movement. Existing vessel-progress cases
+and simulation/save compatibility pass. Final explicit cargo ownership/crew assertions PASS in both formats.
+Original full two-tribe trace passed locally at 139.75 s and showed pre-dock
+recovery. Exact allocation in the failed CI run was not recorded; do not claim
+that complete CI failure was reproduced locally. Fixture establishes the counter
+failure mechanism. Next: push navigation correction, verify existing concurrent
+2/3-format tests and Docker build in Actions on final head; no local web re-export.
+
+Final focused navigation fixture (including cargo conservation and denied-clearance
+cap): PASS in 2/3 formats; existing vessel_progress_test: PASS, three cases.
+Final server stage import/check-only with corrected navigation dependency: PASS.
+No local web export. Remaining task is final-head Actions: concurrent arrival
+at unchanged 360-second limit, code-only Docker image, and remaining integrated
+regressions. Do not repeat completed local tests/research while waiting.

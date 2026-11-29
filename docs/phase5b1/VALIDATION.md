@@ -115,3 +115,42 @@ Focused local suites PASS: 186 v3 checks, 2351 equipment/water checks,
 water HUD 0 failures, unchanged title boundary 0 failures. Later documentation
 commit only records this evidence; GitHub Actions status is checked separately
 at handoff against the final pushed head.
+
+## Foundation stabilization
+Starting source: eb453992db9ef30a592fd54bdded981c46a54382.
+
+Server staging diagnosis reproduced by removing the omitted code from an isolated
+copy: undefined LivingCampRules, CampResources, SurvivorOpeningHandoff and
+PersonalWater caused parse failures. The repaired explicit allowlist includes
+those four simulation classes and their four pure marooning dependencies.
+Existing editor import/server --check-only pass using the already baked geometry;
+459 public collision bodies were baked without a new web export. No host UI,
+private catalog, branding, account/security or production configuration changed.
+Docker is accessible with expanded execution permissions. The existing Actions
+Docker step will verify packaging; no duplicate local image bake was started.
+
+Navigation: original move_raft used one lifetime three-attempt backwater counter
+even after switching to the distinct resolved-reward dock route. The focused
+observed-position fixture with that counter exhausted moved only 0.021 m in
+120 seconds and failed arrival; an unspent-budget control reached shore.
+The correction gives the one-time dock detour its own three-attempt budget.
+Counters never reset; at most three contested and three dock recoveries are
+possible. Existing stroke forces, actual reverse travel, hull queries, waypoints,
+ownership and arrival conditions are unchanged. No timeout or assertion weakened.
+
+Both-format physical fixtures with prior budget spent now traverse about 58.6 m
+and reach shore in 33.1/35.8 active seconds using one dock backwater. Permanent
+denied-clearance checks verify exactly three dock attempts, zero displacement
+and no fabricated arrival. Crew/cargo assertions accompany this fixture.
+Existing vessel_progress_test passes all three loaded-hull dock cases.
+Simulation/save compatibility suites pass (186 v3, 2351 equipment/water checks).
+
+The complete original two-tribe flow passed locally at 139.75 seconds; its trace
+showed recovery before dock-route creation. This does not reconstruct the failed
+CI run's exact counter history, which was not logged. The focused test establishes
+the exhausted-budget failure mechanism; existing concurrent 2/3-format tests
+remain unchanged except added recovery-counter diagnostics. Full Actions arrival
+and Docker results must be checked on the final pushed head.
+
+Private continuity remains blocked by authorized source retrieval; see
+PRIVATE_CONTINUITY.md. No private build, deployment or device acceptance claimed.

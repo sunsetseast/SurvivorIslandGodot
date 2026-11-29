@@ -477,12 +477,18 @@ func move_raft(tribe: String, access: Callable) -> void:
     raft.blocked_seconds=float(raft.blocked_seconds)+STEP
     if float(raft.blocked_seconds)>=3.0:
         # A real outboard detour, not relocation or a fictitious distance award.
-        if not reversing and bool(raft.collision_seen) and contributors>0 and planar(raft.position,raft.progress_position)<.35 and raft.repaths<3:
+        # The resolved-reward dock detour is a distinct, one-time route.
+        # Do not let contacts from the contested approach exhaust its budget.
+        # Both phases stay bounded at three attempts; total repaths stays diagnostic.
+        var dock_recovery := bool(raft.get("dock_route",false))
+        var attempts := int(raft.get("dock_repaths",0)) if dock_recovery else int(raft.repaths)
+        if not reversing and bool(raft.collision_seen) and contributors>0 and planar(raft.position,raft.progress_position)<.35 and attempts<3:
             # Backwater uses the same accepted stroke force, continuous hull
             # collision checks and actual distance. Clearance is not relocation.
             raft["reverse_remaining"]=3.5
             raft.momentum=0.0
             raft.repaths+=1
+            if dock_recovery: raft["dock_repaths"]=attempts+1
             event("vessel_backwater",int(raft.crew[0]))
         raft.blocked_seconds=0.0
         raft.progress_position=raft.position
