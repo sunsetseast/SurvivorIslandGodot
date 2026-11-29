@@ -35,6 +35,16 @@ func _initialize() -> void:
         var owner: String=roster.keys()[0]
         var subject: String=roster.keys()[1]
         var source: String=sim.gathering_state.harvesting.sources.keys()[0]
+        var members := PersonalWater.members(roster,owner)
+        var interpretation_roster := roster.duplicate(true)
+        interpretation_roster[members[0]].attributes={"laziness":1,"connections":10,"likeability":10}
+        interpretation_roster[members[2]].attributes={"laziness":10,"connections":1,"likeability":1}
+        var interpreted := SocialState.initial(interpretation_roster,0,sim.social_cursors())
+        for witness: String in [members[0],members[2]]:
+            SocialState.remember(interpreted,interpretation_roster,witness,members[1],1,"harvest:1",0,1,roster[witness].location,"physical",2,source,1)
+        check(interpreted.owners[members[0]].edges[members[1]].scores==[504,500,519,2] and interpreted.owners[members[2]].edges[members[1]].scores==[503,500,513,2],"same work interpreted differently without strategic trust")
+        check(SocialState.projection(interpreted,members[0])==SocialState.projection(interpreted,members[2]),"facts do not disclose personality interpretation")
+
         # Neutral tuning uses missing-attribute fallback .5.
         SocialState.remember(s,roster,owner,subject,0,"harvest:1",0,1,roster[owner].location,"physical",1,source,1)
         var edge: Dictionary=s.owners[owner].edges[subject]
