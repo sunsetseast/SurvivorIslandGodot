@@ -44,7 +44,7 @@ func bind_physical_location(location: String) -> void:
         var camp: CampSimulation = _simulation.camps[location]
         for id: String in camp.people:
             var person: Dictionary = camp.people[id]
-            if person.stage == "occupied" and _simulation.roster[id].controller == "human" and _simulation.ruleset_version == 4:
+            if person.stage == "occupied" and _simulation.roster[id].controller == "human" and _simulation.ruleset_version >= 4:
                 person["remaining"] = maxi(1, int(person.deadline) - _simulation.tick)
                 person["needs_presence"] = true
             if _simulation.roster[id].controller == "ai" and person.stage == "occupied":
@@ -89,6 +89,8 @@ func current_day() -> int:
 
 func set_paused(value: bool) -> void:
     if paused == value: return
+    if value and _simulation.ruleset_version == 5:
+        _simulation.gathering_state.actions.clear()
     paused = value
     _accumulator = 0
 
@@ -99,7 +101,7 @@ func observe_safe_land(safe: bool) -> void:
     _talk_observation = {"location":_physical_location, "safe_land":safe}
 
 func reconcile_player_presence(site: String, accessible: bool) -> void:
-    if _simulation.ruleset_version != 4: return
+    if _simulation.ruleset_version < 4: return
     var actor := _simulation.contestant_for(_principal)
     var camp: CampSimulation = _simulation.camps[_physical_location]
     var person: Dictionary = camp.people[actor]
@@ -116,3 +118,13 @@ func controlled_activity() -> Dictionary:
     var actor := _simulation.contestant_for(_principal)
     if actor.is_empty() or _simulation.ruleset_version < 3: return {}
     return activity(_physical_location, actor)
+
+func observe_gathering(target: String, position: Array, accessible: bool, safe: bool) -> void:
+    _talk_observation = {"location":_physical_location, "target":target, "position":position, "accessible":accessible, "safe_land":safe}
+
+func gathering_presence(actor: String, position: Array, safe: bool, accessible: bool) -> void:
+    if _simulation.ruleset_version != 5 or not _simulation.gathering_state.actions.has(actor): return
+    var action: Dictionary = _simulation.gathering_state.actions[actor]
+    var row := CampGathering.target(_simulation.gathering_state, action.target)
+    if not safe or not accessible or not CampGathering.point(position) or row.is_empty() or CampGathering.distance(position, row.position) > 2.0 or CampGathering.distance(position, action.position) > .35:
+        CampGathering.cancel(_simulation.gathering_state, actor)
