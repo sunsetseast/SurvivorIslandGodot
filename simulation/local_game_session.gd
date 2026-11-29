@@ -52,6 +52,7 @@ func bind_physical_location(location: String) -> void:
                 person.stage = "travel"
                 person.deadline = _simulation.tick + 24
 
+    if _simulation.ruleset_version == 5: _simulation.gathering_state.actions.clear()
     _talk_observation = {}
 
 func observe_talk(target: String, distance: float, accessible: bool) -> void:
@@ -126,5 +127,5 @@ func gathering_presence(actor: String, position: Array, safe: bool, accessible: 
     if _simulation.ruleset_version != 5 or not _simulation.gathering_state.actions.has(actor): return
     var action: Dictionary = _simulation.gathering_state.actions[actor]
     var row := CampGathering.target(_simulation.gathering_state, action.target)
-    if not safe or not accessible or not CampGathering.point(position) or row.is_empty() or CampGathering.distance(position, row.position) > 2.0 or CampGathering.distance(position, action.position) > .35:
+    if not safe or not accessible or not CampGathering.point(position) or row.is_empty() or (CampGathering.distance(position, row.position) > 2.0 and not (action.target == CampGathering.held(_simulation.gathering_state, actor) and action.operation in ["place", "unload"])) or CampGathering.distance(position, action.position) > .35:
         CampGathering.cancel(_simulation.gathering_state, actor)

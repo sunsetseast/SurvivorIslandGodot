@@ -29,6 +29,7 @@ var inhabitants: Array[TonsaiNpc] = []
 var destinations: Dictionary[StringName, Vector3] = {}
 var partner: TonsaiNpc
 var hud: TonsaiCampHud
+var gathering: TonsaiGathering
 var loaded := false
 var economical := false
 var capture_camera: Camera3D
@@ -92,6 +93,10 @@ func _ready() -> void:
         if _review:
             _capture_callback = JavaScriptBridge.create_callback(_capture)
             _bridge.tonsaiView = _capture_callback
+    if local_host != null and not session.view(LOCATION).get("gathering", {}).is_empty():
+        gathering = TonsaiGathering.new()
+        gathering.camp = self
+        add_child(gathering)
     loaded = true
 
 func _exit_tree() -> void:

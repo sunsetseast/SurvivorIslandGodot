@@ -461,7 +461,7 @@ func gathering_command(actor: String, request: Dictionary, observation: Dictiona
     elif camp.people[actor].stage == "waiting":
         ok = CampGathering.begin(gathering_state, roster, actor, operation, str(request.get("target", "")), observation, tick, water_state.reservations)
     if ok: revision += 1
-    return _result(request.id, ok, "" if ok else "unavailable")
+    return _result(request.id, ok, "" if ok else "unavailable", {"type":"gathering_action"})
 
 func gathering_projection(actor: String) -> Dictionary:
     if ruleset_version != 5: return {}

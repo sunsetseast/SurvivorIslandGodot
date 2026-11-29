@@ -17,6 +17,8 @@ const DIVE_MIN_DEPTH := 2.60
 const DIVE_SPEED := 1.85
 
 var movement_speed_multiplier := 1.0
+var carry_blocks_water := false
+var carry_blocks_sprint := false
 # Opt-in transient platform attachment; ordinary camp controllers leave these false.
 var raft_attached := false
 var locomotion_suspended := false
@@ -58,6 +60,13 @@ func walk_direction(desired: Vector3, running: bool, delta: float, _animate := t
         velocity = Vector3.ZERO
         planar = Vector3.ZERO
         return
+    if carry_blocks_sprint: running = false
+    if carry_blocks_water and water != null:
+        var ahead := global_position + desired.limit_length() * .65
+        if water.depth_at(ahead) > .4:
+            desired = Vector3.ZERO
+            planar = Vector3.ZERO
+            dive_requested = false
     _update_water_state(desired)
     var speed := RUN_SPEED if running else WALK_SPEED
     var acceleration := 8.5
