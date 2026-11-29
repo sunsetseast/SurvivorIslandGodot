@@ -15,7 +15,7 @@ func _initialize() -> void:
             var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config, cast, empty, "unclaimed").result(), config, cast)
             var sim := SeasonSimulation.new("a".repeat(32), "b".repeat(32), 42)
             sim.configure(config, cast)
-            check(sim.initialize_opening(packet), "fresh v5")
+            check(sim.initialize_opening(packet,5), "fresh v5")
             var s: Dictionary = sim.gathering_state
             var tribe: String = sim.roster["1"].tribe
             var location: String = sim.roster["1"].location
@@ -61,7 +61,7 @@ func _initialize() -> void:
             check(old_water == sim.water_state and old_history == sim.opening.opening_history, "water and opening untouched")
             sim.tick = 5; sim.revision = maxi(sim.revision, 5)
             check(valid(sim), "deposited strict codec")
-            var copy := SeasonSimulation.restore(sim.snapshot())
+            var copy := SeasonSimulation.restore(sim.snapshot(),false)
             check(copy.snapshot() == sim.snapshot(), "exact v5 restore")
             var corrupted := sim.snapshot()
             corrupted.gathering_state.produced[tribe].wood += 1
@@ -118,10 +118,10 @@ func npc_checks() -> void:
     var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,cast).result(),config,cast)
     var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
     sim.configure(config,cast)
-    sim.initialize_opening(packet)
+    sim.initialize_opening(packet,5)
     var encoded := SaveCodec.decode(SaveCodec.encode(sim.snapshot(),1,100))
     check(encoded.status=="valid","JSON continuation fixture validates")
-    var twin := SeasonSimulation.restore(encoded.state)
+    var twin := SeasonSimulation.restore(encoded.state,false)
     var started := Time.get_ticks_usec()
     for step in 6000:
         sim.advance("")
@@ -138,7 +138,7 @@ func npc_checks() -> void:
     check(sim.gathering_state.events.size() <= 128,"bounded event history")
     check(SaveCodec.encode(sim.snapshot(),1,100).length() < SaveCodec.MAX_BYTES,"long duration save below byte cap")
     check(sim.project(sim.player_id,"tonsai").gathering.items.values().all(func(row: Dictionary) -> bool: return row.tribe == sim.roster["1"].tribe),"rival logistics private")
-    var copy := SeasonSimulation.restore(sim.snapshot())
+    var copy := SeasonSimulation.restore(sim.snapshot(),false)
     check(copy.snapshot() == sim.snapshot(),"travel and loaded items restore exactly")
     var provider := LocalSaveProvider.new(LocalDataStore.new("gathering-"+GameStateData.new_id()))
     check(provider.write(1,sim.snapshot(),0).status=="valid","v5 generation verified write")
@@ -295,7 +295,7 @@ func migration_byte_headroom() -> void:
     var too_large:=state.duplicate(true)
     for index in 10: too_large.opening_history.events.append(row.duplicate(true))
     check(SaveCodec.decode(SaveCodec.encode(too_large,1,100)).status=="corrupt","legacy byte cap remains unchanged")
-    var migrated:=SeasonSimulation.restore(decoded.state)
+    var migrated:=SeasonSimulation.restore(decoded.state,true,5)
     var next:=SaveCodec.encode(migrated.snapshot(),1,100)
     print("Legacy/v5 byte-headroom fixture v5: ",next.length())
     check(SaveCodec.decode(next).status=="valid","v5 migration retains all near-limit v4 history without exceeding codec headroom")
@@ -303,3 +303,12 @@ func migration_byte_headroom() -> void:
     check(provider.write(1,state,0).status=="valid","near-limit v4 slot writes and reads back")
     check(provider.write(1,migrated.snapshot(),1).status=="valid","near-limit v4-to-v5 slot migration writes and reads back")
     provider.erase(1)
+
+    var history: Dictionary = migrated.snapshot().opening_history.duplicate(true)
+    migrated.upgrade_harvesting()
+    var v6 := SaveCodec.encode(migrated.snapshot(),1,100)
+    print("Legacy/v6 byte-headroom fixture v6: ",v6.length())
+    check(SaveCodec.decode(v6).status=="valid" and migrated.snapshot().opening_history==history,"near-cap v5-to-v6 migration preserves exact history")
+    var v6_provider:=LocalSaveProvider.new(LocalDataStore.new("v6-headroom-"+GameStateData.new_id()))
+    check(v6_provider.write(1,migrated.snapshot(),0).status=="valid","near-cap v6 local readback")
+    v6_provider.erase(1)

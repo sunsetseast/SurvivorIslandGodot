@@ -200,7 +200,7 @@ func water_acceptance() -> void:
         old.resource_transaction("1", own, 1, "consume", {"instance":"water-00", "quantity":9999})
         old.advance("")
         var old_snapshot := old.snapshot()
-        var upgraded := SeasonSimulation.restore(old_snapshot)
+        var upgraded := SeasonSimulation.restore(old_snapshot,true,5)
         check(upgraded.ruleset_version == 5 and upgraded.conditions == old.conditions and upgraded.rng.state == old.rng.state and upgraded.calendar_seconds == old.calendar_seconds and upgraded.transaction_state == old.transaction_state, "v3 migration retains condition clock RNG ledger")
         check(upgraded.opening.tribal_inventory[own]["water-00"].quantity == 1 and upgraded.opening.opening_history == old.opening.opening_history, "legacy depletion and history preserved")
         check(roundtrip(upgraded) != null, "migrated v3 persists")
@@ -208,7 +208,7 @@ func water_acceptance() -> void:
         v2.ruleset_version = 2
         v2.tribal_inventory = packet.tribal_inventory.duplicate(true)
         for key: String in ["calendar_seconds", "conditions", "transaction_state"]: v2.erase(key)
-        var from_v2 := SeasonSimulation.restore(v2)
+        var from_v2 := SeasonSimulation.restore(v2,true,5)
         check(from_v2.ruleset_version == 5 and roundtrip(from_v2) != null, "authentic v2 migration through v3")
         var empty_packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config, cast, true, "unclaimed").result(), config, cast)
         var empty_sim := SeasonSimulation.new(sim.player_id, sim.season_id, 42)
@@ -222,7 +222,7 @@ func water_acceptance() -> void:
         check(provider.write(1, rollback, 1).status == "conflict", "completion rollback rejected")
         provider.erase(1)
         # Deterministic NPC continuation in both tribe sizes.
-        twin = SeasonSimulation.restore(upgraded.snapshot())
+        twin = SeasonSimulation.restore(upgraded.snapshot(),false)
         for step in 500:
             upgraded.advance("")
             twin.advance("")

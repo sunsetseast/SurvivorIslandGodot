@@ -98,6 +98,14 @@ func _physics_process(delta: float) -> void:
                 _approach += Vector3(cos(angle), 0, sin(angle)) * (.05 if activity.get("gathering",false) else .7)
             agent.target_desired_distance=.15 if activity.get("gathering",false) else .60
             agent.target_position = _approach
+    if target_activity==assigned and activity.get("gathering",false) and activity.get("stage")=="travel":
+        var point: Array=activity.point
+        var camp := get_parent() as TonsaiCamp
+        var destination := camp.site.ground(point[0],point[2])
+        if _approach.distance_to(destination)>.16:
+            _approach=destination
+            agent.target_position=destination
+            at_activity=false
     if target_activity.is_empty():
         walk_direction(Vector3.ZERO, false, delta)
         return
@@ -115,7 +123,9 @@ func _physics_process(delta: float) -> void:
             if reachable:
                 var query := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.8,_approach+Vector3.UP*.3,1|4)
                 reachable = get_world_3d().direct_space_state.intersect_ray(query).is_empty()
-            observed = local_host.report_gathering_arrival(contestant,TonsaiGathering.coords(global_position),reachable,true)
+            if reachable and activity.get("operation") in ["tool.place","tool.return"]:
+                reachable=camp.gathering.clear_rest("machete",CampGathering.STOCKPILE if activity.operation=="tool.return" else TonsaiGathering.coords(global_position))
+            observed = local_host.report_gathering_arrival(contestant,TonsaiGathering.coords(global_position),reachable,true,camp.gathering.landing_clear(str(target_activity)) if camp.gathering.projection.get("sources",{}).has(str(target_activity)) else true)
         else: observed = local_host.report_travel(contestant, String(target_activity), true)
     if observed:
         at_activity = true

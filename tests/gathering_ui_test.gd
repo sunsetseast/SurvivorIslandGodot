@@ -21,7 +21,7 @@ func run() -> void:
     var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,cast).result(), config,cast)
     var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
     sim.configure(config,cast)
-    sim.initialize_opening(packet)
+    sim.initialize_opening(packet,5)
     camp = load("res://tonsai/camp.tscn").instantiate()
     camp.session = LocalGameSession.new(sim,sim.player_id)
     root.add_child(camp)
