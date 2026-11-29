@@ -15,7 +15,7 @@ func _init(simulation: SeasonSimulation, principal: String) -> void:
     _principal = principal
 
 func submit(request: Dictionary) -> Dictionary:
-    if paused and str(request.get("kind", "")).begins_with("camp."): return {"ok":false, "reason":"paused"}
+    if paused and (str(request.get("kind", "")).begins_with("camp.") or str(request.get("kind", "")).begins_with("gather.")): return {"ok":false, "reason":"paused"}
     var result := _simulation.command(_principal, request, _talk_observation)
     _talk_observation = {}
     resolved.emit(result.duplicate(true))
@@ -52,7 +52,11 @@ func bind_physical_location(location: String) -> void:
                 person.stage = "travel"
                 person.deadline = _simulation.tick + 24
 
-    if _simulation.ruleset_version == 5: _simulation.gathering_state.actions.clear()
+    if _simulation.ruleset_version == 5:
+        for actor: String in _simulation.gathering_state.actions.keys():
+            if _simulation.roster[actor].location == location:
+                _simulation.gathering_state.actions.erase(actor)
+                _simulation.gathering_state.routes.erase(actor)
     _talk_observation = {}
 
 func observe_talk(target: String, distance: float, accessible: bool) -> void:
@@ -76,6 +80,9 @@ func activity(location: String, id: String) -> Dictionary:
     # Hot path for local navigation. Returns only the projected activity fields.
     if _principal != _simulation.player_id or location != _physical_location:
         return {}
+    if _simulation.ruleset_version == 5 and _simulation.gathering_state.routes.has(id):
+        var route: Dictionary = _simulation.gathering_state.routes[id]
+        return {"activity":route.target, "stage":route.stage, "remaining":maxi(0,int(route.deadline)-_simulation.tick), "gathering":true, "point":route.position.duplicate()}
     var person: Dictionary = _simulation.camps[location].people[id]
     return {"activity": person.activity, "stage": person.stage, "remaining":maxi(0, int(person.deadline) - _simulation.tick), "water_result":person.get("water_result", {}).duplicate(true)}
 
@@ -92,6 +99,7 @@ func set_paused(value: bool) -> void:
     if paused == value: return
     if value and _simulation.ruleset_version == 5:
         _simulation.gathering_state.actions.clear()
+        _simulation.gathering_state.routes.clear()
     paused = value
     _accumulator = 0
 
@@ -129,3 +137,17 @@ func gathering_presence(actor: String, position: Array, safe: bool, accessible: 
     var row := CampGathering.target(_simulation.gathering_state, action.target)
     if not safe or not accessible or not CampGathering.point(position) or row.is_empty() or (CampGathering.distance(position, row.position) > 2.0 and not (action.target == CampGathering.held(_simulation.gathering_state, actor) and action.operation in ["place", "unload"])) or CampGathering.distance(position, action.position) > .35:
         CampGathering.cancel(_simulation.gathering_state, actor)
+        _simulation.gathering_state.routes.erase(actor)
+
+func report_gathering_position(actor: String, position: Array, safe: bool) -> void:
+    if _simulation.ruleset_version != 5 or not _simulation.roster.has(actor) or _simulation.roster[actor].location != _physical_location or not CampGathering.point(position) or not safe: return
+    _simulation.gathering_state.positions[actor] = position.duplicate()
+
+func report_gathering_arrival(actor: String, position: Array, safe: bool, arrived: bool) -> bool:
+    if _simulation.ruleset_version != 5 or not _simulation.roster.has(actor) or _simulation.roster[actor].location != _physical_location: return false
+    if not arrived:
+        _simulation.gathering_state.routes.erase(actor)
+        CampGathering.cancel(_simulation.gathering_state,actor)
+        _simulation.camps[_physical_location].people[actor].deadline = _simulation.tick+20
+        return true
+    return GatheringJobs.arrived(_simulation.gathering_state,_simulation.roster,actor,position,safe,_simulation.tick,_simulation.water_state.reservations)

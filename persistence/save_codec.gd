@@ -177,6 +177,9 @@ static func _valid_configurable(state: Dictionary) -> bool:
                     if not GameStateData.integer(conditions[id].get(key), 0, LivingCampRules.MAXIMUM): return false
         if state.ruleset_version >= 4:
             if not CampResources.valid_runtime(state.tribal_inventory, state.season_id, state.ruleset_version == 5) or not PersonalWater.valid(state.get("water_state"), roster, state.tribal_inventory, state.world, int(state.tick), int(state.day)): return false
+        if state.ruleset_version == 5:
+            for actor: String in state.get("gathering_state", {}).get("actions", {}):
+                if not roster.has(actor) or state.world[roster[actor].location].people[actor].stage != "waiting" or state.water_state.reservations.has(actor): return false
         if state.ruleset_version == 5 and not CampGathering.valid(state.get("gathering_state"), roster, state.tribal_inventory, int(state.day), int(state.tick)): return false
     elif state.has("inventory_version") or state.has("tribal_inventory") or state.has("opening_history") or state.has("initialization"):
         return false

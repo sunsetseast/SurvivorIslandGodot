@@ -1,17 +1,19 @@
 class_name CampGathering
 extends RefCounted
 ## Bounded physical goods ledger. All mutations are owned by SeasonSimulation.
+const MANIFEST_VERSION := 1
 const TYPES := ["coconut", "wood", "bamboo", "palm_frond"]
 const COST := {"coconut":2, "wood":3}
 const MAX_ACTIVE := 256
 const LIMIT := 1_000_000_000
 const STOCKPILE := [2.0, 0.0, -39.6]
-const SITES := [[-17.0, -37.0], [-25.0, -31.0], [22.0, -27.0], [30.0, -15.0]]
+const SITES := [[-12.0, -40.0], [-23.0, -28.0], [22.0, -27.0], [30.0, -15.0]]
 const COUNTS := {"coconut":[6,9], "wood":[8,12], "bamboo":[3,4], "palm_frond":[5,7]}
 
 static func initial(roster: Dictionary, inventory: Dictionary, day: int) -> Dictionary:
-    var s := {"sources":{}, "items":{}, "baskets":{}, "actions":{}, "statistics":{}, "produced":{}, "delivered":{}, "events":[], "sequence":0, "dawn":day}
+    var s := {"manifest_version":MANIFEST_VERSION, "routes":{}, "positions":{}, "sources":{}, "items":{}, "baskets":{}, "actions":{}, "statistics":{}, "produced":{}, "delivered":{}, "events":[], "sequence":0, "dawn":day}
     for actor: String in roster:
+        s.positions[actor] = STOCKPILE.duplicate()
         s.statistics[actor] = {"gathered":zeros(), "delivered":zeros(), "trips":0}
     for tribe: String in inventory:
         s.produced[tribe] = zeros()
@@ -21,6 +23,8 @@ static func initial(roster: Dictionary, inventory: Dictionary, day: int) -> Dict
         for type: String in TYPES:
             for index in int(COUNTS[type][large]):
                 var site: Array = SITES[index % SITES.size()]
+                if type == "bamboo": site = [[24.0,-25.0],[30.0,-15.0]][index%2]
+                if type in ["coconut","palm_frond"]: site = [[18.0,-23.0],[-18.0,-5.0]][index % 2]
                 var id := tribe + ":" + type + ":" + str(index)
                 s.sources[id] = {"tribe":tribe, "type":type, "position":[site[0] + (index / 4) * 1.5, 0.0, site[1] + TYPES.find(type) * 1.25], "generation":0, "available":false, "due":day}
                 spawn(s, id)
@@ -181,10 +185,21 @@ static func complete(s: Dictionary, roster: Dictionary, actor: String, tick: int
     return true
 
 static func valid(s: Variant, roster: Dictionary, inventory: Dictionary, day: int, tick: int) -> bool:
-    if s is not Dictionary or s.size() != 10: return false
-    for key: String in ["sources", "items", "baskets", "actions", "statistics", "produced", "delivered"]:
+    if s is not Dictionary or s.size() != 13 or s.get("manifest_version") != MANIFEST_VERSION: return false
+    for key: String in ["sources", "items", "baskets", "actions", "statistics", "produced", "delivered", "routes", "positions"]:
         if s.get(key) is not Dictionary: return false
+        for id: Variant in s[key]:
+            if id is not String or id.length() > 128: return false
     if s.items.size() > MAX_ACTIVE or s.actions.size() > roster.size() or s.statistics.size() != roster.size() or not GameStateData.integer(s.get("dawn"), 1, day) or not GameStateData.integer(s.get("sequence"), 0, LIMIT) or s.get("events") is not Array or s.events.size() > 128: return false
+    if s.positions.size() != roster.size() or s.routes.size() > roster.size(): return false
+    for actor: String in roster:
+        if not point(s.positions.get(actor)): return false
+    for actor: String in s.routes:
+        var r: Variant = s.routes[actor]
+        if not roster.has(actor) or roster[actor].controller != "ai" or r is not Dictionary or r.size() != 5 or not point(r.get("position")) or r.get("stage") not in ["travel", "occupied"] or r.get("operation") not in ["pickup","place","insert","deposit","unload"] or target(s,str(r.get("target"))).is_empty() or not GameStateData.integer(r.get("deadline"),0,tick+5000): return false
+        var row := target(s,r.target)
+        if row.get("tribe",roster[actor].tribe) != roster[actor].tribe: return false
+        if r.stage == "occupied" and not s.actions.has(actor): return false
     var template := initial(roster, inventory, 1)
     if s.sources.size() != template.sources.size() or s.baskets.size() != template.baskets.size() or s.produced.size() != inventory.size() or s.delivered.size() != inventory.size(): return false
     var generations := {}
@@ -231,7 +246,9 @@ static func valid(s: Variant, roster: Dictionary, inventory: Dictionary, day: in
         if row is not Dictionary or row.size() != 8 or not s.sources.has(row.get("source")) or not point(row.get("position")): return false
         var source: Dictionary = s.sources[row.source]
         if row.get("tribe") != source.tribe or row.get("type") != source.type or not GameStateData.integer(row.get("generation"), 1, source.generation) or id != item_id(row.source, row.generation): return false
-        if row.get("collector") != "" and (not roster.has(row.collector) or roster[row.collector].tribe != row.tribe): return false
+        if row.get("collector") != "" and (not roster.has(row.get("collector")) or roster[row.collector].tribe != row.tribe): return false
+        if row.get("collector") == "":
+            if row.get("state") != "ground" or not source.available or row.generation != source.generation or distance(row.position,source.position) > .001: return false
         match row.get("state"):
             "ground":
                 if row.get("owner") != "": return false

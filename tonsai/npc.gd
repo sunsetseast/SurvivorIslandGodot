@@ -87,7 +87,12 @@ func _physics_process(delta: float) -> void:
             return
         target_activity = assigned
         if not target_activity.is_empty():
-            _approach = destinations[target_activity]
+            if activity.get("gathering",false):
+                var p: Array = activity.point
+                _approach = Vector3(float(p[0]), global_position.y, float(p[2]))
+                var parent_camp := get_parent() as TonsaiCamp
+                if parent_camp != null: _approach = parent_camp.site.ground(float(p[0]),float(p[2]))
+            else: _approach = destinations.get(target_activity,global_position)
             if local_host != null and not session.view(TonsaiCamp.LOCATION).get("condition", {}).is_empty():
                 var angle := float(contestant.hash() % 18) * TAU / 18.0
                 _approach += Vector3(cos(angle), 0, sin(angle)) * .7
@@ -101,7 +106,17 @@ func _physics_process(delta: float) -> void:
             at_activity = true
             _activity_pose()
         return
-    if local_host != null and _close_to(_approach) and local_host.report_travel(contestant, String(target_activity), true):
+    var observed := false
+    if local_host != null and _close_to(_approach):
+        if activity.get("gathering",false):
+            var camp := get_parent() as TonsaiCamp
+            var reachable := camp != null and camp.gathering != null and camp.gathering.safe(self)
+            if reachable:
+                var query := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.8,_approach+Vector3.UP*.3,1|4)
+                reachable = get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+            observed = local_host.report_gathering_arrival(contestant,TonsaiGathering.coords(global_position),reachable,true)
+        else: observed = local_host.report_travel(contestant, String(target_activity), true)
+    if observed:
         at_activity = true
         _activity_pose()
         return
@@ -113,7 +128,9 @@ func _physics_process(delta: float) -> void:
     var stepped := Vector2(global_position.x - previous.x, global_position.z - previous.z).length()
     travel_distance += stepped
     _no_progress = maxf(0.0, _no_progress - delta * 2.0) if stepped > .007 else _no_progress + delta
-    if _no_progress >= 4.0 and local_host != null and local_host.report_travel(contestant, String(target_activity), false):
+    if _no_progress >= 4.0 and local_host != null:
+        if activity.get("gathering",false): local_host.report_gathering_arrival(contestant,TonsaiGathering.coords(global_position),false,false)
+        else: local_host.report_travel(contestant, String(target_activity), false)
         _leave()
 
 func _close_to(p: Vector3) -> bool:
@@ -145,5 +162,8 @@ func resume() -> void:
         set_motion(&"Idle")
 
 func _activity_pose() -> void:
+    if not CampSimulation.ACTIVITIES.has(String(target_activity)):
+        set_motion(&"Idle")
+        return
     var pose: StringName = CampSimulation.ACTIVITIES[String(target_activity)].pose
     set_motion(&"SitDown" if pose == &"Seated" else pose)

@@ -69,6 +69,8 @@ func _initialize() -> void:
             CampGathering.dawn(s, 3, sim.roster)
             check(s.items.size() == previous + 1, "same dawn no refill")
             basket_checks(sim, teammate)
+            basket_boundaries(sim,teammate)
+    npc_checks()
     print("Gathering: %d checks, %d failures" % [checks, failures])
     quit(1 if failures else 0)
 
@@ -101,3 +103,65 @@ func basket_checks(sim: SeasonSimulation, teammate: String) -> void:
         check(CampGathering.complete(s, sim.roster, "1", 5, sim.day(), sim.opening.tribal_inventory, sim.transaction_state, sim.season_id), "whole basket delivery")
     check(s.items.size() < CampGathering.MAX_ACTIVE and sim.opening.tribal_inventory[tribe].size() <= 262, "1100 bounded cycles")
     check(s.statistics[teammate].gathered.wood == 1100 and s.statistics["1"].delivered.wood == 1101, "original collector and final transporter")
+
+func npc_checks() -> void:
+    var cast := OpeningFixture.catalog()
+    var config := OpeningFixture.config(cast,3)
+    var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,cast).result(),config,cast)
+    var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+    sim.configure(config,cast)
+    sim.initialize_opening(packet)
+    var twin := SeasonSimulation.restore(sim.snapshot())
+    var started := Time.get_ticks_usec()
+    for step in 6000:
+        sim.advance("")
+        twin.advance("")
+        if step % 1000 == 0:
+            check(valid(sim),"long duration finite NPC save")
+            check(sim.snapshot() == twin.snapshot(),"NPC deterministic continuation")
+    print("v5 abstract 18 actors mean usec/tick (two sims): ", float(Time.get_ticks_usec()-started)/12000)
+    print("v5 save bytes: ",SaveCodec.encode(sim.snapshot(),1,100).length())
+    var total := 0
+    for values: Dictionary in sim.gathering_state.delivered.values():
+        for quantity: int in values.values(): total += quantity
+    check(total > 0,"NPC deposits finite physical goods")
+    check(sim.gathering_state.events.size() <= 128,"bounded event history")
+    check(SaveCodec.encode(sim.snapshot(),1,100).length() < SaveCodec.MAX_BYTES,"long duration save below byte cap")
+    check(sim.project(sim.player_id,"tonsai").gathering.items.values().all(func(row: Dictionary) -> bool: return row.tribe == sim.roster["1"].tribe),"rival logistics private")
+    var copy := SeasonSimulation.restore(sim.snapshot())
+    check(copy.snapshot() == sim.snapshot(),"travel and loaded items restore exactly")
+
+func basket_boundaries(sim: SeasonSimulation, teammate: String) -> void:
+    var s := CampGathering.initial(sim.roster,sim.opening.tribal_inventory,1)
+    var tribe: String = sim.roster["1"].tribe
+    var basket := ""
+    for id: String in s.baskets:
+        if s.baskets[id].tribe == tribe: basket=id; break
+    if basket.is_empty(): return
+    var woods: Array = s.items.keys().filter(func(id: String) -> bool: return s.items[id].tribe == tribe and s.items[id].type == "wood")
+    var obs := {"location":sim.roster["1"].location,"target":"","position":[],"accessible":true,"safe_land":true}
+    for index in 5:
+        var actor := "1" if index < 4 else teammate
+        obs.target=woods[index]; obs.position=s.items[woods[index]].position
+        check(CampGathering.begin(s,sim.roster,actor,"pickup",woods[index],obs,0,{}),"boundary pickup")
+        CampGathering.complete(s,sim.roster,actor,5,1,sim.opening.tribal_inventory,sim.transaction_state,sim.season_id)
+        if index < 3:
+            obs.target=basket;obs.position=s.baskets[basket].position
+            CampGathering.begin(s,sim.roster,actor,"insert",basket,obs,0,{})
+            CampGathering.complete(s,sim.roster,actor,5,1,sim.opening.tribal_inventory,sim.transaction_state,sim.season_id)
+    obs.target=basket;obs.position=s.baskets[basket].position
+    check(CampGathering.begin(s,sim.roster,"1","insert",basket,obs,0,{}),"first final-slot insert")
+    check(CampGathering.begin(s,sim.roster,teammate,"insert",basket,obs,0,{}),"concurrent final-slot insert")
+    check(CampGathering.complete(s,sim.roster,"1",5,1,sim.opening.tribal_inventory,sim.transaction_state,sim.season_id),"first fills basket")
+    check(not CampGathering.complete(s,sim.roster,teammate,5,1,sim.opening.tribal_inventory,sim.transaction_state,sim.season_id),"competing insert fails atomically")
+    check(CampGathering.load_units(s,basket)==12 and CampGathering.held(s,teammate)==woods[4],"full basket retains rejected held item")
+    check(CampGathering.begin(s,sim.roster,"1","pickup",basket,obs,0,{}),"any contributor can carry shared basket")
+    CampGathering.complete(s,sim.roster,"1",5,1,sim.opening.tribal_inventory,sim.transaction_state,sim.season_id)
+    check(not CampGathering.begin(s,sim.roster,teammate,"insert",basket,obs,0,{}),"no inserting into carried basket")
+    check(CampGathering.begin(s,sim.roster,"1","unload",basket,obs,0,{}),"loaded carrier explicit unload")
+    var sequence: int = sim.transaction_state.sequence
+    sim.transaction_state.sequence=4_000_000_000
+    var before: Dictionary = sim.opening.tribal_inventory.duplicate(true)
+    check(not CampGathering.complete(s,sim.roster,"1",5,1,sim.opening.tribal_inventory,sim.transaction_state,sim.season_id),"whole basket preflight failure")
+    check(CampGathering.load_units(s,basket)==12 and before==sim.opening.tribal_inventory and s.sequence==0,"failed whole unload preserves all goods credits and stock")
+    sim.transaction_state.sequence=sequence

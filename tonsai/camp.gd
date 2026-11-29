@@ -171,8 +171,13 @@ func _spawn_cast() -> void:
         npc.delay = entry.y if view.tick == 0 else .2
         npc.rotation.y = -1.4 - entry.y * .45
         var activity: Dictionary = view.cast[id]
-        if remote == null and activity.stage == "occupied":
+        if remote == null and activity.stage == "occupied" and destinations.has(StringName(activity.activity)):
             npc.position = destinations[StringName(activity.activity)] + Vector3.UP * .14
+        if local_host != null and local_host._simulation.ruleset_version == 5:
+            var state: Dictionary = local_host._simulation.gathering_state
+            if state.routes.has(id) or CampGathering.held(state,id) != "":
+                var saved: Array = state.positions[id]
+                npc.position = site.ground(float(saved[0]),float(saved[2])) + Vector3.UP*.14
         add_child(npc)
         inhabitants.append(npc)
 

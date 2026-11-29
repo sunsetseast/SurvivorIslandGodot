@@ -8,12 +8,23 @@ func _process_modification_with_delta(_delta: float) -> void:
     var skeleton := get_skeleton()
     if skeleton == null: return
     if bend > .001:
-        # Counter-rotated legs retain planted feet while hips lower and torso bends.
-        for spec: Array in [["pelvis", Vector3.RIGHT, -.25], ["spine_01", Vector3.RIGHT, .65], ["thigh_l", Vector3.RIGHT, -.75], ["thigh_r", Vector3.RIGHT, -.75], ["calf_l", Vector3.RIGHT, 1.25], ["calf_r", Vector3.RIGHT, 1.25], ["foot_l", Vector3.RIGHT, -.35], ["foot_r", Vector3.RIGHT, -.35]]:
-            var bone := skeleton.find_bone(spec[0])
-            if bone >= 0: skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone) * Quaternion(spec[1], float(spec[2])*bend))
+        var feet := {}
+        for side: String in ["l","r"]:
+            var foot := skeleton.find_bone("foot_"+side)
+            if foot >= 0: feet[side] = skeleton.get_bone_global_pose(foot).origin
         var pelvis := skeleton.find_bone("pelvis")
-        if pelvis >= 0: skeleton.set_bone_pose_position(pelvis,skeleton.get_bone_pose_position(pelvis)+Vector3.DOWN*.28*bend)
+        if pelvis >= 0:
+            var pose := skeleton.get_bone_global_pose(pelvis)
+            pose.origin += Vector3.DOWN*.48*bend
+            skeleton.set_bone_global_pose(pelvis,pose)
+        var spine := skeleton.find_bone("spine_01")
+        if spine >= 0:
+            var pose := skeleton.get_bone_global_pose(spine)
+            pose.basis = Basis(Vector3.RIGHT,.85*bend)*pose.basis
+            skeleton.set_bone_global_pose(spine,pose)
+        skeleton.force_update_all_bone_transforms()
+        for side: String in feet:
+            solve_chain(skeleton,"thigh_"+side,"calf_"+side,"foot_"+side,feet[side],Vector3(0,0,1))
     skeleton.force_update_all_bone_transforms()
     for index in grips.size():
         solve_arm(skeleton,"r" if index == 0 else "l", skeleton.to_local(grips[index]))
@@ -47,3 +58,26 @@ func solve_arm(skeleton: Skeleton3D,side: String,target: Vector3) -> void:
     skeleton.set_bone_global_pose(lower,elbow)
     skeleton.force_update_all_bone_transforms()
     grip_errors[side]=skeleton.get_bone_global_pose(hand).origin.distance_to(target)
+
+func solve_chain(skeleton: Skeleton3D, upper_name: String, lower_name: String, end_name: String, target: Vector3, bend_direction: Vector3) -> void:
+    var upper := skeleton.find_bone(upper_name)
+    var lower := skeleton.find_bone(lower_name)
+    var end := skeleton.find_bone(end_name)
+    if mini(upper,mini(lower,end)) < 0: return
+    var a := skeleton.get_bone_global_pose(upper)
+    var b := skeleton.get_bone_global_pose(lower)
+    var c := skeleton.get_bone_global_pose(end)
+    var length_a := a.origin.distance_to(b.origin)
+    var length_b := b.origin.distance_to(c.origin)
+    var direction := (target-a.origin).normalized()
+    var distance := clampf(a.origin.distance_to(target),absf(length_a-length_b)+.001,length_a+length_b-.001)
+    var bend_axis := (bend_direction-direction*bend_direction.dot(direction)).normalized()
+    var cosine := clampf((length_a*length_a+distance*distance-length_b*length_b)/(2*length_a*distance),-1,1)
+    var joint := a.origin+direction*length_a*cosine+bend_axis*length_a*sqrt(maxf(0,1-cosine*cosine))
+    a.basis = Basis(Quaternion((b.origin-a.origin).normalized(),(joint-a.origin).normalized()))*a.basis
+    skeleton.set_bone_global_pose(upper,a)
+    skeleton.force_update_all_bone_transforms()
+    b=skeleton.get_bone_global_pose(lower)
+    c=skeleton.get_bone_global_pose(end)
+    b.basis=Basis(Quaternion((c.origin-b.origin).normalized(),(target-b.origin).normalized()))*b.basis
+    skeleton.set_bone_global_pose(lower,b)

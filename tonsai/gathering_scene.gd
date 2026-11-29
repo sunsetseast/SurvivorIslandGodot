@@ -7,13 +7,15 @@ var props: Dictionary = {}
 var modifiers: Dictionary = {}
 var stock: Dictionary = {}
 var _revision := -1
+var _view: Dictionary = {}
+var _controlled := ""
 var _bend: Dictionary = {}
 
 func _ready() -> void:
     process_priority = 2
 
 func actor(id: String) -> CampHumanoidMotor:
-    if id == camp.session.view("tonsai").controlled: return camp.player
+    if id == _controlled: return camp.player
     for npc: TonsaiNpc in camp.inhabitants:
         if npc.contestant == id: return npc
     return null
@@ -23,6 +25,7 @@ func ground(p: Array) -> Vector3:
 
 func safe(body: CampHumanoidMotor) -> bool:
     if body.swimming() or body.dive_requested or camp.terrain.water.depth_at(body.global_position) > .35: return false
+    if NavigationServer3D.map_get_iteration_id(camp.navigation.get_navigation_map()) == 0: return false
     var closest := NavigationServer3D.map_get_closest_point(camp.navigation.get_navigation_map(), body.global_position)
     return closest.distance_to(body.global_position) < 1.2
 
@@ -40,12 +43,16 @@ func target(id: String) -> Dictionary:
     return projection.get("items", {}).get(id, projection.get("baskets", {}).get(id, {}))
 
 func _physics_process(delta: float) -> void:
-    var view := camp.session.view("tonsai")
+    if _view.is_empty() or camp.local_host._simulation.revision != _revision:
+        _view = camp.session.view("tonsai")
+    var view: Dictionary = _view
+    _controlled = str(view.controlled)
     projection = view.get("gathering", {})
     if projection.is_empty(): return
     for id: String in view.cast:
         var body := actor(id)
         if body == null: continue
+        camp.local_host.report_gathering_position(id,coords(body.global_position),safe(body))
         var carry := held(id)
         var type := "basket" if projection.baskets.has(carry) else str(projection.items.get(carry, {}).get("type", ""))
         body.carry_blocks_water = not carry.is_empty()
@@ -61,6 +68,7 @@ func _physics_process(delta: float) -> void:
             modifier = GatheringGrip.new()
             body.presentation.skeleton.add_child(modifier)
             modifiers[id] = modifier
+        modifier.active = body.global_position.distance_to(camp.player.global_position) < 32
         var goal := 0.0
         if not action.is_empty(): goal = smoothstep(0,1,1.0 - maxf(0,float(action.deadline) - camp.local_host.current_tick())/5.0)
         _bend[id] = move_toward(float(_bend.get(id,0)),goal,delta*4)
@@ -68,7 +76,8 @@ func _physics_process(delta: float) -> void:
         modifier.grips.clear()
         if not carry.is_empty() and props.has(carry):
             var prop: Node3D = props[carry]
-            var offset := Vector3(0,.77,.46) if type == "basket" else Vector3(.19,1.36,.03) if type == "bamboo" else Vector3(.12,.85,.42)
+            var offset := Vector3(0,.88,.36) if type == "basket" else Vector3(.19,1.36,.03) if type == "bamboo" else Vector3(.12,.94,.32)
+            offset.y -= .55 * float(_bend[id])
             prop.global_transform = Transform3D(Basis(Vector3.UP,body.travel_heading),body.to_global(Vector3.ZERO))
             prop.global_position += prop.global_basis * offset
             for grip: Vector3 in GatheringVisual.grip(type): modifier.grips.append(prop.to_global(grip))
@@ -180,5 +189,8 @@ func perform(value: Dictionary) -> Dictionary:
     var view := camp.session.view("tonsai")
     var carry := held(view.controlled)
     var held_target: bool = value.target == carry and value.operation in ["place", "unload"]
+    if value.operation == "pickup" and not target(value.target).is_empty():
+        var toward := ground(target(value.target).position) - camp.player.global_position
+        camp.player.set_heading(atan2(toward.x,toward.z))
     camp.local_host.observe_gathering(value.target,coords(camp.player.global_position),safe(camp.player) if held_target else reachable(camp.player,value.target),safe(camp.player))
     return camp.session.submit({"id":GameStateData.new_id(), "actor":view.controlled, "kind":"gather."+value.operation, "target":value.target, "expected_revision":view.revision})
