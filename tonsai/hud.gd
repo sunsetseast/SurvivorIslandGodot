@@ -19,9 +19,11 @@ var trace_button: Button
 var diagnostics: Label
 var stats: Label
 var dialog: PanelContainer
+var talk_scroll: ScrollContainer
 var speaker: Label
 var reply: Label
 var topics: Array[Button] = []
+var practical_buttons: Dictionary = {}
 var close_button: Button
 var _trace_ready := false
 var tribe_water_button: Button
@@ -85,7 +87,12 @@ func _ready() -> void:
     add_child(dialog)
     var stack := VBoxContainer.new()
     stack.add_theme_constant_override("separation", 9)
-    dialog.add_child(stack)
+    talk_scroll=ScrollContainer.new()
+    talk_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    talk_scroll.custom_minimum_size=Vector2(0,280)
+    dialog.add_child(talk_scroll)
+    stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    talk_scroll.add_child(stack)
     speaker = _label("", 23)
     stack.add_child(speaker)
     reply = _label("", 17)
@@ -94,6 +101,11 @@ func _ready() -> void:
     for topic: String in CampSimulation.TOPICS:
         var button := _button(CampSimulation.TOPICS[topic], camp.respond.bind(StringName(topic)))
         topics.append(button)
+        stack.add_child(button)
+    for category: String in TribalDynamics.CATEGORIES:
+        var button := _button("Suggest gathering materials" if category=="materials" else "Suggest refilling tribal water",camp.suggest_practical.bind(category))
+        practical_buttons[category]=button
+        button.hide()
         stack.add_child(button)
     close_button = _button("Back to camp", camp.end_talk)
     stack.add_child(close_button)
@@ -156,7 +168,9 @@ func _layout() -> void:
     nearby_button.position = Vector2(safe.end.x - 147, safe.end.y - 112)
     var width := minf(445.0, safe.size.x - 24.0)
     dialog.custom_minimum_size.x = width
-    dialog.position = Vector2(safe.end.x - width, maxf(safe.position.y + 58, safe.end.y - 313))
+    var talk_height := minf(300,safe.size.y-76)
+    talk_scroll.custom_minimum_size.y=talk_height
+    dialog.position = Vector2(safe.end.x-width,safe.end.y-talk_height-12)
 
 func _label(value: String, font_size: int) -> Label:
     var label := Label.new()
@@ -243,6 +257,8 @@ func refresh() -> void:
         nearby_button.text = "Talk to " + person.display_name
 
 func show_dialog(label: String) -> void:
+    var options: Array=camp.session.view("tonsai").get("practical_options",[])
+    for category: String in practical_buttons: practical_buttons[category].visible=category in options
     speaker.text = label
     reply.text = "What do you want to talk about?"
     nearby_button.hide()

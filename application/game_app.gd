@@ -162,7 +162,7 @@ func _physics_process(delta: float) -> void:
     if session == null or suspended:
         return
     if session is LocalGameSession:
-        session.set_paused(screen != Screen.SESSION or (locations.camp != null and is_instance_valid(locations.camp.partner)))
+        session.set_paused(screen != Screen.SESSION or (locations.camp != null and is_instance_valid(locations.camp.partner)), screen == Screen.SESSION and locations.camp != null and is_instance_valid(locations.camp.partner))
     session.step(delta)
     var tick := session.current_tick()
     if locations.camp != null and tick - _last_save_tick >= int(AUTOSAVE_SECONDS / SeasonSimulation.TICK_SECONDS):
@@ -500,7 +500,7 @@ func _load(index: int) -> void:
     if not _owned(entry):
         _status.text = "This save is unavailable."
         return
-    if _enter(SeasonSimulation.restore(entry.state), index, int(entry.save_revision)) and entry.recovered:
+    if _enter(SeasonSimulation.restore(entry.state,true,8), index, int(entry.save_revision)) and entry.recovered:
         _status.text = "Recovered the previous checkpoint."
 
 func _enter(sim: SeasonSimulation, index: int, revision: int) -> bool:
@@ -1008,7 +1008,7 @@ func _begin_day1() -> void:
         var config: Dictionary = _opening_ticket.configuration
         _opening_sim = SeasonSimulation.new(_opening_ticket.principal, _opening_ticket.season, int(config.seed))
         _opening_sim.configure(config, contestant_catalog)
-        if not _opening_sim.initialize_opening(_completed_opening) or not SaveCodec._valid_state(_opening_sim.snapshot()):
+        if not _opening_sim.initialize_opening(_completed_opening,8) or not SaveCodec._valid_state(_opening_sim.snapshot()):
             _opening_sim = null
             _opening_busy = false
             _arrival_summary("The opening could not be validated.")
