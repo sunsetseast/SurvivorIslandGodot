@@ -52,7 +52,7 @@ static func apply(edge: Dictionary, delta: Array, day: int) -> Array:
 
 ## Called only for a newly consumed authoritative source event and legitimate owner.
 ## Source cursors prevent replay even after memory/episode eviction.
-static func remember(s: Dictionary, roster: Dictionary, owner: String, subject: String, kind: int, key: String, tick: int, day: int, location: String, mode: String, amount := 0, episode := "", generation := 0, topic := "") -> void:
+static func remember(s: Dictionary, roster: Dictionary, owner: String, subject: String, kind: int, key: String, tick: int, day: int, location: String, mode: String, amount := 0, episode := "", generation := 0, topic := "", resources := 0) -> void:
     if not s.owners.has(owner) or not roster.has(subject) or kind<0 or kind>=BASE.size() or mode not in MODES or key.length()>96: return
     var bucket: Dictionary = s.owners[owner]
     for m: Dictionary in bucket.memories:
@@ -84,6 +84,7 @@ static func remember(s: Dictionary, roster: Dictionary, owner: String, subject: 
     s.sequence+=1
     bucket.sequence+=1
     bucket.memories.append({"id":bucket.sequence,"subject":subject,"kind":kind,"key":key,"tick":tick,"day":day,"location":location,"mode":mode,"confidence":1000,"salience":BASE[kind][3],"amount":amount})
+    if resources!=0: bucket.memories.back()["resources"]=resources
     if bucket.memories.size()>MEMORY_LIMIT: bucket.memories.pop_front()
 
 static func projection(s: Dictionary, owner: String) -> Array:
@@ -125,8 +126,9 @@ static func valid(s: Variant, roster: Dictionary, tick: int, day: int, cursors: 
         var previous := maxi(0,int(b.sequence)-MEMORY_LIMIT)
         var keys := {}
         for m: Variant in b.memories:
-            if m is not Dictionary or m.size()!=11 or not GameStateData.integer(m.get("id"),previous+1,previous+1) or not roster.has(m.get("subject")) or not GameStateData.integer(m.get("kind"),0,5) or m.get("mode") not in MODES: return false
+            if m is not Dictionary or m.size() not in [11,12] or not GameStateData.integer(m.get("id"),previous+1,previous+1) or not roster.has(m.get("subject")) or not GameStateData.integer(m.get("kind"),0,5) or m.get("mode") not in MODES: return false
             if m.get("key") is not String or m.key.is_empty() or m.key.length()>96 or not GameStateData.integer(m.get("tick"),int(s.initialized_tick),tick) or not GameStateData.integer(m.get("day"),1,day) or m.get("location")!=roster[owner].location or not GameStateData.integer(m.get("amount"),0,128) or m.get("confidence")!=1000 or m.get("salience")!=BASE[m.kind][3]: return false
+            if m.size()==12 and (not GameStateData.integer(m.get("resources"),1,15) or m.kind>2 or m.amount<1 or m.kind<2 and int(m.resources) not in [1,2,4,8]): return false
             if m.subject==owner and (m.mode!="participant" or m.kind==5): return false
             if keys.has(m.key): return false
             keys[m.key]=true

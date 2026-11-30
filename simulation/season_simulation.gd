@@ -67,7 +67,7 @@ func advance_locations(physical_locations: Array[String]) -> void:
             # are driven only after abstract arrival by the same scheduler.
             if tick + 1 >= int(a.deadline):
                 CampGathering.complete(gathering_state, roster, actor, tick + 1, day(), opening.tribal_inventory, transaction_state, season_id)
-                if ruleset_version>=7: _social_commits(tick+1)
+                if ruleset_version>=7: _social_commits(tick+1,a.position)
                 gathering_state.routes.erase(actor)
                 if ruleset_version>=6 and roster[actor].controller=="ai": camps[roster[actor].location].people[actor].deadline=tick+1
     tick += 1
@@ -607,9 +607,9 @@ func _social_available(owner: String, actor: String) -> bool:
     var activity: Dictionary=camp.people[owner]
     return not camp.conversations.has(owner) and not camp.conversations.values().has(owner) and not (activity.activity=="shelter" and activity.stage=="occupied") and not activity.get("needs_presence",false)
 
-func _social_event(actor: String, kind: int, key: String, at: int, event_day: int, anchor: Array, amount: int, source := "", generation := 0, recipients: Array = []) -> void:
+func _social_event(actor: String, kind: int, key: String, at: int, event_day: int, anchor: Array, amount: int, source := "", generation := 0, recipients: Array = [], resources := 0, actor_anchor: Array = []) -> void:
     var location: String=roster[actor].location
-    SocialState.remember(social_state,roster,actor,actor,kind,key,at,event_day,location,"participant",amount,source,generation)
+    SocialState.remember(social_state,roster,actor,actor,kind,key,at,event_day,location,"participant",amount,source,generation,"",resources)
     for owner: String in roster:
         if not _social_available(owner,actor): continue
         var mode := "physical" if social_physical_locations.has(location) else "abstract"
@@ -617,11 +617,11 @@ func _social_event(actor: String, kind: int, key: String, at: int, event_day: in
         if mode=="physical" and social_observer.is_valid():
             witnessed=social_observer.call(owner,actor,location,at,anchor.duplicate())
         elif mode=="abstract":
-            witnessed=_social_abstract(owner,actor,anchor)
+            witnessed=_social_abstract(owner,actor,anchor,actor_anchor)
         if not witnessed: continue
-        SocialState.remember(social_state,roster,owner,actor,4 if kind==3 and recipients.has(owner) else kind,key,at,event_day,location,mode,amount,source,generation)
+        SocialState.remember(social_state,roster,owner,actor,4 if kind==3 and recipients.has(owner) else kind,key,at,event_day,location,mode,amount,source,generation,"",resources)
 
-func _social_commits(at: int) -> void:
+func _social_commits(at: int, actor_anchor: Array = []) -> void:
     var cursors: Dictionary=social_state.cursors
     var h: Dictionary=gathering_state.harvesting
     for e: Dictionary in h.events:
@@ -629,33 +629,47 @@ func _social_commits(at: int) -> void:
         # Only events emitted by this completion boundary, never historical scans.
         if int(e.tick)==at:
             var source: Dictionary=h.sources[e.source]
-            _social_event(e.actor,0 if e.kind=="contact" else 1,"harvest:"+str(e.id),at,int(e.day),source.position,int(e.amount),e.source,int(source.generation))
+            _social_event(e.actor,0 if e.kind=="contact" else 1,"harvest:"+str(e.id),at,int(e.day),source.position,int(e.amount),e.source,int(source.generation),[],1<<CampGathering.TYPES.find(source.type),actor_anchor)
     cursors.harvest=int(h.sequence)
     var deliveries := {}
     for e: Dictionary in gathering_state.events:
         if int(e.id)<=int(cursors.delivery) or int(e.tick)!=at: continue
         var key: String=e.transporter
-        if not deliveries.has(key): deliveries[key]={"id":e.id,"day":e.day,"amount":0}
+        if not deliveries.has(key): deliveries[key]={"id":e.id,"day":e.day,"amount":0,"resources":0}
         deliveries[key].amount+=int(e.amount)
+        deliveries[key].resources |= 1<<CampGathering.TYPES.find(e.resource)
     for actor: String in deliveries:
         var row: Dictionary=deliveries[actor]
-        _social_event(actor,2,"delivery:"+str(row.id),at,int(row.day),CampGathering.STOCKPILE,int(row.amount))
+        _social_event(actor,2,"delivery:"+str(row.id),at,int(row.day),CampGathering.STOCKPILE,int(row.amount),"",0,[],int(row.resources),actor_anchor)
     cursors.delivery=int(gathering_state.sequence)
     for e: Dictionary in water_state.events:
         if int(e.id)<=int(cursors.water) or int(e.tick)!=at: continue
         _social_event(e.actor,3,"water:"+str(e.id),at,int(e.day),GatheringPaths.activity_point("spring"),0,"",0,e.recipients)
     cursors.water=int(water_state.completion)
 
-func _social_abstract(owner: String, actor: String, anchor: Array) -> bool:
-    # The only prevalidated abstract visibility relation is co-occupation of the
-    # exact same arrived action anchor. Never infer LOS between different sites.
+func _social_abstract(owner: String, actor: String, anchor: Array, actor_anchor: Array = []) -> bool:
     var observer_anchor := _social_occupied_anchor(owner)
-    return not observer_anchor.is_empty() and CampGathering.distance(observer_anchor,anchor)<.01
+    if observer_anchor.is_empty(): return false
+    var position: Array=actor_anchor if not actor_anchor.is_empty() else anchor
+    if not SocialVisibility.clear(observer_anchor,position) or not SocialVisibility.clear(observer_anchor,anchor): return false
+    var a: Array=GatheringPaths.ANCHORS[SocialVisibility.index(observer_anchor)]
+    var b: Array=GatheringPaths.ANCHORS[SocialVisibility.index(position)]
+    var offset := Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2])
+    if offset.length()<=1.5: return true
+    # Abstract facing is known only for an arrived, ongoing harvesting action.
+    var action: Dictionary=gathering_state.actions.get(owner,{})
+    if action.get("operation")!="harvest": return false
+    var target: Dictionary=gathering_state.harvesting.sources.get(action.target,{})
+    if target.is_empty(): return false
+    var facing := Vector2(target.position[0]-a[0],target.position[2]-a[2])
+    return facing.length()>.01 and facing.normalized().dot(Vector2(offset.x,offset.z).normalized())>=cos(deg_to_rad(70))
 
 func _social_occupied_anchor(actor: String) -> Array:
     if gathering_state.routes.has(actor):
         var route: Dictionary=gathering_state.routes[actor]
-        if route.stage=="occupied" and gathering_state.actions.has(actor): return route.position
+        if route.stage=="occupied" and gathering_state.actions.has(actor):
+            var position: Array=gathering_state.actions[actor].position
+            if CampGathering.distance(position,route.position)<.01: return position
         return []
     var activity: Dictionary=camps[roster[actor].location].people[actor]
     if activity.stage=="occupied" and not activity.get("needs_presence",false) and activity.activity in ["spring","fire","shore","trail","work"]:

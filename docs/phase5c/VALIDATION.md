@@ -39,3 +39,28 @@ Same fixture/actions per pair, no season RNG or objective/scheduler drift after 
 Final integration uses the existing unmodified workflows and original assertions: Phase 0, character lab, `bash ci/test-simulation.sh`, `bash ci/build-tonsai.sh`, dedicated Docker/code-only host and browser verification. New focused tests are added to existing staging entrypoints; no private asset/staging/export guard was weakened. The authoritative head-specific result is [PR #24 Checks](https://github.com/sunsetseast/SurvivorIslandGodot/pull/24/checks); final delivery must verify the current SHA there, not reuse an earlier workflow result. No merge or deploy is part of this task.
 
 Owner iPhone Safari landscape, simultaneous movement/camera, resume/readability/performance and existing private art acceptance remain unverified. Check existing harvesting/equipment/water/NPC work/talk/save/load naturally; normal UI must have no hidden social score or witness alerts. No artistic/device acceptance is inferred from headless/CI results. Independent final PR review remains separate.
+
+## Narrow PR #24 follow-up: visibility and categories
+
+Baseline `8b1a26f`: coincident-anchor witnessing excluded nearby harvesting, and material categories were omitted from owned records. Runtime now requires a prevalidated directed visibility relation for both the actual committed worker position and the action point, within 8m. Observer presence must be verified occupied, with matching live action/route positions. Beyond 1.5m, only ongoing harvesting supplies a known facing direction toward its own source (the same direction set in `TonsaiGathering`); the ±70 degree cone still applies. Traveling, unknown/untrusted elevations/anchors, obstructed relations and missing loaded-camp callbacks grant no witness.
+
+`tools/tonsai/bake_social_visibility.gd` validates 2,512 directed relations against pinned terrain and environment eye rays at both .8m/action and 1.35m/subject heights, including inside-obstacle rejection. Existing integrated CI recomputes and compares the manifest; runtime does no abstract physics or every-frame all-pairs work. The previous public CI artifact (run 46321867729, head 8b1a26f) was reused through a mounted PCK with the prepared scene stage; no new art/assets/dependencies or private data were added. Local pack UID remap warnings occurred, with no ERROR/SCRIPT ERROR.
+
+New harvesting/delivery records retain `resources`, a bit mask in fixed coconut/wood/bamboo/palm_frond order (1/2/4/8). Mixed unloads union visible categories but remain one reward episode, retaining total observed amount rather than inventing per-category quantities. No collector/hidden producer/source-key/witness data is added to projections. Old v7 records without the optional field remain unknown, without historical inference. v1–v6 formats, replay guards, vectors/caps and gameplay are unchanged.
+
+Focused commands use the same pinned binary, prepared stages and writable XDG prefixes above: `res://social_followup_test.gd` 18/0, `res://social_events_test.gd` 66/0, `res://social_test.gd` 122/0. Follow-up drives actual tool/work arrival/completion paths at distinct six-metre bamboo anchors, checks physical/abstract interpretation parity, travel/mismatched/unknown/obstructed visibility denial, category privacy, old-v7 loading, corrupt masks and deterministic continuation. Mixed basket delivery is now explicitly wood+coconut, still one episode. Max escaped extension with categories: 974,176 bytes (two tribes), 856,708 (three), within existing v7 headroom; no byte cap increased. Logs: /tmp/followup-focused.log, /tmp/followup-events.log, /tmp/followup-state.log, /tmp/followup-bake.log.
+
+Before/after: the same six seeds and two/three-tribe fixtures ran 9,000 ticks (>3 semantic days), each paired with v6. The baseline used a copy of the prepared pure stage with the two original runtime files from `git show 8b1a26f`; the corrected run used current source. Both passed all 84 continuation/objective/RNG parity assertions. Every reported distribution statistic below is identical **before and after**; no coefficient, cap, scheduler or encounter frequency was increased to raise changed-edge counts. The targeted nearby co-work fixture now legitimately gains labor evidence; these routine seeds did not produce additional qualifying encounters.
+
+Each row covers 306 directed edges; vectors are affinity/trust/contribution/familiarity. P50 and P90 remain 500/500/500/0 throughout. “Neutral” is the neutral count in each dimension for these fixtures.
+
+| Tribes/seed | Neutral, before = after | Mean, before = after | P99, before = after | Maximum, before = after |
+|---|---|---|---|---|
+| 2/42 | 295 | 500.2026 / 500.1569 / 500.5098 / 0.1176 | 504 / 503 / 514 / 3 | 510 / 508 / 518 / 4 |
+| 2/91 | 295 | 500.2614 / 500.2059 / 500.5294 / 0.1275 | 510 / 508 / 514 / 4 | 510 / 508 / 518 / 4 |
+| 2/177 | 294 | 500.2876 / 500.2255 / 500.6275 / 0.1471 | 510 / 508 / 518 / 4 | 514 / 511 / 532 / 7 |
+| 3/42 | 296 | 500.2092 / 500.1634 / 500.4967 / 0.1111 | 510 / 508 / 518 / 4 | 510 / 508 / 518 / 4 |
+| 3/91 | 297 | 500.2353 / 500.1863 / 500.4118 / 0.1078 | 510 / 508 / 514 / 4 | 510 / 508 / 518 / 4 |
+| 3/177 | 296 | 500.1961 / 500.1503 / 500.5817 / 0.1242 | 504 / 503 / 518 / 3 | 512 / 509 / 548 / 9 |
+
+Logs: /tmp/followup-distribution-0.log (before), /tmp/followup-distribution-1.log (after). Timings from concurrent host runs are not mobile performance evidence. Final integrated validation remains head-specific at PR #24 Checks, including terrain manifest verification, original regressions, host and Web checks. Owner device/art acceptance is still separate.

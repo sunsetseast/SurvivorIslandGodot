@@ -110,7 +110,7 @@ func size_bound(catalog: SurvivorContestantCatalog) -> void:
                         e.episodes[source]={"generation":SocialState.LIMIT,"reward":[20,20,20,20]}
                 for topic: String in CampSimulation.TOPICS: e.topics[topic]=true
             for i in 96:
-                bucket.memories.append({"id":SocialState.LIMIT,"subject":"18","kind":5,"key":"talk:"+"f".repeat(64),"tick":SeasonSimulation.MAX_TICK,"day":1_000_000,"location":"longest_location_identifier","mode":"participant","confidence":1000,"salience":12,"amount":128})
+                bucket.memories.append({"id":SocialState.LIMIT,"subject":"18","kind":5,"key":"talk:"+"f".repeat(64),"tick":SeasonSimulation.MAX_TICK,"day":1_000_000,"location":"longest_location_identifier","mode":"participant","confidence":1000,"salience":12,"amount":128,"resources":15})
         var overhead := JSON.stringify(JSON.stringify(bound)).length()+1000
         print("v7 conservative escaped extension bound (",count_value," tribes): ",overhead)
         check(overhead<SaveCodec.V7_MAX_BYTES-SaveCodec.MAX_BYTES,"maximum-shape fits version-specific headroom")

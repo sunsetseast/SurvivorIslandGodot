@@ -151,10 +151,11 @@ func delivery(catalog: SurvivorContestantCatalog, config: Dictionary, packet: Di
             var wood := ""
             for id: String in sim.gathering_state.items:
                 var row: Dictionary=sim.gathering_state.items[id]
-                if row.tribe==sim.roster["1"].tribe and row.type=="wood" and row.state=="ground": wood=id; break
+                if row.tribe==sim.roster["1"].tribe and row.type==("wood" if i==0 else "coconut") and row.state=="ground": wood=id; break
             check(action(sim,collector,"pickup",wood) and action(sim,collector,"insert",basket),"unseen collector fills basket")
         check(action(sim,"1","unload",basket),"whole basket transaction commits")
         check(sim.social_state.owners[observer].memories.size()==2 and sim.social_state.owners[observer].memories.back().amount==2,"two units one observed delivery episode")
+        check(sim.social_state.owners[observer].memories.back().resources==3,"mixed visible wood/coconut categories only")
         check(sim.social_state.owners[observer].edges["1"].scores==[508,506,536,6],"no per-item social multiplier")
         check(sim.social_state.owners[observer].edges[collector].scores==[500,500,500,0],"basket hides prior collector")
         check(SaveCodec.decode(SaveCodec.encode(sim.snapshot(),1,100)).status=="valid","basket social state saves")

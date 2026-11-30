@@ -52,11 +52,21 @@ func _initialize() -> void:
             check(actual==old.snapshot(),"no RNG scheduling or objective drift")
             var maximum := [0,0,0,0]
             var observed := 0
+            var samples := [[],[],[],[]]
             for bucket: Dictionary in sim.social_state.owners.values():
                 for edge: Dictionary in bucket.edges.values():
                     if edge.scores!=[500,500,500,0]: observed+=1
-                    for j in 4: maximum[j]=maxi(int(maximum[j]),int(edge.scores[j]))
+                    for j in 4:
+                        maximum[j]=maxi(int(maximum[j]),int(edge.scores[j]))
+                        samples[j].append(int(edge.scores[j]))
             print("Paired tribes=",count_value," seed=",seed_value," ticks=9000 v6_us=",old_cost/9000.0," v7_us=",cost/9000.0," bytes=",SaveCodec.encode(old.snapshot(),1,100).length(),"/",SaveCodec.encode(sim.snapshot(),1,100).length()," changed_edges=",observed," maxima=",maximum)
+            var distribution := []
+            for j in 4:
+                samples[j].sort()
+                var total := 0
+                for value: int in samples[j]: total+=value
+                distribution.append({"neutral":samples[j].count(0 if j==3 else 500),"mean":float(total)/306,"p50":samples[j][153],"p90":samples[j][275],"p99":samples[j][302],"max":samples[j][305]})
+            print("Distribution ",count_value,"/",seed_value," ",JSON.stringify(distribution))
             check(maximum[0]<1000 and maximum[1]<1000 and maximum[2]<1000,"no immediate saturation")
     print("Social continuation checks: ",checks," failures: ",failures)
     quit(1 if failures else 0)
