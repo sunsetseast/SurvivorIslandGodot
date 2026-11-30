@@ -17,6 +17,7 @@ var conditions: Dictionary = {}
 var water_state: Dictionary = {}
 var gathering_state: Dictionary = {}
 var social_state: Dictionary = {}
+var tribal_dynamics: Dictionary = {}
 var social_observer := Callable() # Trusted local scene callback, never serialized.
 var social_physical_locations: Array[String] = []
 var transaction_state := {"sequence":0}
@@ -304,6 +305,7 @@ func snapshot() -> Dictionary:
     if ruleset_version >= 4: result["water_state"] = water_state.duplicate(true)
     if ruleset_version >= 5: result["gathering_state"] = SurvivorContestantCatalog._integers(gathering_state)
     if ruleset_version >= 7: result["social_state"] = social_state.duplicate(true)
+    if ruleset_version>=8: result["tribal_dynamics"]=tribal_dynamics.duplicate(true)
     return result
 
 static func restore(data: Dictionary, upgrade := true, target_version := 7) -> SeasonSimulation:
@@ -344,6 +346,8 @@ static func restore(data: Dictionary, upgrade := true, target_version := 7) -> S
     if upgrade and target_version>=6 and sim.ruleset_version==5: sim.upgrade_harvesting()
     if sim.ruleset_version >= 7: sim.social_state = data.social_state.duplicate(true)
     if upgrade and target_version>=7 and sim.ruleset_version==6: sim.upgrade_social()
+    if sim.ruleset_version>=8: sim.tribal_dynamics=data.tribal_dynamics.duplicate(true)
+    if upgrade and target_version>=8 and sim.ruleset_version==7: sim.upgrade_dynamics()
     return sim
 
 func tribe_locations() -> Dictionary:
@@ -380,6 +384,7 @@ func initialize_opening(packet: Dictionary, version := 7) -> bool:
     if version >= 5: upgrade_gathering()
     if version >= 6: upgrade_harvesting()
     if version >= 7: upgrade_social()
+    if version >= 8: upgrade_dynamics()
     return true
 
 func _enable_camps() -> void:
@@ -675,3 +680,8 @@ func _social_occupied_anchor(actor: String) -> Array:
     if activity.stage=="occupied" and not activity.get("needs_presence",false) and activity.activity in ["spring","fire","shore","trail","work"]:
         return GatheringPaths.activity_point(activity.activity)
     return []
+
+func upgrade_dynamics() -> void:
+    if ruleset_version!=7: return
+    tribal_dynamics=TribalDynamics.initial(social_state,roster,tick)
+    ruleset_version=8

@@ -4,3 +4,8 @@ Existing branch phase5d-tribal-dynamics from merged PR24 main 1a5c86a1e0187159fe
 - M2: real first encounter sampler using trusted event-time physical and validated abstract presence, integrate existing accepted social memories, minimal two practical suggestions in existing talk overlay, shared direct NPC request resolver with no autonomous approaches, privacy tests and actual physical fixtures. Keep gathering pre-step guard and existing UI; no new art.
 - M3: existing scheduler feasible work preference and actual fulfillment (only witnessed requester knows), bounded consent/expiry, deterministic multi-day same-tribe evidence distribution, save/latency and performance, real visible/offscreen helper test, full old regressions and exact final-head integrated CI. Enable normal v8 only after passing. No later-phase work. Maintain one draft PR, coherent commit/push per milestone, update CHECKPOINT and VALIDATION. Independent final review separate.
 Reuse earlier prepared stages/artifact if available, refresh exact changed files, otherwise stage once using existing public-safe scripts. Prior workspace may not exist. Avoid broad asset hunt, full re-audit, repeated unchanged green tests or private recovery. If usage interruption, resume last exact checkpoint, never start new branch or redo completed research. No merge, deploy, production changes or public private assets. Actual iPhone/likeness/art acceptance remains outstanding.
+
+2026-11-30 M1 implementation: opt-in v8 state, owner evidence/first summaries,
+role/influence reads, bounded agreement primitives, codec and local monotonic
+checks added. Normal defaults remain v7. Focused 38 checks pass on pinned Godot.
+M2 next: production observations and consent resolver; M3 remains pending.

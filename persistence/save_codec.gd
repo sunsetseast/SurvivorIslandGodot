@@ -35,10 +35,10 @@ static func decode(raw: String) -> Dictionary:
             or not GameStateData.integer(envelope.get("timestamp"), 1, 4_102_444_800) \
             or envelope.get("game_version") is not String:
         return bad
-    if state.get("ruleset_version") != 7 and raw.length() > MAX_BYTES: return bad
+    if (state.get("ruleset_version") != 7 and state.get("ruleset_version") != 8) and raw.length() > MAX_BYTES: return bad
     if state.get("ruleset_version") == 5 and raw.length() > V5_MAX_BYTES: return bad
-    if state.get("ruleset_version") != 5 and state.get("ruleset_version") != 6 and state.get("ruleset_version") != 7 and raw.length() > LEGACY_MAX_BYTES: return bad
-    if state.get("ruleset") not in [SeasonSimulation.RULESET, SurvivorSeasonConfiguration.RULESET] or (state.get("ruleset_version") != 1 and (state.get("ruleset") != SurvivorSeasonConfiguration.RULESET or (state.get("ruleset_version") != 2 and state.get("ruleset_version") != 3 and state.get("ruleset_version") != 4 and state.get("ruleset_version") != 5 and state.get("ruleset_version") != 6 and state.get("ruleset_version") != 7))):
+    if state.get("ruleset_version") != 5 and state.get("ruleset_version") != 6 and (state.get("ruleset_version") != 7 and state.get("ruleset_version") != 8) and raw.length() > LEGACY_MAX_BYTES: return bad
+    if state.get("ruleset") not in [SeasonSimulation.RULESET, SurvivorSeasonConfiguration.RULESET] or (state.get("ruleset_version") != 1 and (state.get("ruleset") != SurvivorSeasonConfiguration.RULESET or (state.get("ruleset_version") != 2 and state.get("ruleset_version") != 3 and state.get("ruleset_version") != 4 and state.get("ruleset_version") != 5 and state.get("ruleset_version") != 6 and (state.get("ruleset_version") != 7 and state.get("ruleset_version") != 8)))):
         return {"status": "unsupported"}
     if envelope.schema == 1:
         # V1 stored camera/body pose without the dive flag.
@@ -58,6 +58,7 @@ static func decode(raw: String) -> Dictionary:
 
 static func _valid_state(state: Dictionary) -> bool:
     if state.get("ruleset_version",1)<7 and state.has("social_state"): return false
+    if state.get("ruleset_version",1)<8 and state.has("tribal_dynamics"): return false
     var tick: Variant = state.get("tick")
     if not GameStateData.identity(state.get("season_id")) or not GameStateData.identity(state.get("player_id")) \
             or not GameStateData.int64_text(state.get("seed")) or not GameStateData.int64_text(state.get("rng_state")) \
@@ -163,7 +164,7 @@ static func _valid_configurable(state: Dictionary) -> bool:
     for location: String in locations.values():
         if not _valid_camp(state.world.get(location), roster, location, int(state.tick), state.ruleset_version >= 3):
             return false
-    if state.ruleset_version in [2, 3, 4, 5, 6, 7]:
+    if state.ruleset_version in [2, 3, 4, 5, 6, 7, 8]:
         if not SurvivorOpeningHandoff.valid(state, config, state.ruleset_version >= 3):
             return false
         for camp: Dictionary in state.world.values():
@@ -201,4 +202,5 @@ static func _valid_configurable(state: Dictionary) -> bool:
     if state.ruleset_version >= 7:
         var cursors := {"harvest":state.get("gathering_state",{}).get("harvesting",{}).get("sequence",-1),"delivery":state.get("gathering_state",{}).get("sequence",-1),"water":state.get("water_state",{}).get("completion",-1)}
         if not SocialState.valid(state.get("social_state"),state.get("roster",{}),int(state.tick),int(state.day),cursors,state.get("gathering_state",{}).get("harvesting",{}).get("sources",{})): return false
+    if state.ruleset_version>=8 and not TribalDynamics.valid(state.get("tribal_dynamics"),roster,int(state.tick),int(state.day),state.gathering_state.harvesting.sources): return false
     return true
