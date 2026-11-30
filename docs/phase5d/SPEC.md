@@ -32,3 +32,22 @@ Proposed configurable ruleset v8 and compact typed TribalDynamics state owned by
 
 ## Scope exclusions
 No broad dialogue catalog, autonomous social approaches/group chats/overhearing, hearsay/gossip, argument/insult/coercion/deception, romantic attraction or demographic scoring, alliance/loyalty/promise/vote strategy, challenge/Tribal Council, idols, shelter/fire/fishing, new environment/art/sound, UI overhaul or character menu, cloud/multiplayer expansion, production DB, deployment or merge. No new permanent HUD; reuse existing talk overlay only for practical coordination. Keep current private staging and controls intact. If narrow practical suggestion conflicts with existing flow, document limitation and implement smallest equivalent existing semantic interaction, not broad 5E. Implement M1-M3 and stop.
+
+## Implementation decisions (M1–M3)
+- First cue compactly encodes fixed tentative confidence via TribalDynamics.CONFIDENCE
+  and its initial cue meaning; current score vectors remain only in SocialState.
+  Historical unavailable cue has no invented time/bonus. No historical role counters.
+- Abstract partial samples persist in the v8 extension. Physical partial samples are
+  transient; bind/unbind/suspend/time-gap clears both, preventing stale scene sight.
+- Latest agreement per helper, latest pair/category attempt, per-actor daily acceptance
+  budget and host-issued generation are bounded. Exact revision plus live conversation
+  and direct presence fence local commands after receipt/journal eviction or reload.
+- Work preference is +0.20 in the existing decision score, with no extra season RNG.
+  Willingness uses actual category shortfall urgency and the proposed 600 threshold.
+  No acceptance guarantee or deadline penalty. Latest outcome IDs never leave scoped
+  projections; an unwitnessed success remains accepted/expired-unconfirmed to requester.
+- Separate v8 cap 2,750,000 characters: existing v6 bound 1,500,000 + conservative v7
+  extension 974,176 + conservative v8 extension 207,550 = 2,681,726. Prior v1–7 caps
+  remain exact. Native reads accept the larger envelope, codec selects version cap.
+  Browser quota exhaustion returns failure and preserves older generations; no Safari
+  quota guarantee. Production art, navigation and private staging guards unchanged.

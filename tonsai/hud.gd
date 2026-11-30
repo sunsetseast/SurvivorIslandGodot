@@ -19,6 +19,7 @@ var trace_button: Button
 var diagnostics: Label
 var stats: Label
 var dialog: PanelContainer
+var talk_scroll: ScrollContainer
 var speaker: Label
 var reply: Label
 var topics: Array[Button] = []
@@ -86,7 +87,12 @@ func _ready() -> void:
     add_child(dialog)
     var stack := VBoxContainer.new()
     stack.add_theme_constant_override("separation", 9)
-    dialog.add_child(stack)
+    talk_scroll=ScrollContainer.new()
+    talk_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    talk_scroll.custom_minimum_size=Vector2(0,280)
+    dialog.add_child(talk_scroll)
+    stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    talk_scroll.add_child(stack)
     speaker = _label("", 23)
     stack.add_child(speaker)
     reply = _label("", 17)
@@ -162,7 +168,9 @@ func _layout() -> void:
     nearby_button.position = Vector2(safe.end.x - 147, safe.end.y - 112)
     var width := minf(445.0, safe.size.x - 24.0)
     dialog.custom_minimum_size.x = width
-    dialog.position = Vector2(safe.end.x - width, maxf(safe.position.y + 58, safe.end.y - 313))
+    var talk_height := minf(300,safe.size.y-76)
+    talk_scroll.custom_minimum_size.y=talk_height
+    dialog.position = Vector2(safe.end.x-width,safe.end.y-talk_height-12)
 
 func _label(value: String, font_size: int) -> Label:
     var label := Label.new()

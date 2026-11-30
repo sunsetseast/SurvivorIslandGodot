@@ -124,6 +124,7 @@ func _write(slot: int, state: Dictionary, expected_revision: int, replacement: b
                         if int(row.get("generation",-1))<int(a.episodes[source].generation): return {"status":"conflict"}
 
     if not replacement and previous.status=="valid" and previous.state.get("ruleset_version",0)>=8:
+        if not SaveCodec._valid_state(state): return {"status":"invalid_save"}
         if not TribalDynamics.monotonic(previous.state.tribal_dynamics,state.get("tribal_dynamics",{})): return {"status":"conflict"}
     var next_revision := expected_revision + 1
     var raw := SaveCodec.encode(state, next_revision, int(Time.get_unix_time_from_system()))

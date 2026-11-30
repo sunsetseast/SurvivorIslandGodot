@@ -8,6 +8,7 @@ const LEGACY_MAX_BYTES := 1_000_000
 const V5_MAX_BYTES := 1_250_000
 const MAX_BYTES := 1_500_000
 const V7_MAX_BYTES := 2_500_000
+const V8_MAX_BYTES := 2_750_000
 const MAX_REVISION := 4_000_000_000
 
 static func encode(state: Dictionary, revision: int, stamp: int) -> String:
@@ -17,7 +18,7 @@ static func encode(state: Dictionary, revision: int, stamp: int) -> String:
 
 static func decode(raw: String) -> Dictionary:
     var bad := {"status": "corrupt"}
-    if raw.is_empty() or raw.length() > V7_MAX_BYTES:
+    if raw.is_empty() or raw.length() > V8_MAX_BYTES:
         return bad
     var wrapper: Variant = _parse(raw)
     if wrapper is not Dictionary or wrapper.get("payload") is not String:
@@ -35,6 +36,7 @@ static func decode(raw: String) -> Dictionary:
             or not GameStateData.integer(envelope.get("timestamp"), 1, 4_102_444_800) \
             or envelope.get("game_version") is not String:
         return bad
+    if state.get("ruleset_version") != 8 and raw.length()>V7_MAX_BYTES: return bad
     if (state.get("ruleset_version") != 7 and state.get("ruleset_version") != 8) and raw.length() > MAX_BYTES: return bad
     if state.get("ruleset_version") == 5 and raw.length() > V5_MAX_BYTES: return bad
     if state.get("ruleset_version") != 5 and state.get("ruleset_version") != 6 and (state.get("ruleset_version") != 7 and state.get("ruleset_version") != 8) and raw.length() > LEGACY_MAX_BYTES: return bad
@@ -202,5 +204,10 @@ static func _valid_configurable(state: Dictionary) -> bool:
     if state.ruleset_version >= 7:
         var cursors := {"harvest":state.get("gathering_state",{}).get("harvesting",{}).get("sequence",-1),"delivery":state.get("gathering_state",{}).get("sequence",-1),"water":state.get("water_state",{}).get("completion",-1)}
         if not SocialState.valid(state.get("social_state"),state.get("roster",{}),int(state.tick),int(state.day),cursors,state.get("gathering_state",{}).get("harvesting",{}).get("sources",{})): return false
-    if state.ruleset_version>=8 and not TribalDynamics.valid(state.get("tribal_dynamics"),roster,int(state.tick),int(state.day),state.gathering_state.harvesting.sources): return false
+    if state.ruleset_version>=8:
+        if not TribalDynamics.valid(state.get("tribal_dynamics"),roster,int(state.tick),int(state.day),state.gathering_state.harvesting.sources): return false
+        for record: Dictionary in state.tribal_dynamics.agreements.values():
+            if record.status!="fulfilled": continue
+            var parts: PackedStringArray=record.outcome.split(":")
+            if int(parts[1])>int(state.social_state.cursors[parts[0]]): return false
     return true

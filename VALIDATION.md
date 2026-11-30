@@ -17,3 +17,32 @@ Same pinned reusable code stage; `--script res://tribal_encounters_test.gd`:
 presence, accepted commitment, replay without evidence, codec acceptance/expiry,
 missing callback, scene rebind and suspension. Trusted callback fixture verifies
 simulation boundary only; authored terrain and touch layout not yet verified.
+
+## Phase 5D M3 implementation gates
+Pinned 4.7.2; staged changed production files refreshed, original assertions retained.
+Focused code-only commands `godot --headless --path /workspace/phase5d-stage --script
+res://tribal_{dynamics,encounters,cooperation,storage}_test.gd`: 38/20/19/12 checks,
+zero failures. Controlled production scheduler/water completion, observed vs absent
+requester, cursor replay, no-eligible-presence exact v7 state/RNG all pass.
+`--script res://nearcap_test.gd` uses the exact existing gathering-test headroom
+method with appended v8 assertions: v7 1,246,025 -> v8 1,246,345, zero failures,
+exact old fields and local readback. Conservative escaped v8 extension 207,550;
+combined existing maxima require a separate 2.75M v8 cap, no historical cap changes.
+Native six generation writes/reads ~1.05s including repeated strict codec validation.
+`godot --headless --path build/tonsai-project --script res://tests/tribal_physical_test.gd`:
+15 checks, zero failures. `--fixed-fps 60 --script res://tests/tribal_ui_test.gd`:
+real talk controls, accepted water request, actual visible NPC spring arrival/service
+fulfilled at tick65; zero failures before final dialogue-pause follow-up.
+Initial distant visible fixture expired without service inside test window; moved the
+controlled opportunity to the authored spring anchor rather than forcing arrival.
+`python tools/tonsai/test_tribal_storage.py <codec-generated 9000-tick fixture>`:
+Chromium production localStorage helper six 382,854-character generations (2,297,124
+combined), 12.5ms write/read, deliberate quota failure preserved all prior strings.
+This is desktop Chromium evidence, not iPhone Safari acceptance.
+Original simulation CI command passed on pre-final M3 source: foundation/legacy,
+opening/living, water2351, gathering13052, harvesting245, social122/events66/
+continuation84/followup18; new integration78, other new focused checks passed.
+The staged full Tonsai suite is running; final exact-head GitHub CI is authoritative.
+No merge, deployment, private build, owner-device acceptance or independent final
+review claimed. Device steps remain ACCEPTANCE.md movement/orbit/both modes,
+landscape scroll overlay, consent/refusal, NPC work, save/reopen and suspension.

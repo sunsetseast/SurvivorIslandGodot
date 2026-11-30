@@ -68,6 +68,7 @@ static func choose(person: Dictionary, condition: Dictionary, derived: Dictionar
         if person.get("last_activity", "") == activity: value *= .45
         # Current site avoids travel. Variation only at activity boundaries.
         if person.get("site", "") == activity: value += .15
+        if derived.get("practical_preference","")==activity: value+=.20
         value += rng.randf_range(0, .3)
         if value > score:
             score = value

@@ -30,7 +30,18 @@ func _initialize() -> void:
     sim._profiles[helper].work=1.0
     for actor: String in [owner,helper]: sim.conditions[actor]={"energy":LivingCampRules.MAXIMUM,"hydration":LivingCampRules.MAXIMUM,"nutrition":LivingCampRules.MAXIMUM,"health":LivingCampRules.MAXIMUM}
     check(sim._direct_presence(owner,helper),"trusted direct physical presence")
-    var reply := sim.practical_request(owner,helper,"materials")
+    var begin := {"id":GameStateData.new_id(),"actor":owner,"target":helper,"kind":"talk.begin"}
+    check(sim.command(sim.player_id,begin,{"location":location,"target":helper,"distance":1.0,"accessible":true}).ok,"player opens real talk")
+    var request := {"id":GameStateData.new_id(),"actor":owner,"target":helper,"kind":"talk.practical","category":"materials","expected_revision":sim.revision-1}
+    check(not sim.command(sim.player_id,request,{}).ok,"stale command revision rejected")
+    request.expected_revision=sim.revision
+    var result := sim.command(sim.player_id,request,{})
+    check(result.ok and result.event.type=="practical_reply","dedicated command response")
+    var reply: String=result.event.reply
+    check(sim.command(sim.player_id,request,{})==result,"same command returns receipt without effects")
+    request.id=GameStateData.new_id()
+    check(not sim.command(sim.player_id,request,{}).ok,"old revision with new id rejected")
+    sim.command(sim.player_id,{"id":GameStateData.new_id(),"actor":owner,"target":helper,"kind":"talk.end"},{})
     check(reply.begins_with("Yes"),"voluntary willing helper accepts feasible work")
     check(sim.tribal_dynamics.issued==1 and TribalDynamics.busy(sim.tribal_dynamics,owner,sim.tick),"one commitment per participant")
     var counts: Dictionary=sim.tribal_dynamics.duplicate(true)

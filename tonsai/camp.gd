@@ -306,7 +306,7 @@ func _physics_process(delta: float) -> void:
                 if not destinations.has(StringName(site)) or player.position.distance_to(destinations[StringName(site)]) > SeasonSimulation.REACH:
                     living_action("camp.stop", site)
         if _standalone:
-            local_host.set_paused(is_instance_valid(partner))
+            local_host.set_paused(is_instance_valid(partner),is_instance_valid(partner))
             local_host.step(delta)
     if is_instance_valid(partner) and (remote == null or remote.active):
         player.face_point(partner.global_position, delta)

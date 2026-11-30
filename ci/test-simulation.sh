@@ -10,7 +10,7 @@ cp marooning/session.gd marooning/race.gd marooning/scramble.gd marooning/supply
 cp -R simulation persistence multiplayer "$stage/"
 mkdir -p "$stage/application/selection"
 cp application/selection/catalog.gd application/selection/setup.gd application/selection/season_configuration.gd "$stage/application/selection/"
-cp tests/social_followup_test.gd tests/social_continuation_test.gd tests/social_events_test.gd tests/social_test.gd tests/harvesting_test.gd tests/gathering_test.gd tests/equipment_water_test.gd tests/living_camp_test.gd tests/opening_test.gd tests/opening_fixture.gd tests/foundation_test.gd tests/season_compatibility_test.gd "$stage/"
+cp tests/tribal_storage_test.gd tests/tribal_cooperation_test.gd tests/tribal_dynamics_test.gd tests/tribal_encounters_test.gd tests/tribal_integration_test.gd tests/social_followup_test.gd tests/social_continuation_test.gd tests/social_events_test.gd tests/social_test.gd tests/harvesting_test.gd tests/gathering_test.gd tests/equipment_water_test.gd tests/living_camp_test.gd tests/opening_test.gd tests/opening_fixture.gd tests/foundation_test.gd tests/season_compatibility_test.gd "$stage/"
 printf 'config_version=5\n[application]\nconfig/name="Survivor Simulation Test"\n' > "$stage/project.godot"
 "$godot" --headless --path "$stage" --editor --import --quit 2>&1 | tee "$stage/import.log"
 "$godot" --headless --path "$stage" --script res://foundation_test.gd 2>&1 | tee "$stage/test.log"
@@ -24,4 +24,9 @@ printf 'config_version=5\n[application]\nconfig/name="Survivor Simulation Test"\
 "$godot" --headless --path "$stage" --script res://social_events_test.gd 2>&1 | tee "$stage/social-events.log"
 "$godot" --headless --path "$stage" --script res://social_continuation_test.gd 2>&1 | tee "$stage/social-continuation.log"
 "$godot" --headless --path "$stage" --script res://social_followup_test.gd 2>&1 | tee "$stage/social-followup.log"
+"$godot" --headless --path "$stage" --script res://tribal_dynamics_test.gd 2>&1 | tee "$stage/tribal-dynamics.log"
+"$godot" --headless --path "$stage" --script res://tribal_encounters_test.gd 2>&1 | tee "$stage/tribal-encounters.log"
+"$godot" --headless --path "$stage" --script res://tribal_integration_test.gd 2>&1 | tee "$stage/tribal-integration.log"
+"$godot" --headless --path "$stage" --script res://tribal_cooperation_test.gd 2>&1 | tee "$stage/tribal-cooperation.log"
+"$godot" --headless --path "$stage" --script res://tribal_storage_test.gd 2>&1 | tee "$stage/tribal-storage.log"
 ! grep -Eq 'ERROR:|SCRIPT ERROR:' "$stage/"*.log

@@ -134,6 +134,9 @@ func advance_locations(physical_locations: Array[String]) -> void:
         if ruleset_version >= 4:
             _profiles[id]["water_available"] = PersonalWater.needed(water_state, roster, id, "personal") or PersonalWater.needed(water_state, roster, id, "tribal")
             _profiles[id]["canteen_ml"] = water_state.canteens[id]
+        if ruleset_version>=8 and person.controller=="ai":
+            if performing and tick>=int(activity.deadline): _npc_practical(id)
+            _profiles[id]["practical_preference"]=_practical_preference(id)
         if person.controller == "ai" or ruleset_version >= 3 and performing:
             camp.schedule(id, tick, physical_locations.has(person.location), rng, conditions.get(id, {}), _profiles.get(id, {}))
         if ruleset_version >= 5 and traveling and activity.stage=="occupied" and not physical_locations.has(person.location):
@@ -147,6 +150,7 @@ func advance_locations(physical_locations: Array[String]) -> void:
             else: camp.people[id].deadline = tick + 20
         if ruleset_version >= 4 and previous != "spring" and activity.activity == "spring" and not activity.has("water_mode"):
             var mode := "tribal" if PersonalWater.needed(water_state, roster, id, "tribal") and rng.randf() < float(_profiles[id].work) * .75 else "personal"
+            if ruleset_version>=8 and _practical_preference(id)=="spring": mode="tribal"
             if not _water_activity(id, mode): camp.interrupt(id, tick)
         if ruleset_version >= 3 and not resuming and traveling and activity.stage == "occupied" and activity.activity in ["work", "fire", "trail"]:
             activity.deadline = tick + ceili(float(LivingCampRules.DURATION[activity.activity]) / LivingCampRules.efficiency(conditions[id]))
@@ -287,6 +291,8 @@ func project(principal: String, location: String, include_knowledge := true) -> 
         "contribution":water_state.get("statistics", {}).get(actor, {}).duplicate(true)}
     if ruleset_version>=8:
         projection["practical_options"]=practical_options(actor,str(camp.conversations.get(actor,"")))
+        projection["first_meetings"]=TribalDynamics.first_projection(tribal_dynamics,actor) if include_knowledge else []
+        projection["practical_memory"]=TribalDynamics.projection(tribal_dynamics,actor,tick) if include_knowledge else []
     if ruleset_version>=7: projection["social_memory"]=SocialState.projection(social_state,actor) if include_knowledge else []
     return projection
 
@@ -629,6 +635,7 @@ func _social_available(owner: String, actor: String) -> bool:
 func _social_event(actor: String, kind: int, key: String, at: int, event_day: int, anchor: Array, amount: int, source := "", generation := 0, recipients: Array = [], resources := 0, actor_anchor: Array = []) -> void:
     var location: String=roster[actor].location
     SocialState.remember(social_state,roster,actor,actor,kind,key,at,event_day,location,"participant",amount,source,generation,"",resources)
+    var witnesses := []
     for owner: String in roster:
         if not _social_available(owner,actor): continue
         var mode := "physical" if social_physical_locations.has(location) else "abstract"
@@ -638,7 +645,11 @@ func _social_event(actor: String, kind: int, key: String, at: int, event_day: in
         elif mode=="abstract":
             witnessed=_social_abstract(owner,actor,anchor,actor_anchor)
         if not witnessed: continue
+        witnesses.append(owner)
         _remember(owner,actor,4 if kind==3 and recipients.has(owner) else kind,key,at,event_day,location,mode,amount,source,generation,"",resources)
+
+    if ruleset_version>=8 and kind in [2,3]:
+        TribalDynamics.fulfill(tribal_dynamics,actor,"materials" if kind==2 else "water",key,at,witnesses,event_day)
 
 func _social_commits(at: int, actor_anchor: Array = []) -> void:
     var cursors: Dictionary=social_state.cursors
@@ -713,6 +724,7 @@ func _encounters() -> void:
             if not tribal_dynamics.pairs[owner].get(subject,{}).get("first",{}).is_empty(): continue
             var key := owner+":"+subject
             var physical: bool=social_physical_locations.has(roster[owner].location)
+            var samples: Dictionary=encounter_samples if physical else tribal_dynamics.samples
             var visible := false
             if physical:
                 visible=dynamics_observer.is_valid() and dynamics_observer.call(owner,subject,roster[owner].location,"encounter")
@@ -721,12 +733,19 @@ func _encounters() -> void:
                 var b := _social_occupied_anchor(subject)
                 visible=not a.is_empty() and not b.is_empty() and CampGathering.distance(a,b)<=3 and _social_abstract(owner,subject,b,b)
             if not visible:
-                encounter_samples.erase(key)
+                samples.erase(key)
                 continue
-            if int(encounter_samples.get(key,-1))==tick-8:
+            if int(samples.get(key,-1))==tick-8:
                 TribalDynamics.first(tribal_dynamics,social_state,owner,subject,"encounter",tick,day(),"physical" if physical else "abstract")
-                encounter_samples.erase(key)
-            else: encounter_samples[key]=tick
+                samples.erase(key)
+            else: samples[key]=tick
+    for samples: Dictionary in [encounter_samples,tribal_dynamics.samples]:
+        for key: String in samples.keys():
+            if int(samples[key])!=tick: samples.erase(key)
+
+func clear_encounters() -> void:
+    encounter_samples.clear()
+    if ruleset_version>=8: tribal_dynamics.samples.clear()
 
 func _direct_presence(a: String, b: String) -> bool:
     if not roster.has(a) or not roster.has(b) or a==b or roster[a].location!=roster[b].location or roster[a].status!="active" or roster[b].status!="active": return false
@@ -758,18 +777,53 @@ func practical_options(requester: String, helper: String) -> Array:
 
 func practical_request(requester: String, helper: String, category: String) -> String:
     if ruleset_version<8 or category not in TribalDynamics.CATEGORIES or not roster.has(helper) or roster[helper].controller!="ai" or not _direct_presence(requester,helper): return "Busy right now."
+    if int(tribal_dynamics.issued)>=SocialState.LIMIT: return "Busy right now."
     if TribalDynamics.busy(tribal_dynamics,requester,tick) or TribalDynamics.busy(tribal_dynamics,helper,tick) or not _practical_safe(requester) or not _practical_safe(helper): return "Busy right now."
     var key := requester+":"+helper+":"+category
     if int(tribal_dynamics.attempts.get(key,{}).get("day",0))==day(): return "We already discussed that today."
     for attempt_key: String in tribal_dynamics.attempts:
         if attempt_key.begins_with(requester+":") and tick-int(tribal_dynamics.attempts[attempt_key].tick)<240: return "Busy right now."
-    tribal_dynamics.attempts[key]={"tick":tick,"day":day()}
+    tribal_dynamics.attempts[key]={"tick":tick,"day":day(),"response":"declined"}
     if not _practical_feasible(helper,category): return "No useful work available right now."
     for actor: String in [requester,helper]:
         var accepted: Array=tribal_dynamics.accepted.get(actor,[day(),0])
         if accepted[0]==day() and accepted[1]>=2: return "Busy right now."
     var influence := TribalDynamics.influence(tribal_dynamics,social_state,helper,requester,category)
-    var willingness := roundi(450*float(_profiles[helper].work)+200*LivingCampRules.efficiency(conditions[helper])+ .25*influence+100*.5)
+    var willingness := roundi(450*float(_profiles[helper].work)+200*LivingCampRules.efficiency(conditions[helper])+ .25*influence+100*_practical_urgency(helper,category))
     if willingness<600: return "No thanks, I'll choose my own work."
+    tribal_dynamics.attempts[key].response="accepted"
     TribalDynamics.accept(tribal_dynamics,social_state,requester,helper,category,tick,day())
     return "Yes, I'll try to help with materials." if category=="materials" else "Yes, I'll try to refill tribal water."
+
+func _practical_preference(actor: String) -> String:
+    var record: Dictionary=tribal_dynamics.agreements.get(actor,{})
+    if record.is_empty() or record.status!="accepted" or tick>int(record.deadline) or not _practical_safe(actor) or not _practical_feasible(actor,record.category): return ""
+    return "work" if record.category=="materials" else "spring"
+
+func _npc_practical(requester: String) -> void:
+    var camp: CampSimulation=camps[roster[requester].location]
+    if not _practical_safe(requester) or camp.conversations.has(requester) or camp.conversations.values().has(requester) or TribalDynamics.busy(tribal_dynamics,requester,tick): return
+    if float(_profiles[requester].work)+float(_profiles[requester].social)<1.1: return
+    for helper: String in roster:
+        if helper==requester or roster[helper].controller!="ai" or roster[helper].tribe!=roster[requester].tribe or not _practical_safe(helper) or camp.conversations.has(helper) or camp.conversations.values().has(helper) or not _direct_presence(requester,helper): continue
+        for category: String in practical_options(requester,helper):
+            var key := requester+":"+helper+":"+category
+            if int(tribal_dynamics.attempts.get(key,{}).get("day",0))==day(): continue
+            practical_request(requester,helper,category)
+            return
+
+func _practical_urgency(actor: String, category: String) -> float:
+    var members := PersonalWater.members(roster,actor)
+    if category=="water":
+        var deficit := 0
+        for id: String in members:
+            if id!=actor: deficit+=PersonalWater.CAPACITY-int(water_state.canteens[id])
+        return clampf(float(deficit)/maxi(1,(members.size()-1)*PersonalWater.CAPACITY),0,1)
+    var total := 0
+    var goal := members.size()*5 # wood x2; coconut, bamboo, fronds x1
+    for type: String in CampGathering.TYPES:
+        var stock := 0
+        for item: Dictionary in opening.tribal_inventory[roster[actor].tribe].values():
+            if item.type==type: stock+=int(item.quantity)
+        total+=maxi(0,members.size()*(2 if type=="wood" else 1)-stock)
+    return clampf(float(total)/maxi(1,goal),0,1)

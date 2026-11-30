@@ -15,3 +15,19 @@ encounters, trusted physical LOS/avatar heading callback, abstract occupied-anch
 path, direct mutual presence revalidation, revision-fenced practical command and
 two contextual talk controls. Focused 15 encounter/consent checks pass. Physical
 terrain/UI integration and broad acceptance remain M3 gates; normal v7 retained.
+
+M3 implementation checkpoint (2026-11-30): existing scheduler receives only a
++0.20 feasible work/spring bias; original random draws, load continuation, urgent
+needs and task outcomes retained. NPC exchanges occur before occupied activity
+release, with direct presence and bounded attempts/acceptance. Positive existing
+delivery/water commits close expectations; requester projection remains unconfirmed
+without owned sight. No penalty on timeout. Latest per-helper agreement plus durable
+per-pair evidence/attempt and per-actor day budgets bound storage and replay.
+
+Focused gates pass: dynamics38, encounter/command20, cooperation19, storage12,
+physical15, authored visible water/UI fixture. Authentic-schema large v7 migration
+1,246,025 -> v8 1,246,345 bytes with exact old state/readback. Chromium six generations
+2,297,124 total characters, 12.5ms roundtrip, quota failure preserves old generations.
+Normal local GameApp explicitly initializes/restores v8 after these gates; default
+simulation APIs remain v7 for historical callers and original regression assertions.
+Final integrated CI and independent review remain separate readiness gates.
