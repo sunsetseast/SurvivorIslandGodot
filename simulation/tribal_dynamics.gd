@@ -143,7 +143,12 @@ static func monotonic(old: Dictionary, next: Dictionary) -> bool:
             for field: String in ["id","requester","helper","category","tick","day","deadline"]:
                 if b.get(field)!=a[field]: return false
             if a.status!="accepted" and b!=a: return false
-        elif a.status=="accepted" and int(b.tick)<=int(a.deadline): return false
+        elif a.status=="accepted" and int(b.tick)<=int(a.deadline):
+            # A helper may finish and accept again between two checkpoints.
+            # Own completed-action evidence is durable even without requester sight.
+            var prior: Dictionary=old.pairs[helper].get(a.requester,{})
+            var current: Dictionary=next.get("pairs",{}).get(helper,{}).get(a.requester,{})
+            if prior.is_empty() or current.is_empty() or current.counts[5]<=prior.counts[5]: return false
     for key: String in old.attempts:
         var a: Dictionary=old.attempts[key]
         var b: Dictionary=next.get("attempts",{}).get(key,{})

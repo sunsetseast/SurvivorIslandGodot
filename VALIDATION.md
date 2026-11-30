@@ -46,3 +46,15 @@ The staged full Tonsai suite is running; final exact-head GitHub CI is authorita
 No merge, deployment, private build, owner-device acceptance or independent final
 review claimed. Device steps remain ACCEPTANCE.md movement/orbit/both modes,
 landscape scroll overlay, consent/refusal, NPC work, save/reopen and suspension.
+
+Follow-up persistence gate: accepted checkpoint -> actual completion -> new helper
+agreement before the old deadline is a legal between-save transition. Guard uses
+helper-owned durable completion evidence to distinguish it from overwriting a live
+request. `tribal_cooperation_test.gd`: 25 checks, zero failures. Final authored UI
+fixture including intentional dialogue pause: zero failures, real service at tick65.
+At implementation ec0d30953b8c9e5f387996f4ee6b4651f79171ee Web Preview
+(run 46389076013) and Character Lab (46389075824) passed. Tonsai (46389075698)
+is still running. Earlier M2 Tonsai failure was the unchanged deck-traffic manual
+fixture's 9s jam against its existing 8s assertion; assertion/code not weakened.
+Final follow-up head CI results will be linked in draft PR #25 (immutable run logs),
+so evidence updates need not repeatedly trigger identical suites for documentation.

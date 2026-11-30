@@ -31,3 +31,8 @@ physical15, authored visible water/UI fixture. Authentic-schema large v7 migrati
 Normal local GameApp explicitly initializes/restores v8 after these gates; default
 simulation APIs remain v7 for historical callers and original regression assertions.
 Final integrated CI and independent review remain separate readiness gates.
+
+M3 persistence follow-up: legal completion/new acceptance between saves covered by
+25 passing cooperation checks. Final authored UI/dialogue-pause check passes. M1/M2/M3
+commits pushed; only integrated CI readiness and independent review/device acceptance
+remain. Final exact-head CI links and outcomes are maintained on draft PR #25.

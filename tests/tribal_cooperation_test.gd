@@ -33,6 +33,9 @@ func _initialize() -> void:
         camp.people[helper].last_activity="work"
         check(sim.practical_request(owner,helper,"water").begins_with("Yes"),"water consent")
         camp.people[helper].deadline=0
+        var accepted_save := sim.snapshot()
+        var provider := LocalSaveProvider.new(LocalDataStore.new("tribal-between-"+GameStateData.new_id()))
+        check(provider.write(1,accepted_save,0).status=="valid","accepted checkpoint before completion")
         var prior: int=sim.water_state.completion
         var started := false
         for i in 180:
@@ -54,6 +57,12 @@ func _initialize() -> void:
         check(sim.tribal_dynamics==before,"outcome cursor prevents duplicate fulfillment")
         sim.tick=int(record.deadline)+1
         check(TribalDynamics.projection(sim.tribal_dynamics,owner,sim.tick)[0].status==("fulfilled" if witnessed else "expired_unconfirmed"),"unconfirmed timeout private")
+        sim.tick=int(record.outcome_tick)
+        var next_requester: String=PersonalWater.members(sim.roster,helper).filter(func(id: String) -> bool: return id not in [owner,helper])[0]
+        sim.water_state.canteens[next_requester]=0
+        check(sim.practical_request(next_requester,helper,"water").begins_with("Yes"),"second requester after actual completion")
+        check(provider.write(1,sim.snapshot(),1).status=="valid","completion plus new acceptance between saves is legal")
+        provider.erase(1)
     # No physical callback and no abstract camp means no new evidence or request.
     var v8 := make()
     var data := v8.snapshot()
