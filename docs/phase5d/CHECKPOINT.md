@@ -44,3 +44,7 @@ score, receipt, memory or category counter is replayed. New focused migration
 regressions pass. Previous final-head simulation/save verification passed and all
 local staged Tonsai tests completed without failures; this changed migration path
 requires refreshed exact-head integrated CI before handoff.
+
+Final persistence tightening: retained fulfillment source IDs must also match the
+actual actor/tick, with 29 passing cooperation checks. Refresh final exact-head
+integrated CI after this codec-only correction; PR remains draft for separate review.

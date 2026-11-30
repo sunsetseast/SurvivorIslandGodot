@@ -66,3 +66,10 @@ all prior social fields byte-equivalent and initializes no historical counters.
 pre-initialization retained evidence from new v8 cues. Conservative bound includes
 the longer retained provenance string. Local staged original Tonsai loop completed
 with zero failures/errors; immutable exact-head GitHub logs remain final evidence.
+
+Retained fulfillment provenance gate: codec now verifies actor and exact outcome tick
+against retained original delivery/water events, and rejects absent references inside
+the retained range. Evicted older references remain bounded by original monotonic
+source cursors. Forged helper/tick regressions plus existing real completion/reload
+checks: `tribal_cooperation_test.gd` 29 checks, zero failures. No outcome journal,
+original assertion, runtime event semantics or private staging guard changed.

@@ -50,6 +50,15 @@ func _initialize() -> void:
         var view: Array=TribalDynamics.projection(sim.tribal_dynamics,owner,sim.tick)
         check(view[0].status==("fulfilled" if witnessed else "accepted_unconfirmed"),"no remote completion notice")
         check(SaveCodec.decode(SaveCodec.encode(sim.snapshot(),1,100)).status=="valid","fulfilled save valid")
+        var forged := sim.snapshot()
+        forged.tribal_dynamics.agreements[helper].outcome_tick-=1
+        check(SaveCodec.decode(SaveCodec.encode(forged,1,100)).status=="corrupt","retained outcome tick provenance enforced")
+        forged=sim.snapshot()
+        var other_helper: String=PersonalWater.members(sim.roster,helper).filter(func(id: String) -> bool: return id not in [owner,helper])[0]
+        forged.tribal_dynamics.agreements[other_helper]=forged.tribal_dynamics.agreements[helper].duplicate(true)
+        forged.tribal_dynamics.agreements.erase(helper)
+        forged.tribal_dynamics.agreements[other_helper].helper=other_helper
+        check(SaveCodec.decode(SaveCodec.encode(forged,1,100)).status=="corrupt","retained outcome actor provenance enforced")
         var restored := SeasonSimulation.restore(sim.snapshot(),false)
         check(restored.snapshot()==sim.snapshot(),"fulfilled exact reload")
         var before := sim.tribal_dynamics.duplicate(true)

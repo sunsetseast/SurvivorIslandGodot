@@ -210,4 +210,14 @@ static func _valid_configurable(state: Dictionary) -> bool:
             if record.status!="fulfilled": continue
             var parts: PackedStringArray=record.outcome.split(":")
             if int(parts[1])>int(state.social_state.cursors[parts[0]]): return false
+            var events: Array=state.gathering_state.events if parts[0]=="delivery" else state.water_state.events
+            var found := false
+            for event: Dictionary in events:
+                if int(event.id)!=int(parts[1]): continue
+                found=true
+                var worker: String=event.transporter if parts[0]=="delivery" else event.actor
+                if worker!=record.helper or int(event.tick)!=int(record.outcome_tick): return false
+            # Older evicted references remain bounded by the durable source cursor.
+            # Within the retained range an absent reference is not a real outcome.
+            if not found and not events.is_empty() and int(parts[1])>=int(events[0].id): return false
     return true
