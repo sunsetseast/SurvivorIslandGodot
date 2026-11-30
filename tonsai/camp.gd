@@ -98,8 +98,10 @@ func _ready() -> void:
         gathering.camp = self
         add_child(gathering)
     loaded = true
+    if local_host != null: local_host.bind_social_observer(_social_witness)
 
 func _exit_tree() -> void:
+    if local_host != null: local_host.bind_social_observer(Callable())
     if session != null and session.resolved.is_connected(_apply_talk_result):
         session.resolved.disconnect(_apply_talk_result)
     if _bridge != null and _review:
@@ -415,3 +417,29 @@ func living_action(kind: String, site: String, resource := "") -> Dictionary:
         if result.get("ok", false):
             hud.action_message.text = "Drank %d ml" % -water_ml if water_ml < 0 else "Refilled %d ml" % water_ml if water_ml > 0 else "Cancelled" if kind == "camp.stop" else "Action started"
     return result
+
+# Mechanically available evidence, not a claim about human attention. Avatar heading
+# is +Z (CampPhysicalMotor), independent of the orbit camera.
+func _social_avatar(actor: String) -> CampPhysicalMotor:
+    if local_host != null and local_host.controls_actor(actor): return player
+    for npc: TonsaiNpc in inhabitants:
+        if npc.contestant==actor: return npc
+    return null
+
+func _social_witness(owner: String, actor: String, location: String, at: int, anchor: Array) -> bool:
+    if not loaded or local_host==null or location!=LOCATION: return false
+    var observer := _social_avatar(owner)
+    var subject := _social_avatar(actor)
+    if not is_instance_valid(observer) or not is_instance_valid(subject) or observer.swimming() or subject.swimming() or not observer.is_inside_tree() or not subject.is_inside_tree(): return false
+    var target := Vector3(float(anchor[0]),float(anchor[1]),float(anchor[2]))
+    if not site.heights.is_empty(): target=site.ground(target.x,target.z)
+    if subject.global_position.distance_to(target)>SeasonSimulation.REACH: return false
+    var offset := subject.global_position-observer.global_position
+    if offset.length()>8.0: return false
+    var flat := Vector3(offset.x,0,offset.z)
+    if offset.length()>1.5 and Vector3(sin(observer.travel_heading),0,cos(observer.travel_heading)).dot(flat.normalized())<cos(deg_to_rad(70)): return false
+    var eye := observer.global_position+Vector3.UP*1.35
+    for point: Vector3 in [subject.global_position+Vector3.UP*1.35,target+Vector3.UP*.8]:
+        var ray := PhysicsRayQueryParameters3D.create(eye,point,1)
+        if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): return false
+    return true

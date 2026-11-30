@@ -79,7 +79,7 @@ func _write(slot: int, state: Dictionary, expected_revision: int, replacement: b
                     if int(next.get("statistics", {}).get(actor, {}).get(field, {}).get(type, -1)) < int(old.statistics[actor][field][type]): return {"status":"conflict"}
         for source: String in old.sources:
             if int(next.get("sources", {}).get(source, {}).get("generation", -1)) < int(old.sources[source].generation): return {"status":"conflict"}
-    if not replacement and previous.status == "valid" and previous.state.get("ruleset_version",0) == 6:
+    if not replacement and previous.status == "valid" and previous.state.get("ruleset_version",0) >= 6:
         var old: Dictionary = previous.state.gathering_state.harvesting
         var next: Dictionary = state.get("gathering_state",{}).get("harvesting",{})
         if int(next.get("sequence",-1))<int(old.sequence) or int(next.get("dawn",-1))<int(old.dawn): return {"status":"conflict"}
@@ -91,6 +91,38 @@ func _write(slot: int, state: Dictionary, expected_revision: int, replacement: b
             var row: Dictionary = next.get("sources",{}).get(id,{})
             if int(row.get("generation",-1))<int(old.sources[id].generation) or int(row.get("produced",-1))<int(old.sources[id].produced): return {"status":"conflict"}
             if row.get("generation")==old.sources[id].generation and int(row.get("contacts",-1))<int(old.sources[id].contacts): return {"status":"conflict"}
+    if not replacement and previous.status == "valid" and previous.state.get("ruleset_version",0)>=7:
+        var old: Dictionary=previous.state.social_state
+        var next: Dictionary=state.get("social_state",{})
+        if next.get("initialized_tick")!=old.initialized_tick or int(next.get("sequence",-1))<int(old.sequence): return {"status":"conflict"}
+        for key: String in old.cursors:
+            if int(next.get("cursors",{}).get(key,-1))<int(old.cursors[key]): return {"status":"conflict"}
+        if int(state.get("tick",-1))<int(previous.state.tick): return {"status":"conflict"}
+        for owner: String in old.owners:
+            if int(next.get("owners",{}).get(owner,{}).get("sequence",-1))<int(old.owners[owner].sequence): return {"status":"conflict"}
+            for subject: String in old.owners[owner].edges:
+                var a: Dictionary=old.owners[owner].edges[subject]
+                var b: Dictionary=next.get("owners",{}).get(owner,{}).get("edges",{}).get(subject,{})
+                if int(b.get("day",-1))<int(a.day): return {"status":"conflict"}
+                if b.get("receipts") is not String or b.receipts.length()!=512: return {"status":"conflict"}
+                for index in 512:
+                    var bits: int = a.receipts.substr(index,1).hex_to_int()
+                    if (b.receipts.substr(index,1).hex_to_int() & bits)!=bits: return {"status":"conflict"}
+
+                if b.get("cooldowns") is not Array or b.cooldowns.size()!=3: return {"status":"conflict"}
+                for i in 3:
+                    if int(b.cooldowns[i])<int(a.cooldowns[i]): return {"status":"conflict"}
+                if b.day==a.day:
+                    for field: String in ["positive","negative"]:
+                        if b.get(field) is not Array or b[field].size()!=4: return {"status":"conflict"}
+                        for i in 4:
+                            if int(b[field][i])<int(a[field][i]): return {"status":"conflict"}
+                    for topic: String in a.topics:
+                        if not b.get("topics",{}).has(topic): return {"status":"conflict"}
+                    for source: String in a.episodes:
+                        var row: Dictionary=b.get("episodes",{}).get(source,{})
+                        if int(row.get("generation",-1))<int(a.episodes[source].generation): return {"status":"conflict"}
+
     var next_revision := expected_revision + 1
     var raw := SaveCodec.encode(state, next_revision, int(Time.get_unix_time_from_system()))
     if SaveCodec.decode(raw).status != "valid":

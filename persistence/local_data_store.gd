@@ -39,7 +39,7 @@ func _read_file(path: String) -> Variant:
     var file := FileAccess.open(path, FileAccess.READ)
     if file == null:
         return null
-    if file.get_length() > SaveCodec.MAX_BYTES:
+    if file.get_length() > SaveCodec.V7_MAX_BYTES:
         return "oversized"
     return file.get_as_text()
 

@@ -1,0 +1,23 @@
+# Phase 5C — acceptance matrix
+All new tests pending; prior phase CI does not verify this phase. Test production paths and actual authoritative outcomes, not duplicate scoring logic.
+| ID | Expected |
+|---|---|
+| D1 | 18*17 directed edges, neutral/unknown init, no self; two and three tribes; different observer profiles produce different interpretations; A->B never modifies B->A without own evidence. Signed rule interface bounded, no alliance/loyalty threshold. |
+| E1 | Actual committed harvest contact/production and delivery record correct visible actor, distinct categories; blocked final production retains valid labor observation only; basket unload is one episode, no unseen gatherer attribution. No canceled/uncommitted event effects. |
+| E2 | Actual positive tribal water service: observer witness vs personally benefited+seen vs absent recipient; personal fill/zero other no effect; no leak of remote provider/recipient amounts. |
+| E3 | Existing accepted conversation reply only actual participants; duplicate receipt/reload/topic spam/open-close not extra points; no new dialogue, no strategic intent. |
+| W1 | Real terrain/scene fixture same location in sight vs occluded, out of range, facing away, near-but-occluded, inactive/sleep/swim and absent; actual avatar position vs destination. Player/NPC same witness rules, independently moving camera not hidden intel. |
+| W2 | Event-time snapshot exact per authoritative step incl catch-up without rendering; stale/missing/mismatched observation grants no witness; bind/unbind clears transient guard. No abstract fallback for loaded camp. |
+| W3 | Equivalent abstract occupied/arrived known visibility vs traveling/unknown/other camp; conservative no witness when uncertain; real offscreen contributions still run; no rival disclosure. |
+| C1 | Exact tuning vectors in SPEC, cap/cooldown and same-source labor/production upgrade, same-tick canonical order, saturation, daily reset, no wall-clock drift; repeated spam/evicted history can't farm. No negative penalty for absence/rest. |
+| M1 | Owner-private bounded memories, distinct provenance, oldest eviction and durable score, recency read-only; 96 per owner; no incoming opinions, private traits/witness list/other owner memory or rival info in standard view or receipt; include_knowledge=false returns none. Mutating view cannot mutate source. |
+| S1 | v6->v7 and old chain preserves exact v6 harvesting/water/items/clock/RNG/roster/history/journals; cursor initialized at old ledgers, no retroactive witness, normal v7 once, old v1–v6 independently validated. |
+| S2 | Same seed+observations+JSON continuation exact; save during contact/settling/near dawn, reload no duplicate delta; local stale/downgrade/cursor rollback rejected; corrupt owner/subject/counter/tick/day/delta/record/foreign schema rejected. |
+| S3 | Maximum-shape escaped size bound, near-cap authentic migration and local readback, version-specific byte limits, no deleted history. |
+| B1 | Seeded 2/3 tribe multi-day distribution, demonstrate different observed behavior drives different impressions; no runaway caps, no global boost; no RNG drift with same actions/observations. |
+| P1 | Paired v6/v7 identical fixture tick cost and save size, event-triggered bounded ray/decision checks, no per-frame pairwise polling. Actual iPhone separate. |
+| R1 | Existing 5B.3 full harvesting/clearance/gathering/water/controller/app/talk regressions unchanged; exact final-head integrated CI and code-only host check; private staging safeguards intact. |
+
+Suggested deterministic tuning cases (units per 1000, neutral 500/500/500/0, neutral personality): one labor -> 502/500/512/2; same-generation production upgrade -> 503/500/516/2 (not addition); one separate delivery after cooldown -> 507/503/534/5; same receipt twice -> no additional changes. Direct-benefit witnessed water alone -> 510/508/514/4, absent recipient remains neutral. At cap [25,15,45,40] within day, no additional positive score; next day cap resets but scores don't. Verify these or document an explicitly justified adjustment before implementation. No actual contestant ratings asserted.
+
+M1 pure SocialState/rules/persistence tests; M2 real event hooks and trusted witness adapter, physical tests; M3 abstract parity and integration/benchmark. Stage once, refresh exact changes, focused tests each milestone; final full regression/CI only at readiness. Never weaken existing assertions. Owner test: existing movement, camera, gathering and conversation remain natural, developer diagnostic shows only controlled test evidence, no numeric relationship alerts in normal play. Do not claim owner artistic/device acceptance or deploy. Write VALIDATION.md with exact commands/head/results/limitations.
