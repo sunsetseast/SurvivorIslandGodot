@@ -9,3 +9,9 @@ Reuse earlier prepared stages/artifact if available, refresh exact changed files
 role/influence reads, bounded agreement primitives, codec and local monotonic
 checks added. Normal defaults remain v7. Focused 38 checks pass on pinned Godot.
 M2 next: production observations and consent resolver; M3 remains pending.
+
+M2 implementation checkpoint: owner memory acceptance hook, two-sample transient
+encounters, trusted physical LOS/avatar heading callback, abstract occupied-anchor
+path, direct mutual presence revalidation, revision-fenced practical command and
+two contextual talk controls. Focused 15 encounter/consent checks pass. Physical
+terrain/UI integration and broad acceptance remain M3 gates; normal v7 retained.

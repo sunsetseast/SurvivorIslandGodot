@@ -10,3 +10,10 @@ owner-specific/fading roles, exact reload, malformed state and local rollback.
 Initial failures identified JSON float membership and colon-containing source IDs;
 fixed numeric version checks and source-key parsing, then reran focused checks.
 No normal v8 activation, integrated CI or owner-device acceptance claimed.
+
+## Phase 5D M2
+Same pinned reusable code stage; `--script res://tribal_encounters_test.gd`:
+15 checks, zero failures. Covers directed consecutive samples, mutual request
+presence, accepted commitment, replay without evidence, codec acceptance/expiry,
+missing callback, scene rebind and suspension. Trusted callback fixture verifies
+simulation boundary only; authored terrain and touch layout not yet verified.

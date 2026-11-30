@@ -17,6 +17,7 @@ func _init(simulation: SeasonSimulation, principal: String) -> void:
 
 func submit(request: Dictionary) -> Dictionary:
     if paused and (str(request.get("kind", "")).begins_with("camp.") or str(request.get("kind", "")).begins_with("gather.")): return {"ok":false, "reason":"paused"}
+    if paused and request.get("kind")=="talk.practical": return {"ok":false,"reason":"paused"}
     var result := _simulation.command(_principal, request, _talk_observation)
     _talk_observation = {}
     resolved.emit(result.duplicate(true))
@@ -28,6 +29,7 @@ func view(location: String) -> Dictionary:
 func step(elapsed: float) -> void:
     if paused or (_simulation.ruleset_version >= 3 and elapsed > 1.0) or elapsed < 0:
         _accumulator = 0
+        _simulation.encounter_samples.clear()
         return
     var interval := SeasonSimulation.TICK_SECONDS
     _accumulator = minf(_accumulator + elapsed, interval * MAX_STEPS)
@@ -42,6 +44,8 @@ func step(elapsed: float) -> void:
 
 func bind_physical_location(location: String) -> void:
     _simulation.social_observer=Callable()
+    _simulation.dynamics_observer=Callable()
+    _simulation.encounter_samples.clear()
     _simulation.social_physical_locations.assign([location] if location!="" else [])
     _physical_location = location
     if _simulation.ruleset_version >= 3 and _simulation.camps.has(location):
@@ -104,6 +108,7 @@ func set_paused(value: bool) -> void:
     if value and _simulation.ruleset_version >= 5:
         _simulation.gathering_state.actions.clear()
         _simulation.gathering_state.routes.clear()
+    _simulation.encounter_samples.clear()
     paused = value
     _accumulator = 0
 
@@ -173,3 +178,7 @@ func bind_social_observer(observer: Callable) -> void:
 
 func controls_actor(actor: String) -> bool:
     return _simulation.contestant_for(_principal)==actor
+
+func bind_dynamics_observer(observer: Callable) -> void:
+    _simulation.dynamics_observer=observer
+    _simulation.encounter_samples.clear()

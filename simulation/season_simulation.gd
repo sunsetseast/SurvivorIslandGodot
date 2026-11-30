@@ -18,6 +18,8 @@ var water_state: Dictionary = {}
 var gathering_state: Dictionary = {}
 var social_state: Dictionary = {}
 var tribal_dynamics: Dictionary = {}
+var dynamics_observer := Callable() # trusted (owner,subject,location,mode)
+var encounter_samples: Dictionary = {} # transient, cleared at scene/suspend boundaries
 var social_observer := Callable() # Trusted local scene callback, never serialized.
 var social_physical_locations: Array[String] = []
 var transaction_state := {"sequence":0}
@@ -158,6 +160,9 @@ func advance_locations(physical_locations: Array[String]) -> void:
             elif previous == "shore" and conditions[id].nutrition < 85 * LivingCampRules.SCALE:
                 if not recover(id, "coconut"): recover(id, "fruit")
 
+    if ruleset_version>=8:
+        TribalDynamics.expire(tribal_dynamics,tick)
+        if tick%8==0: _encounters()
     reconcile_equipment()
 
 func observe_travel(location: String, id: String, activity: String, arrived: bool) -> bool:
@@ -215,6 +220,13 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
                 camp.interrupt(target, tick)
             camp.conversations[actor] = target
             event = {"type": "conversation_opened", "with": target}
+        "talk.practical":
+            if ruleset_version<8 or request.get("expected_revision")!=revision or camp.conversations.get(actor)!=target or not _direct_presence(actor,target):
+                return _result(id,false,"unavailable")
+            var category: String=str(request.get("category",""))
+            if category not in practical_options(actor,target): return _result(id,false,"unavailable")
+            var response := practical_request(actor,target,category)
+            event={"type":"practical_reply","with":target,"reply":response}
         "talk.respond":
             var topic: Variant = request.get("topic")
             if camp.conversations.get(actor) != target or topic is not String or not CampSimulation.TOPICS.has(topic):
@@ -225,7 +237,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
             var reply := camp.respond(actor, target, topic, tick, id)
             if ruleset_version>=7:
                 for owner: String in [actor,target]:
-                    SocialState.remember(social_state,roster,owner,target if owner==actor else actor,5,"talk:"+(actor+":"+id).sha256_text(),tick,day(),roster[actor].location,"participant",0,"",0,topic)
+                    _remember(owner,target if owner==actor else actor,5,"talk:"+(actor+":"+id).sha256_text(),tick,day(),roster[actor].location,"participant",0,"",0,topic)
             event = {"type": "conversation_reply", "with": target, "reply": reply}
         "talk.end":
             if camp.conversations.get(actor) != target:
@@ -273,6 +285,8 @@ func project(principal: String, location: String, include_knowledge := true) -> 
         "canteen_ml":water_state.get("canteens", {}).get(actor, -1),
         "gathering":gathering_projection(actor),
         "contribution":water_state.get("statistics", {}).get(actor, {}).duplicate(true)}
+    if ruleset_version>=8:
+        projection["practical_options"]=practical_options(actor,str(camp.conversations.get(actor,"")))
     if ruleset_version>=7: projection["social_memory"]=SocialState.projection(social_state,actor) if include_knowledge else []
     return projection
 
@@ -624,7 +638,7 @@ func _social_event(actor: String, kind: int, key: String, at: int, event_day: in
         elif mode=="abstract":
             witnessed=_social_abstract(owner,actor,anchor,actor_anchor)
         if not witnessed: continue
-        SocialState.remember(social_state,roster,owner,actor,4 if kind==3 and recipients.has(owner) else kind,key,at,event_day,location,mode,amount,source,generation,"",resources)
+        _remember(owner,actor,4 if kind==3 and recipients.has(owner) else kind,key,at,event_day,location,mode,amount,source,generation,"",resources)
 
 func _social_commits(at: int, actor_anchor: Array = []) -> void:
     var cursors: Dictionary=social_state.cursors
@@ -685,3 +699,77 @@ func upgrade_dynamics() -> void:
     if ruleset_version!=7: return
     tribal_dynamics=TribalDynamics.initial(social_state,roster,tick)
     ruleset_version=8
+
+func _remember(owner: String, subject: String, kind: int, key: String, at: int, event_day: int, location: String, mode: String, amount := 0, source := "", generation := 0, topic := "", resources := 0) -> bool:
+    var accepted := SocialState.remember(social_state,roster,owner,subject,kind,key,at,event_day,location,mode,amount,source,generation,topic,resources)
+    if accepted and ruleset_version>=8 and owner!=subject:
+        TribalDynamics.observed(tribal_dynamics,social_state,owner,subject,kind,at,event_day,mode,source,generation,resources)
+    return accepted
+
+func _encounters() -> void:
+    for owner: String in roster:
+        for subject: String in roster:
+            if not _social_available(owner,subject) or not _social_available(subject,owner): continue
+            if not tribal_dynamics.pairs[owner].get(subject,{}).get("first",{}).is_empty(): continue
+            var key := owner+":"+subject
+            var physical: bool=social_physical_locations.has(roster[owner].location)
+            var visible := false
+            if physical:
+                visible=dynamics_observer.is_valid() and dynamics_observer.call(owner,subject,roster[owner].location,"encounter")
+            else:
+                var a := _social_occupied_anchor(owner)
+                var b := _social_occupied_anchor(subject)
+                visible=not a.is_empty() and not b.is_empty() and CampGathering.distance(a,b)<=3 and _social_abstract(owner,subject,b,b)
+            if not visible:
+                encounter_samples.erase(key)
+                continue
+            if int(encounter_samples.get(key,-1))==tick-8:
+                TribalDynamics.first(tribal_dynamics,social_state,owner,subject,"encounter",tick,day(),"physical" if physical else "abstract")
+                encounter_samples.erase(key)
+            else: encounter_samples[key]=tick
+
+func _direct_presence(a: String, b: String) -> bool:
+    if not roster.has(a) or not roster.has(b) or a==b or roster[a].location!=roster[b].location or roster[a].status!="active" or roster[b].status!="active": return false
+    for actor: String in [a,b]:
+        var activity: Dictionary=camps[roster[actor].location].people[actor]
+        if activity.get("needs_presence",false) or activity.activity=="shelter": return false
+    if social_physical_locations.has(roster[a].location):
+        return dynamics_observer.is_valid() and dynamics_observer.call(a,b,roster[a].location,"direct") and dynamics_observer.call(b,a,roster[a].location,"direct")
+    var aa := _social_occupied_anchor(a)
+    var bb := _social_occupied_anchor(b)
+    return not aa.is_empty() and not bb.is_empty() and CampGathering.distance(aa,bb)<=REACH and _social_abstract(a,b,bb,bb) and _social_abstract(b,a,aa,aa)
+
+func _practical_safe(actor: String) -> bool:
+    var activity: Dictionary=camps[roster[actor].location].people[actor]
+    return roster[actor].status=="active" and not activity.get("needs_presence",false) and activity.activity!="shelter" and int(conditions[actor].energy)>25*LivingCampRules.SCALE and int(conditions[actor].hydration)>30*LivingCampRules.SCALE and not gathering_state.actions.has(actor) and not gathering_state.routes.has(actor) and CampGathering.held(gathering_state,actor)=="" and not water_state.reservations.has(actor)
+
+func _practical_feasible(actor: String, category: String) -> bool:
+    if category=="water":
+        return PersonalWater.needed(water_state,roster,actor,"tribal") and GatheringPaths.distance(gathering_state.positions[actor],GatheringPaths.activity_point("spring"))<100000
+    if category!="materials": return false
+    return not GatheringJobs.route(gathering_state,roster,opening.tribal_inventory,actor,tick,float(_profiles[actor].ability)).is_empty()
+
+func practical_options(requester: String, helper: String) -> Array:
+    if ruleset_version<8 or not roster.has(helper) or requester==helper or roster[helper].controller!="ai" or roster[helper].tribe!=roster[requester].tribe: return []
+    var result := []
+    for category: String in TribalDynamics.CATEGORIES:
+        if _practical_feasible(helper,category): result.append(category)
+    return result
+
+func practical_request(requester: String, helper: String, category: String) -> String:
+    if ruleset_version<8 or category not in TribalDynamics.CATEGORIES or not roster.has(helper) or roster[helper].controller!="ai" or not _direct_presence(requester,helper): return "Busy right now."
+    if TribalDynamics.busy(tribal_dynamics,requester,tick) or TribalDynamics.busy(tribal_dynamics,helper,tick) or not _practical_safe(requester) or not _practical_safe(helper): return "Busy right now."
+    var key := requester+":"+helper+":"+category
+    if int(tribal_dynamics.attempts.get(key,{}).get("day",0))==day(): return "We already discussed that today."
+    for attempt_key: String in tribal_dynamics.attempts:
+        if attempt_key.begins_with(requester+":") and tick-int(tribal_dynamics.attempts[attempt_key].tick)<240: return "Busy right now."
+    tribal_dynamics.attempts[key]={"tick":tick,"day":day()}
+    if not _practical_feasible(helper,category): return "No useful work available right now."
+    for actor: String in [requester,helper]:
+        var accepted: Array=tribal_dynamics.accepted.get(actor,[day(),0])
+        if accepted[0]==day() and accepted[1]>=2: return "Busy right now."
+    var influence := TribalDynamics.influence(tribal_dynamics,social_state,helper,requester,category)
+    var willingness := roundi(450*float(_profiles[helper].work)+200*LivingCampRules.efficiency(conditions[helper])+ .25*influence+100*.5)
+    if willingness<600: return "No thanks, I'll choose my own work."
+    TribalDynamics.accept(tribal_dynamics,social_state,requester,helper,category,tick,day())
+    return "Yes, I'll try to help with materials." if category=="materials" else "Yes, I'll try to refill tribal water."

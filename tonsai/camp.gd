@@ -98,10 +98,14 @@ func _ready() -> void:
         gathering.camp = self
         add_child(gathering)
     loaded = true
-    if local_host != null: local_host.bind_social_observer(_social_witness)
+    if local_host != null:
+        local_host.bind_social_observer(_social_witness)
+        local_host.bind_dynamics_observer(_dynamics_witness)
 
 func _exit_tree() -> void:
-    if local_host != null: local_host.bind_social_observer(Callable())
+    if local_host != null:
+        local_host.bind_social_observer(Callable())
+        local_host.bind_dynamics_observer(Callable())
     if session != null and session.resolved.is_connected(_apply_talk_result):
         session.resolved.disconnect(_apply_talk_result)
     if _bridge != null and _review:
@@ -271,6 +275,8 @@ func _apply_talk_result(result: Dictionary) -> void:
                         partner.talking_to = null
                     hud.show_dialog(partner.display_name)
                     break
+        "practical_reply":
+            hud.reply.text=event.reply
         "conversation_reply":
             player.presentation.select(&"Talk")
             hud.reply.text = event.reply
@@ -443,3 +449,21 @@ func _social_witness(owner: String, actor: String, location: String, at: int, an
         var ray := PhysicsRayQueryParameters3D.create(eye,point,1)
         if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): return false
     return true
+
+func _dynamics_witness(owner: String, actor: String, location: String, mode: String) -> bool:
+    if not loaded or local_host==null or location!=LOCATION: return false
+    var observer := _social_avatar(owner)
+    var subject := _social_avatar(actor)
+    if not is_instance_valid(observer) or not is_instance_valid(subject) or not observer.is_inside_tree() or not subject.is_inside_tree() or observer.swimming() or subject.swimming(): return false
+    var offset := subject.global_position-observer.global_position
+    if offset.length()>(3.0 if mode=="encounter" else SeasonSimulation.REACH): return false
+    var locked_talk: bool=is_instance_valid(partner) and ((observer==player and subject==partner) or (subject==player and observer==partner))
+    if offset.length()>1.5 and not (mode=="direct" and locked_talk):
+        if Vector3(sin(observer.travel_heading),0,cos(observer.travel_heading)).dot(Vector3(offset.x,0,offset.z).normalized())<cos(deg_to_rad(70)): return false
+    var ray := PhysicsRayQueryParameters3D.create(observer.global_position+Vector3.UP*1.35,subject.global_position+Vector3.UP*1.35,1)
+    return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+func suggest_practical(category: String) -> void:
+    if local_host==null or not is_instance_valid(partner): return
+    var view := session.view(LOCATION)
+    session.submit({"id":GameStateData.new_id(),"actor":view.controlled,"target":partner.contestant,"kind":"talk.practical","category":category,"expected_revision":view.revision})

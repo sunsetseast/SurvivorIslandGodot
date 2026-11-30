@@ -6,7 +6,7 @@ const CATEGORIES := ["materials","water"]
 const CUES := ["unavailable","encounter","work","help","dialogue"]
 
 static func initial(social: Dictionary, roster: Dictionary, tick: int) -> Dictionary:
-    var state := {"version":1,"initialized_tick":tick,"issued":0,"pairs":{},"agreements":{},"attempts":{}}
+    var state := {"version":1,"initialized_tick":tick,"issued":0,"pairs":{},"agreements":{},"attempts":{},"accepted":{}}
     for owner: String in roster:
         state.pairs[owner]={}
         for subject: String in social.owners[owner].edges:
@@ -79,7 +79,7 @@ static func influence(state: Dictionary, social: Dictionary, owner: String, subj
     return (30*int(scores[1])+25*int(scores[2])+20*int(scores[0])+10*int(scores[3])+15*experience)/100
 
 static func valid(state: Variant, roster: Dictionary, tick: int, day: int, sources: Dictionary) -> bool:
-    if state is not Dictionary or state.size()!=6 or state.get("version")!=1 or not GameStateData.integer(state.get("initialized_tick"),0,tick) or not GameStateData.integer(state.get("issued"),0,SocialState.LIMIT): return false
+    if state is not Dictionary or state.size()!=7 or state.get("version")!=1 or not GameStateData.integer(state.get("initialized_tick"),0,tick) or not GameStateData.integer(state.get("issued"),0,SocialState.LIMIT): return false
     if state.get("pairs") is not Dictionary or state.pairs.size()!=roster.size() or state.get("agreements") is not Dictionary or state.agreements.size()>roster.size() or state.get("attempts") is not Dictionary or state.attempts.size()>roster.size()*18: return false
     for owner: String in roster:
         var pairs: Variant=state.pairs.get(owner)
@@ -122,6 +122,10 @@ static func monotonic(old: Dictionary, next: Dictionary) -> bool:
                     if b.daily[i]<a.daily[i]: return false
                 for key: String in a.episodes:
                     if int(b.episodes.get(key,-1))<int(a.episodes[key]): return false
+    for actor: String in old.accepted:
+        var a: Array=old.accepted[actor]
+        var b: Variant=next.get("accepted",{}).get(actor)
+        if b is not Array or b.size()!=2 or b[0]<a[0] or b[0]==a[0] and b[1]<a[1]: return false
     for helper: String in old.agreements:
         var a: Dictionary=old.agreements[helper]
         var b: Dictionary=next.get("agreements",{}).get(helper,{})
@@ -149,6 +153,9 @@ static func expire(state: Dictionary, tick: int) -> void:
 
 static func accept(state: Dictionary, social: Dictionary, requester: String, helper: String, category: String, tick: int, day: int) -> Dictionary:
     state.issued+=1
+    for actor: String in [requester,helper]:
+        var prior: Array=state.accepted.get(actor,[day,0])
+        state.accepted[actor]=[day,(int(prior[1]) if prior[0]==day else 0)+1]
     var record := {"id":state.issued,"requester":requester,"helper":helper,"category":category,"tick":tick,"day":day,"deadline":tick+240,"status":"accepted","outcome":"","observed":false}
     state.agreements[helper]=record
     count(pair(state,helper,requester),4,day)
@@ -170,11 +177,15 @@ static func fulfill(state: Dictionary, actor: String, category: String, outcome:
         count(pair(state,actor,record.requester),5,day)
 
 static func agreements_valid(state: Dictionary, roster: Dictionary, tick: int, day: int) -> bool:
+    if state.get("accepted") is not Dictionary or state.accepted.size()>roster.size(): return false
+    for actor: String in state.accepted:
+        var row: Variant=state.accepted[actor]
+        if not roster.has(actor) or row is not Array or row.size()!=2 or not GameStateData.integer(row[0],1,day) or not GameStateData.integer(row[1],1,2): return false
     var ids := {}
     var active := {}
     for helper: String in state.agreements:
         var r: Variant=state.agreements[helper]
-        if not roster.has(helper) or r is not Dictionary or r.size()!=11 or r.get("helper")!=helper or not roster.has(r.get("requester")) or r.requester==helper or roster[helper].tribe!=roster[r.requester].tribe or roster[helper].controller!="ai": return false
+        if not roster.has(helper) or r is not Dictionary or r.size()!=10 or r.get("helper")!=helper or not roster.has(r.get("requester")) or r.requester==helper or roster[helper].tribe!=roster[r.requester].tribe or roster[helper].controller!="ai": return false
         if not GameStateData.integer(r.get("id"),1,int(state.issued)) or ids.has(r.id) or r.get("category") not in CATEGORIES or not GameStateData.integer(r.get("tick"),int(state.initialized_tick),tick) or not GameStateData.integer(r.get("day"),1,day) or r.get("deadline")!=r.tick+240 or r.get("status") not in ["accepted","expired","fulfilled"] or r.get("observed") is not bool or r.get("outcome") is not String: return false
         ids[r.id]=true
         if r.status=="fulfilled":

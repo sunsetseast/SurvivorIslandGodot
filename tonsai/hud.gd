@@ -22,6 +22,7 @@ var dialog: PanelContainer
 var speaker: Label
 var reply: Label
 var topics: Array[Button] = []
+var practical_buttons: Dictionary = {}
 var close_button: Button
 var _trace_ready := false
 var tribe_water_button: Button
@@ -94,6 +95,11 @@ func _ready() -> void:
     for topic: String in CampSimulation.TOPICS:
         var button := _button(CampSimulation.TOPICS[topic], camp.respond.bind(StringName(topic)))
         topics.append(button)
+        stack.add_child(button)
+    for category: String in TribalDynamics.CATEGORIES:
+        var button := _button("Suggest gathering materials" if category=="materials" else "Suggest refilling tribal water",camp.suggest_practical.bind(category))
+        practical_buttons[category]=button
+        button.hide()
         stack.add_child(button)
     close_button = _button("Back to camp", camp.end_talk)
     stack.add_child(close_button)
@@ -243,6 +249,8 @@ func refresh() -> void:
         nearby_button.text = "Talk to " + person.display_name
 
 func show_dialog(label: String) -> void:
+    var options: Array=camp.session.view("tonsai").get("practical_options",[])
+    for category: String in practical_buttons: practical_buttons[category].visible=category in options
     speaker.text = label
     reply.text = "What do you want to talk about?"
     nearby_button.hide()

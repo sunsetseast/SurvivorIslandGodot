@@ -52,14 +52,14 @@ static func apply(edge: Dictionary, delta: Array, day: int) -> Array:
 
 ## Called only for a newly consumed authoritative source event and legitimate owner.
 ## Source cursors prevent replay even after memory/episode eviction.
-static func remember(s: Dictionary, roster: Dictionary, owner: String, subject: String, kind: int, key: String, tick: int, day: int, location: String, mode: String, amount := 0, episode := "", generation := 0, topic := "", resources := 0) -> void:
-    if not s.owners.has(owner) or not roster.has(subject) or kind<0 or kind>=BASE.size() or mode not in MODES or key.length()>96: return
+static func remember(s: Dictionary, roster: Dictionary, owner: String, subject: String, kind: int, key: String, tick: int, day: int, location: String, mode: String, amount := 0, episode := "", generation := 0, topic := "", resources := 0) -> bool:
+    if not s.owners.has(owner) or not roster.has(subject) or kind<0 or kind>=BASE.size() or mode not in MODES or key.length()>96: return false
     var bucket: Dictionary = s.owners[owner]
     for m: Dictionary in bucket.memories:
-        if m.key==key: return
+        if m.key==key: return false
     if owner!=subject:
         var edge: Dictionary = bucket.edges[subject]
-        if kind==5 and _receipt_seen(edge,key): return
+        if kind==5 and _receipt_seen(edge,key): return false
         if edge.day!=day: apply(edge,[0,0,0,0],day)
         var delta := weighted(kind,roster[owner].get("attributes",{}))
         var family := 0 if kind<=1 else 1 if kind==2 else 2
@@ -80,12 +80,13 @@ static func remember(s: Dictionary, roster: Dictionary, owner: String, subject: 
         if delta.any(func(v: int) -> bool: return v!=0):
             apply(edge,delta,day)
             if kind!=5: edge.cooldowns[family]=tick
-    if int(s.sequence)>=LIMIT: return
+    if int(s.sequence)>=LIMIT: return false
     s.sequence+=1
     bucket.sequence+=1
     bucket.memories.append({"id":bucket.sequence,"subject":subject,"kind":kind,"key":key,"tick":tick,"day":day,"location":location,"mode":mode,"confidence":1000,"salience":BASE[kind][3],"amount":amount})
     if resources!=0: bucket.memories.back()["resources"]=resources
     if bucket.memories.size()>MEMORY_LIMIT: bucket.memories.pop_front()
+    return true
 
 static func projection(s: Dictionary, owner: String) -> Array:
     var result: Array=s.owners[owner].memories.duplicate(true) if s.owners.has(owner) else []
