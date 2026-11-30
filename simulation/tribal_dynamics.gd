@@ -17,6 +17,10 @@ static func initial(social: Dictionary, roster: Dictionary, tick: int) -> Dictio
             var row := pair(state,owner,subject)
             # Retained history proves familiarity, never an invented first meeting.
             row.first={"cue":"unavailable","tick":-1,"day":0,"mode":"historical"}
+            if not memories.is_empty():
+                var known: Dictionary=memories[0]
+                var kind: int=known.kind
+                row.first={"cue":"work" if kind<=1 else "help" if kind<=4 else "dialogue","tick":known.tick,"day":known.day,"mode":"retained_"+str(known.mode)}
     return state
 
 static func pair(state: Dictionary, owner: String, subject: String) -> Dictionary:
@@ -95,6 +99,8 @@ static func valid(state: Variant, roster: Dictionary, tick: int, day: int, sourc
             if f.size()!=4 or f.get("cue") not in CUES: return false
             if f.cue=="unavailable":
                 if f.get("tick")!=-1 or f.get("day")!=0 or f.get("mode")!="historical": return false
+            elif f.get("mode") in ["retained_participant","retained_physical","retained_abstract"]:
+                if f.cue=="encounter" or not GameStateData.integer(f.get("tick"),0,int(state.initialized_tick)) or not GameStateData.integer(f.get("day"),1,day): return false
             elif not GameStateData.integer(f.get("tick"),int(state.initialized_tick),tick) or not GameStateData.integer(f.get("day"),1,day) or f.get("mode") not in SocialState.MODES: return false
             for key: String in row.episodes:
                 var parts := key.rsplit(":",true,1)

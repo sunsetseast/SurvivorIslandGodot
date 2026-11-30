@@ -24,6 +24,13 @@ func _initialize() -> void:
         check(SeasonSimulation.restore(baseline,true,8).snapshot()==sim.snapshot(),"opt-in migration")
         var owner: String=sim.roster.keys()[0]
         var subject: String=PersonalWater.members(sim.roster,owner)[1]
+        var retained_social := sim.social_state.duplicate(true)
+        SocialState.remember(retained_social,sim.roster,owner,subject,5,"talk:"+"retained".sha256_text(),sim.tick,sim.day(),sim.roster[owner].location,"participant",0,"",0,"camp")
+        var original_social := retained_social.duplicate(true)
+        var retained := TribalDynamics.initial(retained_social,sim.roster,sim.tick)
+        check(retained_social==original_social,"retained evidence migration never reapplies scores or memory")
+        check(retained.pairs[owner][subject].first=={"cue":"dialogue","tick":sim.tick,"day":sim.day(),"mode":"retained_participant"},"earliest retained cue is factual, true first meeting unknown")
+        check(TribalDynamics.valid(retained,sim.roster,sim.tick,sim.day(),sim.gathering_state.harvesting.sources),"retained cue validates")
         var d: Dictionary=sim.tribal_dynamics
         check(TribalDynamics.influence(d,sim.social_state,owner,subject,"materials")==500,"unknown neutral decision baseline")
         TribalDynamics.first(d,sim.social_state,owner,subject,"encounter",0,1,"physical")

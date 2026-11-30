@@ -23,7 +23,7 @@ func _initialize() -> void:
         for subject: String in sim.roster:
             if owner==subject or sim.roster[owner].tribe!=sim.roster[subject].tribe: continue
             var row := TribalDynamics.pair(bound,owner,subject)
-            row.first={"cue":"encounter","tick":SeasonSimulation.MAX_TICK,"day":1000000,"mode":"participant"}
+            row.first={"cue":"encounter","tick":SeasonSimulation.MAX_TICK,"day":1000000,"mode":"retained_participant"}
             row.counts=[1000000,1000000,1000000,1000000,1000000,1000000]
             row.last=[1000000,1000000,1000000,1000000,1000000,1000000]
             row.resources=[1000000,1000000,1000000,1000000]

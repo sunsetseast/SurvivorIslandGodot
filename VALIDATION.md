@@ -58,3 +58,11 @@ is still running. Earlier M2 Tonsai failure was the unchanged deck-traffic manua
 fixture's 9s jam against its existing 8s assertion; assertion/code not weakened.
 Final follow-up head CI results will be linked in draft PR #25 (immutable run logs),
 so evidence updates need not repeatedly trigger identical suites for documentation.
+
+Retained v7 observation follow-up: earliest known cue/time is retained with explicit
+`retained_*` provenance, never asserted as the true first meeting. Migration leaves
+all prior social fields byte-equivalent and initializes no historical counters.
+`tribal_dynamics_test.gd`: 44 checks, zero failures. Strict validator distinguishes
+pre-initialization retained evidence from new v8 cues. Conservative bound includes
+the longer retained provenance string. Local staged original Tonsai loop completed
+with zero failures/errors; immutable exact-head GitHub logs remain final evidence.

@@ -36,3 +36,11 @@ M3 persistence follow-up: legal completion/new acceptance between saves covered 
 25 passing cooperation checks. Final authored UI/dialogue-pause check passes. M1/M2/M3
 commits pushed; only integrated CI readiness and independent review/device acceptance
 remain. Final exact-head CI links and outcomes are maintained on draft PR #25.
+
+Retained-history migration follow-up: earliest retained owner observation seeds a
+factual work/help/dialogue summary with `retained_*` provenance (true historical
+first meeting unknown); familiar edges without history remain unavailable. No old
+score, receipt, memory or category counter is replayed. New focused migration
+regressions pass. Previous final-head simulation/save verification passed and all
+local staged Tonsai tests completed without failures; this changed migration path
+requires refreshed exact-head integrated CI before handoff.
