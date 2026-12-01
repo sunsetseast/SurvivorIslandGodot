@@ -1,5 +1,7 @@
 # Survivor Island technical design
 
+For the current implementation baseline, source/test map, and Phase 5+ design/spec links, start with [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md). This document retains earlier architecture and milestone history; the current source and relevant phase specifications supersede historical status descriptions. Avoid rereading the full document for a narrowly scoped task.
+
 The game application and local technical season use Godot 4.7.2, typed GDScript and the Compatibility renderer. Phase 0 and the character laboratory remain separately staged development builds. The game starts at `application/game_app.tscn`. Controller B is the game default. Controller A remains available from the camp HUD for comparison.
 
 ## Application and ownership
@@ -39,6 +41,8 @@ Schema 2 adds the dive flag to the v1 pose. The migration defaults it to surface
 Each slot alternates between two independently checksummed generations. A completed write is read back. A truncated generation leaves the other readable. Native writes to `user://` and flushes the newly written generation. Web replaces one origin-local `localStorage` entry synchronously, which avoids waiting for a deferred filesystem flush. Browser storage is best effort and can disappear with site data clearing, privacy mode, eviction, a different origin or a different device. One client instance per save slot is supported. Revision checks catch sequential stale writes. Simultaneous writers across browser processes do not have a transactional lock. Storage failures surface in the UI.
 
 ## Original game integration
+
+For the pinned, phased migration inventory and relevant legacy tests, use [LEGACY_2025_MIGRATION.md](design/LEGACY_2025_MIGRATION.md). For the overall product decisions and open items, see [GAME_DESIGN_BIBLE.md](design/GAME_DESIGN_BIBLE.md). The historical integration discussion below remains reference material.
 
 The read-only SurvivorIsland2025 audit establishes existing system ownership and fidelity targets. Its save audit documents world snapshots and the difficult in-flight boundaries around camp activities, strategy and Tribal Council. The conversation and delegation architecture resolve semantic actions once, preserve attributed evidence, and give each contestant a separate view of what they heard, saw or inferred. [Save audit](https://github.com/sunsetseast/SurvivorIsland2025/blob/main/docs/save-state-audit.md) · [Conversations](https://github.com/sunsetseast/SurvivorIsland2025/blob/main/docs/conversations/ARCHITECTURE.md) · [Delegation](https://github.com/sunsetseast/SurvivorIsland2025/blob/main/docs/strategic-delegation/ARCHITECTURE.md)
 

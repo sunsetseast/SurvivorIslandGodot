@@ -15,3 +15,6 @@ Previously suggested Lowpoly Sticks and MaX3Dd machete are marked NoAI on their 
 
 ## 5B.2 update
 Specific reverified candidate pages, direct GLB links, animation sources and fallback choices are in [ASSETS.md](../phase5b2/ASSETS.md). Listing metadata is not imported evidence. Selected asset acquisition and visual verification remain implementation tasks.
+
+## Current provenance navigation
+Merged 5B.2 gathering and 5B.3 harvesting source are not merely candidate research. See [gathering provenance](../../tonsai/assets/gathering/PROVENANCE.md), [5B.3 asset notes](../phase5b3/ASSETS.md) and [marooning provenance](../../marooning/assets/supplies/PROVENANCE.md) for actual source/usage. Do not equate candidate listing or automated import with visual/device approval. UI asset direction is in [UI_UX.md](UI_UX.md); no private assets or URLs in public registry.
