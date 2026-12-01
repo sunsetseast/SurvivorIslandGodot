@@ -9,7 +9,7 @@ Status baseline: merged PR #25, main da06bb7a44380c635ca9d1a8ae6baa1be45507a5 (2
 | 5B.3 | Merged (#23): Individual bamboo stalk felling, deadwood chopping, palm shaking, machete bonuses; climbing deferred until feasible; see ../phase5b3/SPEC.md |
 | 5C | Merged (#24): directional affinity/trust, firsthand observation, owner-specific memory; see ../phase5c/SPEC.md |
 | 5D | Merged (#25): first impressions, owner-specific roles/influence, bounded practical consent and actual fulfillment; normal local v8; see ../phase5d/SPEC.md |
-| 5E | Next roadmap candidate (not yet authorized): contextual conversations, NPC approaches, consent, actual shared presence; extend existing v7/v8 systems rather than rebuilding them |
+| 5E | Next roadmap candidate (implementation not authorized): contextual conversations, NPC approaches, consent, actual shared presence; extend existing v7/v8 systems rather than rebuilding them. Planning package in draft review: ../phase5e/CHECKPOINT.md (spec, audit, UI/UX, acceptance, milestones, owner decisions) |
 | 5F.1 | Cooperative shelter project and visual stages, social conflict/quality |
 | 5F.2 | Firemaking, cooking, fuel, weather/sleep integration as appropriate |
 | 5F.3A | Aquatic populations, habitats, schools, crabs, visible life |
