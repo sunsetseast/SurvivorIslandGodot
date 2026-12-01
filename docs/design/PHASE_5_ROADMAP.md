@@ -20,8 +20,10 @@ Status baseline: merged PR #25, main da06bb7a44380c635ca9d1a8ae6baa1be45507a5 (2
 | 5H | Physical idol hunting, clues, private knowledge and surveillance |
 | 5I | Multi-day integrated balancing and certification |
 | 6 | Challenges, rewards and schedule |
-| 7 | Tribal Council, votes, elimination and complete season loop |
+| 7 | Tribal Council, votes and elimination; later season progression (swaps, merge, jury, finalists/winner) required for complete loop; exact phase split open |
 
 Deferred opening refinement (4D.5): revised catalog, offshore reward labeling and prominent availability/claimed/expired announcement, physical reward removal, clear automatic steering instructions. Preserve 60-second collection, voluntary launches, existing collision/paddle/handoff. No redesign now. Future course proposals could be social crew decisions, not individual steering. Keep old catalog definitions and histories valid. Do not treat later roadmap items as implementation requirements for 5B.1.
 
 Decision references: EQUIPMENT_SUPPLIES_REWARDS.md, SURVIVAL_ACTIVITIES.md, AQUATIC_ECOSYSTEM.md, ASSET_REGISTRY.md. These supersede conflicting earlier planning proposals, not historical save semantics. Exact future values are tuning proposals, not canon. Prefer focused PRs and finish gameplay loop before perfection. Start draft PR early and update committed checkpoint at coherent milestones; continue same branch after usage reset. No new paid services, public/private deployment or database permissions without owner authorization.
+
+Planning references: [game design bible](GAME_DESIGN_BIBLE.md), [legacy migration](LEGACY_2025_MIGRATION.md), [UI/UX](UI_UX.md), [deferred challenge catalogue](CHALLENGES.md). Preserve existing 5C/5D authority; 5E context and initiative should not implement all legacy strategic actions before 5G or backing challenge/idol/council systems. UI and opening refinements remain separate scoped tasks. No future phase is approved simply by appearing here.

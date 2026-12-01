@@ -51,7 +51,11 @@ Paths below are relative to repository root and are navigation starting points, 
 
 ## Design bible and roadmap
 
-Existing modular design bibles remain canonical for intended mechanics; no duplicate master mechanics specification:
+Start with the [game design bible and decision register](design/GAME_DESIGN_BIBLE.md) for full product vision, owner direction, open questions and scope. Read only relevant sections; modular design bibles remain canonical for detailed mechanics:
+- [UI/UX design](design/UI_UX.md): owner visual direction, compact HUD, controls, modular asset contract and future UI Lab.
+- [Challenge research](design/CHALLENGES.md): deferred candidate catalogue and engine principles.
+- [2025 migration brief](design/LEGACY_2025_MIGRATION.md): pinned reference, phased coverage/gaps, source/test map, semantic migration rules.
+- [Documentation audit](design/DOCUMENTATION_AUDIT.md): reconciliation scope and evidence limits.
 - [Phase 5 roadmap](design/PHASE_5_ROADMAP.md): ordered remaining development.
 - [Survival activities](design/SURVIVAL_ACTIVITIES.md): physical work, water, shelter, fire, social work, idols.
 - [Equipment, supplies, rewards](design/EQUIPMENT_SUPPLIES_REWARDS.md): existing starting gear, unlimited water, proposed future catalog and historical compatibility.
@@ -60,7 +64,7 @@ Existing modular design bibles remain canonical for intended mechanics; no dupli
 - [Technical design](TECHNICAL_DESIGN.md): architecture and historical milestones. For 5A–5D use latest relevant phase docs rather than reading the whole long historical document.
 - Read-only references: sunsetseast/SurvivorIsland2025 and sunsetseast/SurvivorIsland3Dprototype. Consult only relevant features; compare to current Godot systems and adapt concepts, not wholesale ports.
 
-Next roadmap candidate is 5E (contextual conversations, NPC approaches, consent and shared presence), not authorization to start. It must build on existing v7/v8 observation, memory, requests and scheduler; do not build a second social engine. 5F shelter/fire/aquatic, 5G strategy, 5H idols, 5I multi-day integration, 6 challenges, 7 Tribal Council/complete season loop remain future work. Deferred 4D.5 catalog/reward presentation and separate UI polish should not silently expand other phases.
+Next roadmap candidate is 5E (contextual conversations, NPC approaches, consent and shared presence), not authorization to start. It must build on existing v7/v8 observation, memory, requests and scheduler; do not build a second social engine. 5F shelter/fire/aquatic, 5G strategy, 5H idols, 5I multi-day integration, 6 challenges, 7 Tribal Council and later season progression (swaps, merge, jury, finale, full loop) remain future work; exact later phase split is open. Deferred 4D.5 catalog/reward presentation and separate UI polish should not silently expand other phases.
 
 ## Evidence and outstanding acceptance
 

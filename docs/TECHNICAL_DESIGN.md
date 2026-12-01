@@ -42,6 +42,8 @@ Each slot alternates between two independently checksummed generations. A comple
 
 ## Original game integration
 
+For the pinned, phased migration inventory and relevant legacy tests, use [LEGACY_2025_MIGRATION.md](design/LEGACY_2025_MIGRATION.md). For the overall product decisions and open items, see [GAME_DESIGN_BIBLE.md](design/GAME_DESIGN_BIBLE.md). The historical integration discussion below remains reference material.
+
 The read-only SurvivorIsland2025 audit establishes existing system ownership and fidelity targets. Its save audit documents world snapshots and the difficult in-flight boundaries around camp activities, strategy and Tribal Council. The conversation and delegation architecture resolve semantic actions once, preserve attributed evidence, and give each contestant a separate view of what they heard, saw or inferred. [Save audit](https://github.com/sunsetseast/SurvivorIsland2025/blob/main/docs/save-state-audit.md) · [Conversations](https://github.com/sunsetseast/SurvivorIsland2025/blob/main/docs/conversations/ARCHITECTURE.md) · [Delegation](https://github.com/sunsetseast/SurvivorIsland2025/blob/main/docs/strategic-delegation/ARCHITECTURE.md)
 
 | Future owner boundary | Integration target |
