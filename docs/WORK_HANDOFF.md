@@ -1,4 +1,8 @@
-# Phase 0 verification record
+# Historical work handoff (Phases 0–4B)
+
+For current implementation status, phase navigation, and acceptance boundaries, start with [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md). The records below are historical; do not treat their former next steps as the current roadmap.
+
+## Phase 0 verification record
 
 Record the commit SHA, GitHub Actions run URL, Pages deployment URL and device results together so each test can be traced to a build.
 

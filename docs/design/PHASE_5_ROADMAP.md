@@ -1,15 +1,15 @@
 # Phase 5 — Living Camp roadmap
-Planning baseline: merged PR #21, 6eb9f7b97a77801e5a99e1731dd95c2a6448c59c. Approved creative direction and proposed implementation defaults are distinguished below. Single-player first; deep simulation, light presentation; $0; Godot 4.7.2 Compatibility, iPhone landscape. Preserve private branding/likeness boundaries.
+Status baseline: merged PR #25, main da06bb7a44380c635ca9d1a8ae6baa1be45507a5 (2026-12-01). See [project overview](../PROJECT_OVERVIEW.md) for source/test map and evidence. Merged does not establish deployment or owner-device acceptance. Approved creative direction and proposed implementation defaults are distinguished below. Single-player first; deep simulation, light presentation; $0; Godot 4.7.2 Compatibility, iPhone landscape. Preserve private branding/likeness boundaries.
 
 | Phase | Scope |
 | --- | --- |
 | 5A | Merged: clock, condition, canonical inventory, activities; physical iPhone acceptance still outstanding |
 | 5B.1 | Merged: Equipment, sustainable stock, personal canteens, tribal water service, objective contributions. See ../phase5b1/SPEC.md |
-| 5B.2 | Physical ground resources, animated pickup/carry/place, portable fillable baskets, communal stockpile, NPC delivery; see ../phase5b2/SPEC.md |
-| 5B.3 | Individual bamboo stalk felling, deadwood chopping, palm shaking, machete bonuses; climbing deferred until feasible |
-| 5C | Directional affinity/trust, firsthand observation, owner-specific memory |
-| 5D | First impressions, emergent roles/leadership, cooperative expectations |
-| 5E | Contextual conversations, NPC approaches, consent, actual shared presence |
+| 5B.2 | Merged (#22): Physical ground resources, animated pickup/carry/place, portable fillable baskets, communal stockpile, NPC delivery; see ../phase5b2/SPEC.md |
+| 5B.3 | Merged (#23): Individual bamboo stalk felling, deadwood chopping, palm shaking, machete bonuses; climbing deferred until feasible; see ../phase5b3/SPEC.md |
+| 5C | Merged (#24): directional affinity/trust, firsthand observation, owner-specific memory; see ../phase5c/SPEC.md |
+| 5D | Merged (#25): first impressions, owner-specific roles/influence, bounded practical consent and actual fulfillment; normal local v8; see ../phase5d/SPEC.md |
+| 5E | Next roadmap candidate (not yet authorized): contextual conversations, NPC approaches, consent, actual shared presence; extend existing v7/v8 systems rather than rebuilding them |
 | 5F.1 | Cooperative shelter project and visual stages, social conflict/quality |
 | 5F.2 | Firemaking, cooking, fuel, weather/sleep integration as appropriate |
 | 5F.3A | Aquatic populations, habitats, schools, crabs, visible life |

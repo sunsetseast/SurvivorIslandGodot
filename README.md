@@ -1,6 +1,8 @@
-# Survivor Island — Godot Phase 0
+# Survivor Island — Godot
 
-The Phase 3A game starts at a development menu and runs an 18-contestant technical season with Tonsai as its playable camp. The [technical design](docs/TECHNICAL_DESIGN.md) covers the session, simulation, saves and build boundaries. Run `bash ci/build-tonsai.sh` with the pinned Godot toolchain to assemble the current game.
+A third-person tropical island survival and social simulation. The merged Phase 5D baseline includes configurable seasons, permanent marooning-to-Day-1 handoff, living camp, water, physical gathering and harvesting, directional social memory and voluntary practical cooperation. Normal local gameplay uses ruleset v8; historical saves and technical laboratories remain supported. Challenges, strategy, voting and the complete season loop remain future phases.
+
+**Start here:** [Project overview, source/test map and current status](docs/PROJECT_OVERVIEW.md) · [Design roadmap](docs/design/PHASE_5_ROADMAP.md) · [Development workflow](docs/DEVELOPMENT_WORKFLOW.md) · [Repository instructions](AGENTS.md). The [technical design](docs/TECHNICAL_DESIGN.md) covers architecture and earlier milestones. Run `bash ci/build-tonsai.sh` with the pinned Godot toolchain for the game; `ci/build-web.sh` is the separate Phase 0 laboratory. Public Pages serves a public-safe Tonsai build at the root, with Phase 0 and character lab at separate subpaths; verify actual deployment separately.
 
 ## Phase 0 laboratory
 

@@ -1,5 +1,7 @@
 # Survivor Island technical design
 
+For the current implementation baseline, source/test map, and Phase 5+ design/spec links, start with [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md). This document retains earlier architecture and milestone history; the current source and relevant phase specifications supersede historical status descriptions. Avoid rereading the full document for a narrowly scoped task.
+
 The game application and local technical season use Godot 4.7.2, typed GDScript and the Compatibility renderer. Phase 0 and the character laboratory remain separately staged development builds. The game starts at `application/game_app.tscn`. Controller B is the game default. Controller A remains available from the camp HUD for comparison.
 
 ## Application and ownership
