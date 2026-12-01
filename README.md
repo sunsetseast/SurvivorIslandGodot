@@ -8,9 +8,9 @@ A third-person tropical island survival and social simulation. The merged Phase 
 
 Phase 0 tests the iPhone-only build and preview workflow on Godot 4.7.2 stable. The scene uses Godot primitives for a short movement and camera test.
 
-## Test on iPhone 17 Pro Max
+## Test the Phase 0 laboratory on iPhone 17 Pro Max
 
-1. Find **Publish GitHub Pages preview** in the latest successful main-branch [Actions run](https://github.com/sunsetseast/SurvivorIslandGodot/actions/workflows/ios-safari-web-export.yml). Open its deployment URL in Safari.
+1. Find **Publish GitHub Pages preview** in the latest successful main-branch [Actions run](https://github.com/sunsetseast/SurvivorIslandGodot/actions/workflows/ios-safari-web-export.yml). Open its deployment URL in Safari and append `/phase0/` to the Pages root if testing this laboratory. The root serves the public-safe Tonsai game; for current full-game checks see the project overview and relevant acceptance matrix.
 2. Turn off Portrait Orientation Lock and rotate the phone sideways. Wait for the beach, character and FPS display to appear.
 3. Drag your left thumb from inside the left half of the screen to walk. Drag your right thumb from inside the right half to orbit the camera. Try both together, then lift each thumb separately to check that its input stops.
 4. Rotate back to portrait and then back to landscape. Switch tabs and return. Check that the game resizes, the HUD stays legible, and controls respond again.
