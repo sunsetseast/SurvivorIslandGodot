@@ -1,7 +1,7 @@
 class_name ConversationLapseBar
 extends Control
 ## Thin invitation lapse bar (C5). No digits and no countdown text. In Held the
-## bar is static.
+## engine stops lapsing, so the bar stands still at its true position and is dimmed.
 
 var ratio := 1.0
 var held := false
@@ -18,4 +18,4 @@ func set_ratio(value: float, is_held := false) -> void:
 func _draw() -> void:
     draw_rect(Rect2(Vector2.ZERO, size), ConversationStyle.TRACK)
     var fill := ConversationStyle.CHIP_TEXT.darkened(.3) if held else ConversationStyle.ROPE
-    draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * (1.0 if held else ratio), size.y)), fill)
+    draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * ratio, size.y)), fill)

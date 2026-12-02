@@ -33,6 +33,18 @@ func drag(id: int, point: Vector2, relative: Vector2) -> void:
     event.relative = relative
     root.push_input(event, true)
 
+## An NPC the engine will let approach the player now (available, in presence).
+func approacher(sim: SeasonSimulation, me_id: String, skip: Array) -> TonsaiNpc:
+    for npc: TonsaiNpc in camp.inhabitants:
+        if npc.contestant in skip or not sim.roster.has(npc.contestant):
+            continue
+        sim.camps[sim.roster[npc.contestant].location].interrupt(npc.contestant, sim.tick)
+        npc.delay = 1000
+        npc.position = camp.player.position + Vector3(.8, .1, 0).rotated(Vector3.UP, float(skip.size()) * 1.7)
+        if SocialInitiative.available(sim, npc.contestant) and sim._direct_presence(npc.contestant, me_id):
+            return npc
+    return null
+
 func _initialize() -> void:
     call_deferred("run")
 
@@ -203,6 +215,117 @@ func run() -> void:
     camp.end_talk()
     await frames(2)
     check(closes.size() == 2, "a stray end_talk after the close adds no second close")
+
+    # ---- M3 approach card at the real camp (UI_CONTRACT 5).
+    var card: ConversationApproachCard = null
+    for child in camp.hud.get_children():
+        if child is ConversationApproachCard:
+            card = child
+    check(card != null and card == camp.hud.conversation_card, "the camp built the approach card and the HUD holds it")
+    card.reduced_motion = true
+    var me_id := sim.contestant_for(sim.player_id)
+    var location: String = sim.roster[me_id].location
+    sim.social_physical_locations = [location]
+    sim.dynamics_observer = func(_a: String, _b: String, _l: String, _m: String) -> bool: return true
+    var near := Vector3(.8, .1, 0)
+    helper.position = camp.player.position + near
+    await frames(3)
+    sim.social_exchange.intentions[helper.contestant] = {"m": "get_acquainted", "to": me_id, "st": "seek", "ev": "d" + str(sim.day()), "s": "", "at": sim.tick, "n": 0, "r": -1, "day": sim.day()}
+    check(sim._intention_try(helper.contestant), "fixture: an NPC approaches the player")
+    controller.refresh()
+    await frames(2)
+    var invitation: Dictionary = camp.conversation_view().get("invitation", {})
+    check(not invitation.is_empty() and str(invitation.get("from", "")) == helper.contestant, "the real view carries the invitation")
+    check(card.visible and card.state == "waiting" and card.name_label.text == helper.display_name, "the card renders from the view's invitation")
+    check(not panel.is_open() and card.opener.text == str(invitation.get("label", "")), "a pending card leaves the panel closed and shows the engine's label")
+    check(card.chip.visible and ConversationStyle.FAMILIARITY.values().has(card.chip.word.text), "familiarity chip shows new/met/familiar: %s" % [card.chip.word.text])
+    check(card.get_global_rect().position.x >= viewport.x * .47 and not Rect2(0, viewport.y * .39, viewport.x * .47, viewport.y * .61).intersects(card.get_global_rect()), "the card is clear of the stick zone: %s" % [card.get_global_rect()])
+    camp.hud.refresh()
+    check(not camp.hud.run_button.visible and not camp.hud.nearby_button.visible, "Run, Dive and Talk-to hide under the card")
+    check(is_equal_approx(card.distance, camp.conversation_distance()) and card.distance < 1.0, "the card reads camp.conversation_distance: %s" % [card.distance])
+    # A card further away than the stay-close line asks the player to stay close.
+    helper.position = camp.player.position + Vector3(SeasonSimulation.REACH * .9, 0, 0)
+    controller.refresh()
+    check(card.chip.word.text == "Stay close", "Stay close appears from conversation_distance while the card is pending: %s" % [card.chip.word.text])
+    helper.position = camp.player.position + near
+    # Held: bar frozen, never offered in a shared world.
+    var progress_before := float(camp.conversation_view().invitation.progress)
+    check(camp.session.shared_world == false and camp.session.set_clock_mode("held"), "a solo local world accepts Held")
+    controller.refresh()
+    var bar_before := card.lapse.ratio
+    var held_tick: int = sim.tick
+    await frames(40)
+    controller.refresh()
+    check(sim.tick == held_tick and card.lapse.held and is_equal_approx(card.lapse.ratio, bar_before) and is_equal_approx(float(camp.conversation_view().invitation.progress), progress_before), "Held: the world, the lapse bar and the engine's progress all stand still")
+    camp.session.set_clock_mode("relaxed")
+    controller.refresh()
+    for i in 12:
+        sim.advance(location)
+    controller.refresh()
+    check(not card.lapse.held and card.lapse.ratio < bar_before - .01, "Relaxed: the bar moves again")
+    camp.session.shared_world = true
+    controller.probe_clock_modes()
+    check(not controller.offered_modes.has("held") and camp.session.clock_mode() == "relaxed", "a shared world never offers Held, and probing leaves the clock alone: %s" % [controller.offered_modes])
+    camp.session.shared_world = false
+    controller.probe_clock_modes()
+    check(controller.offered_modes.has("held"), "Held is offered again in a solo world")
+    # Later: one answer, the card leaves quietly, the view says why.
+    card.armed_at_msec = 0
+    card.press("later")
+    controller.refresh()
+    await frames(2)
+    check(not card.visible and card.state == "hidden" and not panel.is_open(), "an answered card hides with no moved-on note")
+    var closed: Dictionary = camp.conversation_view().get("invitation_closed", {})
+    check(str(closed.get("status", "")) == "later" and not camp.conversation_view().has("invitation"), "the view reports invitation_closed: later")
+    controller.refresh()
+    check(not card.visible, "a persisting invitation_closed does not bring the card back")
+    var stale: Dictionary = camp.answer_invitation(str(invitation.token), "accept")
+    check(not stale.get("ok", true) and stale.get("reason", "") == "stale", "answering a closed card is stale")
+
+    # Accept: invited conversation opens with the NPC's opener as transcript[0].
+    sim.social_exchange.intentions.erase(helper.contestant)
+    var second := approacher(sim, me_id, [helper.contestant])
+    check(second != null, "fixture: a second NPC can approach")
+    await frames(2)
+    sim.social_exchange.intentions[second.contestant] = {"m": "get_acquainted", "to": me_id, "st": "seek", "ev": "d" + str(sim.day()), "s": "", "at": sim.tick, "n": 0, "r": -1, "day": sim.day()}
+    check(sim._intention_try(second.contestant), "fixture: a second NPC approaches (available %s, present %s)" % [SocialInitiative.available(sim, second.contestant), sim._direct_presence(second.contestant, me_id)])
+    controller.refresh()
+    check(card.visible and card.name_label.text == second.display_name, "a new card appears for the next approach")
+    card.armed_at_msec = 0
+    var closes_before := closes.size()
+    card.press("accept")
+    await frames(3)
+    check(panel.is_open() and panel.invited and not card.visible, "accept opens the panel as an invited conversation and hides the card")
+    var invited_view := camp.conversation_view()
+    check(str(invited_view.get("with", "")) == second.contestant and not (invited_view.transcript as Array).is_empty(), "the view opens with the inviter's opener")
+    check(panel.transcript.visible_texts()[0] == str((invited_view.get("transcript", [{}]) as Array)[0].get("text", "")), "the panel shows the NPC's opener as the first line")
+    camp.hud.refresh()
+    check(not camp.hud.run_button.visible, "HUD stays docked-clear in the invited conversation")
+    panel.arm(Time.get_ticks_msec() - 1000)
+    panel.end_button.pressed.emit()
+    await frames(2)
+    check(closes.size() == closes_before + 1 and not panel.invited, "the invited conversation closes once and clears the flag")
+
+    # Lapse: an unanswered card closes by itself and shows the soft note once.
+    var third := approacher(sim, me_id, [helper.contestant, second.contestant])
+    check(third != null, "fixture: a third NPC can approach")
+    await frames(2)
+    sim.social_exchange.intentions[third.contestant] = {"m": "get_acquainted", "to": me_id, "st": "seek", "ev": "d" + str(sim.day()), "s": "", "at": sim.tick, "n": 0, "r": -1, "day": sim.day()}
+    check(sim._intention_try(third.contestant), "fixture: a third NPC approaches")
+    controller.refresh()
+    check(card.visible and card.state == "waiting", "the third card is waiting")
+    for i in ConversationTuning.INVITATION_LAPSE_TICKS + 4:
+        sim.advance(location)
+    controller.refresh()
+    check(str(camp.conversation_view().get("invitation_closed", {}).get("status", "")) == "lapsed", "the engine reports lapsed")
+    check(card.state == "note" and card.opener.text == third.display_name + " moved on" and not card.action_row.visible, "a lapsed card becomes a soft moved-on note")
+    controller.refresh()
+    check(card.state == "note", "polling does not retrigger the note")
+    card.hide_card()
+    controller.refresh()
+    check(not card.visible, "the closed record does not resurrect the card")
+    camp.hud.refresh()
+    check(camp.hud.run_button.visible or camp.player.swimming(), "HUD buttons return once the card is gone")
 
     camp.queue_free()
     await process_frame

@@ -20,6 +20,14 @@ class FakeCamp:
     func conversation_act(intent: String, ref := "") -> Dictionary:
         acts.append([intent, ref])
         return results.pop_front() if not results.is_empty() else {"ok": true}
+    var answers: Array = []
+    var answer_result: Dictionary = {"ok": true}
+    var distance := 0.0
+    func conversation_distance() -> float:
+        return distance
+    func answer_invitation(token: String, answer: String) -> Dictionary:
+        answers.append([token, answer])
+        return answer_result
     func begin_talk() -> bool:
         return true
     func end_talk() -> void:
@@ -28,8 +36,11 @@ class FakeCamp:
 class FakeSession:
     extends RefCounted
     var mode := "relaxed"
+    var refuse: Array = []
+    func clock_mode() -> String:
+        return mode
     func set_clock_mode(value: String) -> bool:
-        if value not in ["relaxed", "live", "held"]:
+        if value not in ["relaxed", "live", "held"] or value in refuse:
             return false
         mode = value
         return true
@@ -376,6 +387,107 @@ func run() -> void:
     panel.set_distance(.3)
     check(not (panel.context_chip.visible and panel.context_chip.word.text == "Stay close"), "cue clears when the partner returns")
     panel.dismiss()
+
+
+    # ---- M3: card from the view, closing, cues, Held, offered modes.
+    var camp3 := FakeCamp.new()
+    var sess3 := FakeSession.new()
+    sess3.refuse = ["held"]
+    var panel3 := ConversationPanel.new()
+    panel3.reduced_motion = true
+    panel3.name_resolver = func(id: String) -> String: return {"c_mara": "Mara"}.get(id, "")
+    host.add_child(panel3)
+    var card3 := ConversationApproachCard.new()
+    card3.reduced_motion = true
+    host.add_child(card3)
+    var ctl3 := ConversationController.new()
+    root.add_child(ctl3)
+    ctl3.setup(camp3, sess3, panel3, card3)
+    ctl3.apply_clock_preference("held")
+    check(ctl3.offered_modes == ["relaxed", "live"] and sess3.mode == "relaxed" and panel3.pace_button.text == "Relaxed", "a refused stored Held falls back to Relaxed: %s" % [ctl3.offered_modes])
+    panel3.render(fixture_view())
+    panel3.arm(Time.get_ticks_msec() - 1000)
+    panel3.pace_button.pressed.emit()
+    var offered3 := panel3.choices.visible_labels()
+    check(offered3.size() == 2 and not " ".join(offered3).contains("Held"), "Held is never offered when the session refuses it: %s" % [offered3])
+    panel3.dismiss()
+    var shared := FakeSession.new()
+    shared.refuse = ["relaxed", "held"]
+    var ctl4 := ConversationController.new()
+    root.add_child(ctl4)
+    ctl4.setup(FakeCamp.new(), shared, panel3, null)
+    ctl4.apply_clock_preference("relaxed")
+    check(ctl4.offered_modes == ["live"] and shared.mode == "live", "a remote-style session that accepts only Live ends on Live: %s" % [ctl4.offered_modes])
+    sess3.refuse = ["held", "live"]
+    check(not ctl3.request_clock_mode("live") and not ctl3.offered_modes.has("live"), "a mode refused later is withdrawn from the list")
+    sess3.refuse = ["held"]
+    ctl3.offered_modes = ["relaxed", "live"]
+    panel3.set_offered_modes(ctl3.offered_modes)
+
+    var inv := {"token": "tok-A", "from": "c_mara", "label": "Got a minute?", "progress": .25, "remaining_ticks": 60}
+    var base := {"active": false, "phase": "camp_life", "familiarity": "new"}
+    camp3.views = [base.merged({"invitation": inv}, true)]
+    camp3.distance = .3
+    ctl3.refresh()
+    check(card3.state == "waiting" and card3.visible and card3.name_label.text == "Mara" and card3.opener.text == "Got a minute?", "the card renders from the view's invitation")
+    check(card3.chip.visible and card3.chip.word.text == "New to you", "familiarity chip on the card: new")
+    camp3.views = [base.merged({"invitation": inv, "familiarity": "familiar"}, true)]
+    ctl3.refresh()
+    check(card3.chip.word.text == "Old friends", "familiarity chip updates on a later poll")
+    camp3.distance = .9
+    ctl3.refresh()
+    check(card3.chip.word.text == "Stay close", "Stay close uses camp.conversation_distance while a card is pending")
+    check(not panel3.is_open(), "a pending card does not open the panel")
+    # Held freezes the bar at its true position and dims it; the UI never invents motion.
+    sess3.mode = "held"
+    camp3.views = [base.merged({"invitation": inv.merged({"progress": .5}, true)}, true)]
+    ctl3.refresh()
+    check(card3.lapse.held and is_equal_approx(card3.lapse.ratio, .5), "Held: the lapse bar stands at its true position")
+    ctl3.refresh()
+    check(is_equal_approx(card3.lapse.ratio, .5), "Held: polling again does not move it")
+    sess3.mode = "relaxed"
+    # Player answers: one call with the token, card hides without a note.
+    card3.armed_at_msec = 0
+    camp3.views = [base.merged({"invitation": inv}, true)]
+    ctl3.refresh()
+    camp3.views = [base.merged({"invitation_closed": {"from": "c_mara", "status": "later"}}, true)]
+    card3.press("later")
+    check(camp3.answers == [["tok-A", "later"]], "one answer with the card's token: %s" % [camp3.answers])
+    check(card3.state == "hidden" and not card3.visible, "an answered card hides without a moved-on note")
+    ctl3.refresh()
+    check(card3.state == "hidden", "invitation_closed persisting in the view does not bring the card back")
+    # A card that closes on its own shows the soft note once.
+    camp3.views = [base.merged({"invitation": inv}, true)]
+    ctl3.refresh()
+    camp3.views = [base.merged({"invitation_closed": {"from": "c_mara", "status": "lapsed"}}, true)]
+    ctl3.refresh()
+    check(card3.state == "note" and card3.opener.text == "Mara moved on" and not card3.action_row.visible and not card3.chip.visible, "a lapsed card becomes a soft moved-on note")
+    ctl3.refresh()
+    check(card3.state == "note", "the note is not re-triggered by polling")
+    card3.hide_card()
+    # Accept: the result carries invited; the panel opens from the view.
+    camp3.views = [base.merged({"invitation": inv}, true)]
+    ctl3.refresh()
+    card3.armed_at_msec = 0
+    camp3.answer_result = {"ok": true, "event": {"type": "conversation_opened", "with": "c_mara", "invited": true, "reply": "Hi", "recall": false}}
+    var opened := fixture_view()
+    opened.transcript = [{"speaker": "c_mara", "intent": "get_to_know", "response": "engage", "text": "Mind if I ask you something?"}]
+    camp3.views = [opened]
+    card3.press("accept")
+    check(panel3.is_open() and panel3.invited and card3.state == "hidden", "accept opens the panel (invited) and hides the card")
+    check(panel3.transcript.last_line() == "Mind if I ask you something?", "the invited opener is transcript[0]")
+    panel3.dismiss()
+    check(not panel3.invited, "invited resets on close")
+    # Stale answer: card hides quietly and the view is re-read.
+    camp3.views = [base.merged({"invitation": inv}, true)]
+    ctl3.refresh()
+    card3.armed_at_msec = 0
+    camp3.answer_result = {"ok": false, "reason": "stale"}
+    camp3.views = [base]
+    card3.press("brush_off")
+    check(card3.state == "hidden", "a stale answer hides the card quietly")
+    # The pace list shows only offered modes on the real panel too.
+    check(ConversationLapseBar.new().custom_minimum_size.y == 8, "lapse bar stays thin")
 
     print("conversation_ui_test: ", "PASS" if failures == 0 else "FAIL (%s)" % failures)
     quit(1 if failures else 0)

@@ -29,6 +29,11 @@ var name_label := Label.new()
 var opener := Label.new()
 var action_row := HBoxContainer.new()
 var lapse := ConversationLapseBar.new()
+var chip := ConversationChip.new()
+## Partner distance as a fraction of reach; negative = unknown.
+var distance := -1.0
+var familiarity := ""
+var held := false
 var buttons: Array[Button] = []
 var _note_since := 0
 var _safe := Rect2()
@@ -57,6 +62,9 @@ func _init() -> void:
     name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     name_label.mouse_filter = MOUSE_FILTER_IGNORE
     header.add_child(name_label)
+    chip.allow_shrink()
+    chip.size_flags_horizontal = SIZE_SHRINK_END
+    header.add_child(chip)
     ConversationStyle.style_label(opener, ConversationStyle.OPENER, Color.WHITE, 2)
     opener.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     opener.max_lines_visible = 2
@@ -99,16 +107,20 @@ func _make_button(action: Dictionary) -> Button:
 
 ## Shows an invitation of the reserved shape {token, from, label}. `display_name`
 ## comes from the public roster; `label` is the engine's opener line.
-func show_invitation(invitation: Dictionary, display_name: String, held := false) -> void:
+func show_invitation(invitation: Dictionary, display_name: String, is_held := false, familiarity_word := "") -> void:
     if invitation.is_empty():
         hide_card()
         return
     var new_token := str(invitation.get("token", ""))
+    held = is_held
+    familiarity = familiarity_word
     if state == "waiting" and new_token == token_value:
-        # Same invitation on a later poll: only the lapse bar moves.
+        # Same invitation on a later poll: the lapse bar and cues move.
         lapse.set_ratio(1.0 - clampf(float(invitation.get("progress", 0.0)), 0.0, 1.0), held)
+        _update_chip()
         return
     token_value = new_token
+    distance = -1.0
     from_id = str(invitation.get("from", ""))
     name_label.text = display_name
     token.monogram = display_name.left(1).to_upper()
@@ -120,12 +132,29 @@ func show_invitation(invitation: Dictionary, display_name: String, held := false
     for button in buttons:
         button.disabled = false
     state = "waiting"
+    _update_chip()
     visible = true
     armed_at_msec = Time.get_ticks_msec() + ConversationStyle.ARMING_MS
     _relayout()
     if not reduced_motion and is_inside_tree():
         modulate.a = 0.0
         create_tween().tween_property(self, "modulate:a", 1.0, .18)
+
+## Partner distance (camp.conversation_distance) while the card is pending.
+func set_distance(value: float) -> void:
+    distance = value
+    _update_chip()
+
+## One chip, most urgent first: "Stay close", then the familiarity read. No numbers.
+func _update_chip() -> void:
+    if state != "waiting":
+        chip.hide()
+    elif distance >= ConversationPanel.STAY_CLOSE_AT:
+        chip.set_cue("winding", "Stay close")
+    elif ConversationStyle.FAMILIARITY.has(familiarity):
+        chip.set_cue("open", str(ConversationStyle.FAMILIARITY[familiarity]))
+    else:
+        chip.set_cue("", "")
 
 ## Lapse bar (1 = fresh, 0 = lapsed), from the planned invitation.progress
 ## (0 offered .. 1 lapsing). Never converted to seconds. Held shows a static bar.
@@ -138,6 +167,7 @@ func show_lapsed() -> void:
         return
     state = "note"
     opener.text = (name_label.text + " moved on") if not name_label.text.is_empty() else "They moved on"
+    chip.hide()
     action_row.hide()
     lapse.hide()
     _note_since = Time.get_ticks_msec()
@@ -174,9 +204,14 @@ func _on_answer(button: Button) -> void:
     if state != "waiting" or Time.get_ticks_msec() < armed_at_msec:
         return
     state = "answered"
+    chip.hide()
     for other in buttons:
         other.disabled = true
     answered.emit(token_value, str(button.get_meta("answer")))
+    # The answer is out. An answered card leaves quietly; "moved on" is only for
+    # a card that closed without the player's answer.
+    if state == "answered":
+        hide_card()
 
 func press(answer: String) -> bool:
     for button in buttons:

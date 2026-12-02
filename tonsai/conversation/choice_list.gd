@@ -22,6 +22,8 @@ var mode := "opening"
 var category := ""
 var entry: Dictionary = {}
 var clock_mode := ConversationTuning.DEFAULT_CLOCK_MODE
+## Modes the session accepts (shared worlds refuse Held; remote sessions allow only Live).
+var offered_modes: Array = ConversationTuning.CLOCK_ORDER.duplicate()
 var armed_at_msec := 0
 var committed := false
 var rows: Array[Button] = []
@@ -151,6 +153,8 @@ func _rebuild() -> void:
                 _actions.append({"kind": "subject", "ref": str(subject.get("ref", "")), "text": label.replace("{subject}", str(subject.get("label", "")))})
         "pace":
             for id: String in ConversationTuning.CLOCK_ORDER:
+                if id not in offered_modes:
+                    continue
                 var text := str(PACE_LABELS.get(id, id.capitalize())) + "\n" + str(PACE_CAPTIONS.get(id, ""))
                 _actions.append({"kind": "pace", "id": id, "text": text})
     while rows.size() < _actions.size():

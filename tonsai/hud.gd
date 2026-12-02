@@ -257,10 +257,13 @@ func refresh() -> void:
     nearby_actor = person.contestant if is_instance_valid(person) else &""
     run_button.text = "Carrying" if camp.player.carry_blocks_sprint else "Run" if camp.player.run_toggled else "Walk"
     run_button.disabled = camp.player.carry_blocks_sprint
-    run_button.visible = not camp.player.swimming() and not dialog.visible and not docked
-    dive_button.visible = not dialog.visible and not docked and (camp.player.can_dive() or camp.player.dive_requested)
+    # The approach card sits in the same dock, over the same buttons. It does not
+    # hide the practical actions: starting one is a legitimate way to let it lapse.
+    var carded := docked or (conversation_card != null and conversation_card.visible)
+    run_button.visible = not camp.player.swimming() and not dialog.visible and not carded
+    dive_button.visible = not dialog.visible and not carded and (camp.player.can_dive() or camp.player.dive_requested)
     dive_button.text = "Surface" if camp.player.dive_requested else "Dive"
-    nearby_button.visible = not nearby_actor.is_empty() and not dialog.visible and not docked
+    nearby_button.visible = not nearby_actor.is_empty() and not dialog.visible and not carded
     if nearby_button.visible:
         nearby_button.text = "Talk to " + person.display_name
 

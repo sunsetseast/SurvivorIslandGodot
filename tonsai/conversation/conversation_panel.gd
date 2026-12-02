@@ -25,6 +25,8 @@ var partner := ""
 var partner_name := ""
 var close_status := ""
 var reduced_motion := false
+## True when this conversation opened from an accepted approach card.
+var invited := false
 var armed_at_msec := 0
 ## Resolves a contestant id to a public display name (existing roster projection).
 var name_resolver: Callable
@@ -199,6 +201,10 @@ func render(view: Dictionary) -> void:
 func is_open() -> bool:
     return state != "hidden"
 
+## Modes the session accepts; the pace list offers only these.
+func set_offered_modes(modes: Array) -> void:
+    choices.offered_modes = modes.duplicate()
+
 func set_clock_mode(mode: String) -> void:
     choices.clock_mode = mode
     pace_glyph.set_kind(mode)
@@ -237,6 +243,7 @@ func dismiss() -> void:
         _tween.tween_property(self, "modulate:a", 0.0, .12)
         _tween.tween_callback(hide)
     partner = ""
+    invited = false
     dismissed.emit(status)
 
 ## Docks bottom-right in `safe` (already inset by the host), right of the CampTouch claim split.
