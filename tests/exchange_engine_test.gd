@@ -5,6 +5,14 @@ extends SceneTree
 var checks := 0
 var failures := 0
 var seen_by := {} # owner -> visible (default true)
+var finished := false
+## Watchdog: a script error aborts _initialize without quitting, which used to
+## leave the test hanging. Any frame reached before the end fails loudly instead.
+func _process(_delta: float) -> bool:
+    if not finished:
+        printerr("FAIL: engine test aborted before finishing (see SCRIPT ERROR above)")
+        quit(1)
+    return finished
 func check(ok: bool, label: String) -> void:
     checks+=1
     if not ok:
@@ -36,9 +44,10 @@ func act(sim: SeasonSimulation, intent: String, subject := "") -> Dictionary:
 func edge(sim: SeasonSimulation, owner: String, subject: String) -> Array:
     return sim.social_state.owners[owner].edges[subject].scores.duplicate()
 func session_for(sim: SeasonSimulation) -> LocalGameSession:
+    var observer: Callable=sim.dynamics_observer # bind_physical_location clears it
     var session := LocalGameSession.new(sim,sim.player_id)
     session.bind_physical_location(sim.roster[me(sim)].location)
-    session.bind_dynamics_observer(sim.dynamics_observer)
+    session.bind_dynamics_observer(observer)
     return session
 func ticks_after(session: LocalGameSession, seconds: float) -> int:
     var start := session.current_tick()
@@ -85,7 +94,6 @@ func _initialize() -> void:
     check(flagged==view.follow_ups and not flagged.is_empty() and flagged.all(func(i: String) -> bool: return i in expected),"CM10: follow-ups of the last beat lead the list")
     check(view.choices[0].follow_up,"first choice is a follow-up")
 
-    print("SECTION ",'Bystanders'.replace("'",""))
     # ---- Bystanders and nearby (open beats only, once per exchange).
     check(view.nearby,"nearby when tribemates can see the pair")
     var watchers := m.slice(1)
@@ -121,7 +129,6 @@ func _initialize() -> void:
     check(qm.slice(1).all(func(w: String) -> bool: return quiet.social_exchange.sightings[w].is_empty()),"aside beats are not overheard (OD2)")
     send(quiet,{"kind":"talk.end","target":qm[0]})
 
-    print("SECTION ",'Separation'.replace("'",""))
     # ---- Separation closes cleanly from the world tick (OD8).
     send(sim,{"kind":"talk.begin","target":npc})
     seen_by[npc]=false
@@ -132,7 +139,6 @@ func _initialize() -> void:
     check(not view.active and view.closed.status=="left" and edge(sim,npc,player)==l0,"walking away ends as left with no effect")
     check(not sim.camps[sim.roster[player].location].conversations.has(player),"separation releases the participation lock")
 
-    print("SECTION ",'Clock modes'.replace("'",""))
     # ---- Clock modes (OD1, TM1-TM5): rates follow ConversationTuning.
     var csim := make()
     var cp := me(csim)
@@ -164,7 +170,6 @@ func _initialize() -> void:
     var old := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
     check(LocalGameSession.new(old,old.player_id).conversation_view().is_empty(),"no conversation view below v9")
 
-    print("SECTION ",'CM10 recall'.replace("'",""))
     # ---- CM10 recall: next day, the partner refers back once.
     var rsim := make()
     var rp := me(rsim)
@@ -179,6 +184,7 @@ func _initialize() -> void:
     while rsim.day()==start_day and guard<20000:
         rsim.advance(rsim.roster[rp].location)
         guard+=1
+    check(guard<20000,"tick guard: a new day arrives within 20000 ticks")
     var opened := send(rsim,{"kind":"talk.begin","target":rn})
     check(opened.ok and str(opened.event.reply).contains(ConversationLines.OPTION_LABELS.get_to_know),"CM10: the partner recalls the last topic on a later day")
     check(rsim.conversation_view(rsim.player_id).transcript[0].intent=="_recall","recall shown as the partner's opener")
@@ -186,7 +192,6 @@ func _initialize() -> void:
     check(str(send(rsim,{"kind":"talk.begin","target":rn}).event.reply).is_empty(),"recall happens at most once a day")
     send(rsim,{"kind":"talk.end","target":rn})
 
-    print("SECTION ",'CC8 spend_time'.replace("'",""))
     # ---- CC8 spend_time: a bounded span; effect only if it completes.
     var outcomes := {}
     for attempt in ["complete","separated","held"]:
@@ -236,4 +241,5 @@ func _initialize() -> void:
     check(outcomes.get("separated",false),"separating mid-span ends the exchange with no span effect")
     check(outcomes.get("held",false),"Held completes the span by the act itself")
     print("Exchange engine checks: ",checks," failures: ",failures)
+    finished=true
     quit(1 if failures else 0)

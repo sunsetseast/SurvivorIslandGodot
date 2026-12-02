@@ -21,6 +21,7 @@ var tribal_dynamics: Dictionary = {}
 var social_exchange: Dictionary = {} # v9 conversations (Phase 5E)
 var _live: Dictionary = {} # transient human exchanges by actor; never serialized
 var _closed: Dictionary = {} # transient last close {with, status} per actor for the UI view
+var _recalled: Dictionary = {} # transient "actor:target" -> day of the last recall opener (never saved)
 var dynamics_observer := Callable() # trusted (owner,subject,location,mode)
 var encounter_samples: Dictionary = {} # transient, cleared at scene/suspend boundaries
 var social_observer := Callable() # Trusted local scene callback, never serialized.
@@ -1162,7 +1163,8 @@ func _recall(actor: String, target: String) -> String:
         if row.with!=actor: continue
         if int(row.day)>=day(): return ""
         if row.speaker==actor and ConversationLines.OPTION_LABELS.has(row.intent): last=row
-    if last.is_empty(): return ""
+    if last.is_empty() or int(_recalled.get(actor+":"+target,-1))==day(): return ""
+    _recalled[actor+":"+target]=day()
     var line := ConversationTemplates.pick("_recall","engage","","",SocialExchange.roll(str(rng.seed),actor+":"+target+":"+str(day())+":recall"))
     if line.is_empty(): return ""
     var topic: String=ConversationLines.OPTION_LABELS[last.intent]
