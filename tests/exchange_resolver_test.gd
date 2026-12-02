@@ -227,6 +227,27 @@ func _initialize() -> void:
         texts[ConversationTemplates.render(res.line,{})]=true
     check(texts.size()>=3,"listener personality varies the line (OD11)")
 
+    # TEMPLATE_CONTRACT rev 2: condition-aware wrap and relayed source.
+    var base := {"edge":[500,600,500,100],"knows":true,"negative_today":false,"ratings":{"social":.5},"privacy":"open","low":true,"urgent":true,"condition":"thirsty","beats":0,"reads":0,"daily_reads":0,"repeat":false,"speaker_social":.5,"needs":[],"today_evidence":0,"about":{"knows":false,"roles":[],"trust":500,"other":""},"relevant":false,"source_withheld":false}
+    var wrap := SocialExchange.resolve(base,"check_in",1)
+    var wrap_text := ConversationTemplates.render(wrap.line,wrap.params)
+    check(wrap.intent=="_wrap_need" and wrap_text.contains("thirsty"),"urgent own need wraps with the speaker's condition: "+wrap_text)
+    base.urgent=false
+    base.low=false
+    base.beats=ConversationTuning.MAX_PLAYER_BEATS
+    check(SocialExchange.resolve(base,"check_in",1).intent=="_wrap","beat cap wraps neutrally")
+    base.beats=0
+    base.edge=[900,900,900,900]
+    base.ratings={"social":1.0,"likeability":1.0,"connections":1.0,"honesty":1.0}
+    var firsthand := SocialExchange.resolve(base,"ask_source",2)
+    base.about={"knows":true,"roles":[],"trust":500,"other":"","source":"someone"}
+    var relayed := SocialExchange.resolve(base,"ask_source",2)
+    if firsthand.response=="engage":
+        check(firsthand.intent=="ask_source","firsthand answer uses the design ask_source lines")
+        check(relayed.intent=="_source_relayed" and ConversationTemplates.render(relayed.line,relayed.params).contains("someone") and relayed.effects==firsthand.effects,"relayed answer names the teller only as given, same effects")
+    else:
+        check(false,"fixture should make ask_source engage")
+
     # Historical rulesets: v8 keeps the name-keyed reply path; v9 rejects it.
     var old := make(8)
     var op := me(old)

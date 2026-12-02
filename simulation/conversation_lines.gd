@@ -526,7 +526,20 @@ const LINES := {
     # Engine-owned families (contract §2): kept exactly as delivered.
     "_wrap": {
         "leave": {
-            "default": ["I should get back to the fire.", "I need to get some water. Talk later."],
+            "default": ["I should get back to it. Talk later.", "Let's pick this up another time."],
+        },
+    },
+    # Engine-owned (TEMPLATE_CONTRACT rev 2): urgent own need ends the talk.
+    "_wrap_need": {
+        "leave": {
+            "default": ["I'm {condition}. I need to see to that. Talk later.", "Sorry, I'm {condition}. I have to go deal with it."],
+        },
+    },
+    # Engine-owned (TEMPLATE_CONTRACT rev 2): ask_source when the speaker heard it
+    # from someone. Inert in 5E (reads use firsthand evidence only).
+    "_source_relayed": {
+        "engage": {
+            "default": ["I heard it from {source}. Take it with a grain of salt.", "It came from {source}. I haven't seen it myself."],
         },
     },
     "_repeat": {

@@ -990,7 +990,7 @@ func knowledge_view(listener: String, speaker: String, intent: String, subject: 
         "urgent":int(condition.energy)<25*LivingCampRules.SCALE or int(condition.hydration)<25*LivingCampRules.SCALE,
         "beats":live.beats,"reads":live.reads,"daily_reads":budget.reads,"repeat":row.subject=="none" and budget.intents.has(intent),
         "speaker_social":float(_profiles[speaker].social),"needs":_public_needs(listener) if intent=="what_needs_doing" else [],
-        "today_evidence":today,"about":about,"relevant":roster.has(subject) and subject!=listener,"source_withheld":live.source_withheld}
+        "today_evidence":today,"condition":_condition_word(listener),"about":about,"relevant":roster.has(subject) and subject!=listener,"source_withheld":live.source_withheld}
 
 func _social_percent(owner: String) -> int:
     return roundi(clampf(float(_profiles[owner].social),0,1)*40)+80
@@ -1047,9 +1047,11 @@ func _beat(actor: String, target: String, intent: String, subject: String, live:
         var response: String="engage" if reply.begins_with("Yes") else "decline" if reply.begins_with("No thanks") else "busy"
         result={"intent":intent,"response":response,"effects":[ConversationCatalog.Z,ConversationCatalog.Z],"line":ConversationTemplates.pick(intent,response,"steady","",roll_value),"params":{},"claim":{},"prying":false,"retention":ConversationCatalog.retention(intent,response)}
     else:
-        result=SocialExchange.resolve(knowledge_view(target,actor,intent,about,live),intent,roll_value)
+        var view := knowledge_view(target,actor,intent,about,live)
+        if intent=="ask_source": view.about.source=_source_label(target,actor,about,claim_row)
+        result=SocialExchange.resolve(view,intent,roll_value)
     var response: String=result.response
-    var resolved: bool=result.intent==intent
+    var resolved: bool=result.intent==intent or result.intent=="_source_relayed"
     var budget := SocialExchange.budget(social_exchange,target,actor,day())
     if resolved and row.resolver!="practical":
         var decay := 100
@@ -1090,6 +1092,7 @@ func _beat(actor: String, target: String, intent: String, subject: String, live:
     for slot: String in result.params:
         params[slot]=roster[result.params[slot]].name if roster.has(result.params[slot]) else result.params[slot]
     if roster.has(about): params["subject"]=roster[about].name
+    if not params.has("condition"): params["condition"]=_condition_word(target)
     var text: String="" if result.line.is_empty() else ConversationTemplates.render(result.line,params)
     live.transcript.append({"speaker":target,"intent":intent,"response":response,"text":text})
     if live.transcript.size()>12: live.transcript.pop_front()
@@ -1129,7 +1132,7 @@ func _complete_span(actor: String, live: Dictionary) -> void:
     _remember(actor,target,5,key,tick,day(),location,"participant",0,"",0,"spend_time",0,_weighted_delta(actor,effects[1],int(live.span_decay)))
     live.span_until=-1
     var line := ConversationTemplates.pick("_span_end","engage",SocialExchange.style(knowledge_view(target,actor,"spend_time","",live).ratings),"",SocialExchange.roll(str(rng.seed),actor+":"+target+":"+str(live.opened)+":span"))
-    if not line.is_empty(): live.transcript.append({"speaker":target,"intent":"_span_end","response":"engage","text":ConversationTemplates.render(line,{})})
+    if not line.is_empty(): live.transcript.append({"speaker":target,"intent":"_span_end","response":"engage","text":ConversationTemplates.render(line,{"condition":_condition_word(target)})})
     if live.transcript.size()>12: live.transcript.pop_front()
     revision+=1
 
@@ -1170,6 +1173,28 @@ func _recall(actor: String, target: String) -> String:
     var topic: String=ConversationLines.OPTION_LABELS[last.intent]
     topic=topic.replace("{subject}",roster[last.about].name if roster.has(last.about) else "that")
     return ConversationTemplates.render(line,{"topic":topic})
+
+## {condition} (TEMPLATE_CONTRACT rev 2): the speaker's own visible state only.
+func _condition_word(owner: String) -> String:
+    var c: Dictionary=conditions[owner]
+    if int(c.hydration)<35*LivingCampRules.SCALE: return "thirsty"
+    if int(c.energy)<35*LivingCampRules.SCALE: return "worn out"
+    if int(c.nutrition)<35*LivingCampRules.SCALE: return "hungry"
+    return ""
+
+## {source} for ask_source (TEMPLATE_CONTRACT rev 2). Empty when the listener's
+## answer rests on their own evidence (always so in 5E: reads are firsthand).
+## Otherwise the teller who told the listener, named only if the asker has met
+## them, else "someone". Never the asker's own private knowledge.
+func _source_label(listener: String, asker: String, about: String, told: Dictionary) -> String:
+    if told.is_empty() or str(told.get("origin","")).begins_with("read:"): return ""
+    for claim: Dictionary in social_exchange.claims[listener]:
+        if claim.subject!=about: continue
+        var teller: String=claim.speaker
+        if teller==asker or teller==listener or not roster.has(teller): continue
+        var met: bool=not tribal_dynamics.pairs[asker].get(teller,{}).get("first",{}).is_empty()
+        return str(roster[teller].name) if met else "someone"
+    return ""
 
 ## Engine-made subject label from the player's own facts only (UI_CONTRACT §2.2).
 func _subject_label(owner: String, kind: String, ref: String) -> String:

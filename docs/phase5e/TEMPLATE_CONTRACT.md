@@ -2,7 +2,7 @@
 
 Status: **binding for M2**, written by engineering early in M2. Defines where dialogue content lives, its exact data format, the keys and slots available, how lines are chosen, and the validation every edit must pass. The schema changes only through engineering, announced as a new revision of this file.
 
-Revision 1 (Dec 1, 2026). OD11: lines are chosen by personality and context, never by contestant identity. There is room for later data-driven individual flavor (§7).
+Revision 2 (Dec 1, 2026). Rev 2 adds: combined `style+band` keys, the `{source}` and `{condition}` slots, the `_wrap_need` and `_source_relayed` families, optional `{subject}` in the share and source intents, and per-slot length caps checked after filling (§2, §3, §6). OD11: lines are chosen by personality and context, never by contestant identity. There is room for later data-driven individual flavor (§7).
 
 ## 1. Files and ownership
 
@@ -28,6 +28,7 @@ const LINES := {
             "default": ["line", "line", ...],    # REQUIRED, at least one line
             "<style>":  ["line", ...],           # optional
             "<band>":   ["line", ...],           # optional
+            "<style>+<band>": ["line", ...],     # optional, e.g. "warm+close"
         },
     },
 }
@@ -46,7 +47,9 @@ Reserved rows that need lines but are not offered in 5E: `share_heard`, `play_st
 
 | Key | Response | When it is used | Status |
 |---|---|---|---|
-| `_wrap` | `leave` | The partner ends the conversation: beat cap reached, urgent need, or phase change. | Live |
+| `_wrap` | `leave` | The partner ends the conversation neutrally: beat cap reached or phase change. Lines must not assume an activity (no fire, no water). | Live |
+| `_wrap_need` | `leave` | The partner leaves because of their own urgent need. `{condition}` names it ("thirsty", "worn out"). | Live |
+| `_source_relayed` | `engage` | `ask_source` when the partner heard it from someone. `{source}` is the teller as the asker may know them: a name the asker has met, otherwise "someone". Inert in 5E: every read in 5E rests on firsthand evidence. | Reserved |
 | `_repeat` | `brief` | The same subject-less intent was asked again the same day (no new effect). | Live |
 | `_recall` | `engage` | The partner refers to an earlier exchange (CM10). `{topic}` is an option label. | M2 |
 | `_span_end` | `engage` | A `spend_time` shared span ends (CC8). | M2 |
@@ -92,10 +95,13 @@ Reserved rows that need lines but are not offered in 5E: `share_heard`, `play_st
 
 Thresholds live in `SocialExchange.band()` and are not content.
 
-**Selection** is deterministic:
-1. Use the band list if one exists.
-2. Otherwise use the style list if one exists.
-3. Otherwise use `default`.
+**Selection** is deterministic (`ConversationTemplates.key_for`):
+1. Use the combined `<style>+<band>` list if one exists, e.g. `warm+close`.
+2. Otherwise use the band list if one exists.
+3. Otherwise use the style list if one exists.
+4. Otherwise use `default`.
+
+A band list therefore overrides every style for that band. If a style's voice should survive in a band, add the combined key for it.
 
 Within the chosen list, the variant is picked by a keyed hash of the pair, the exchange's open time and the beat. The same game therefore always shows the same line, while different pairs and moments vary.
 
@@ -111,9 +117,25 @@ Write slots literally in braces. Only these exist (`ConversationTemplates.SLOTS`
 | `{mood}` | `busy and productive` / `steady` / `quiet`. | `camp_mood` `engage`. |
 | `{other}` | The public name of a third person. | `read_person:close_with` `engage`. |
 | `{level}` | A complete short sentence about trust. | `read_person:trust` `engage`. |
-| `{topic}` | An option label of an earlier intent. | `_recall`. |
+| `{topic}` | An option label of an earlier intent, `{subject}` filled. | `_recall`. |
+| `{source}` | The teller, as the asker may know them: a public name the asker has met, otherwise "someone". Never the asker's own private knowledge. | `_source_relayed`. |
+| `{condition}` | The speaker's own visible state: `thirsty`, `worn out`, `hungry`; the fallback is "busy". | Any line, and `_wrap_need` and `_span_end`. |
 
-Slots are filled only from facts the speaker owns or from public names. A line that uses a slot its context does not fill renders the brace text literally. The M2 validator rejects that.
+`{subject}` is optional in `share_observation`, `ask_source` and `share_heard`, as in every intent whose subject is a person, memory or claim. It is filled with the public name of the person the memory or claim is about.
+
+Slots are filled only from facts the speaker owns or from public names. If the engine has no value for a slot, it fills a neutral fallback (`ConversationTemplates.SLOT_FALLBACK`), so braces never show.
+
+**Length caps after filling** (`ConversationTemplates.SLOT_MAX`, in characters):
+
+| Slot | Cap | Slot | Cap |
+|---|---|---|---|
+| `{subject}` | 24 | `{other}` | 24 |
+| `{need}` | 24 | `{level}` | 40 |
+| `{role}` | 20 | `{topic}` | 64 |
+| `{mood}` | 20 | `{source}` | 24 |
+| `{condition}` | 12 | names (`MAX_NAME`) | 24 |
+
+`render()` clamps each value to its cap and the line to 120 characters. The validator computes every line's **worst case**: the template with each slot at its cap. That worst case must be at most 120 characters. In practice, a line using one name slot has about 100 characters for its own text.
 
 ## 4. `OPTION_LABELS` format
 
@@ -122,7 +144,7 @@ const OPTION_LABELS := { "<intent>": "Label text", ... }
 ```
 
 - Exactly one entry per catalog intent, live and reserved.
-- At most 60 characters each.
+- At most 60 characters each, and at most 64 once `{subject}` is filled at its cap (labels become `{topic}`).
 - `{subject}` is the only slot, and only for intents whose subject is a person, a memory, a claim or a need. Subject-less labels have no slot.
 - The engine fills `{subject}` with a public name or a description of the player's own memory.
 
@@ -155,10 +177,12 @@ const OPTION_LABELS := { "<intent>": "Label text", ... }
   GODOT_BIN=... XDG_*=... (scoped) godot --headless --path <stage> --script res://exchange_state_test.gd
   ```
   Full regressions are engineering's.
-- **M2 additions to the validator:**
-  - each slot only in the contexts in §3;
-  - identity scan against the contestant catalog names;
-  - `{topic}` only in `_recall`.
+- **M2 additions to the validator (done):**
+  - each slot only in the contexts in §3 (`ConversationTemplates.allowed_slots`, `SPECIAL_SLOTS`);
+  - `{topic}` only in `_recall`, and `{source}` only in `_source_relayed`;
+  - combined keys must be a known style and a known band;
+  - worst-case filled length at most 120.
+- The identity scan runs in `tests/exchange_state_test.gd`: no line contains a fixture contestant name, and every name fits `MAX_NAME`.
 
 ## 7. Future flavor (not in 5E)
 

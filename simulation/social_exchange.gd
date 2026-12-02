@@ -136,7 +136,10 @@ static func resolve(view: Dictionary, intent: String, roll_value: int) -> Dictio
     var claim := {}
     var prying := false
     var line_intent := intent
-    if view.urgent or int(view.beats) >= ConversationTuning.MAX_PLAYER_BEATS:
+    if view.urgent:
+        # Condition-aware wrap: the listener names their own visible need.
+        return _result("_wrap_need", "leave", [ConversationCatalog.Z, ConversationCatalog.Z], listener_style, relationship, roll_value, {"condition":view.get("condition", "")}, {}, false, 4)
+    if int(view.beats) >= ConversationTuning.MAX_PLAYER_BEATS:
         return _result("_wrap", "leave", [ConversationCatalog.Z, ConversationCatalog.Z], listener_style, relationship, roll_value, {}, {}, false, 4)
     if view.repeat:
         return _result("_repeat", "brief", [ConversationCatalog.Z, ConversationCatalog.Z], listener_style, relationship, roll_value, {}, {}, false, 0)
@@ -191,6 +194,10 @@ static func resolve(view: Dictionary, intent: String, roll_value: int) -> Dictio
             prying = view.source_withheld
             if prying: response = "withhold"
             else: response = "engage" if w >= 450 else "withhold" if float(view.ratings.get("honesty", .5)) < .6 else "deflect"
+            if response == "engage" and not str(view.about.get("source", "")).is_empty():
+                # Relayed knowledge: name the teller only as the asker may know them.
+                line_intent = "_source_relayed"
+                params["source"] = view.about.source
         "secrecy":
             response = "engage" if w >= 450 and float(view.ratings.get("honesty", .5)) >= .5 else "hedge" if w >= 350 else "decline"
     var pair: Array = row.effects.get(response, [ConversationCatalog.Z, ConversationCatalog.Z])
@@ -281,7 +288,7 @@ static func _valid_row(key: String, row: Dictionary, owner: String, roster: Dict
             if row.size() != HISTORY_FIELDS or not _same_tribe(roster, owner, row.get("with")) or not _id(row.get("x"), issued): return false
             if row.get("speaker") not in [owner, row.with]: return false
             var intent: Variant = row.get("intent")
-            if intent is not String or not (ConversationCatalog.INTENTS.has(intent) or intent in ["_wrap", "_repeat"]): return false
+            if intent is not String or not (ConversationCatalog.INTENTS.has(intent) or intent in ["_wrap", "_wrap_need", "_repeat", "_source_relayed"]): return false
             if row.get("response") not in ConversationCatalog.RESPONSES: return false
             var about: Variant = row.get("about")
             return about is String and (about.is_empty() or roster.has(about)) and row.get("line") is String and row.line.length() <= 24

@@ -43,6 +43,32 @@ func _initialize() -> void:
             check(ConversationCatalog.retention(intent,response)>=0,"retention class "+intent+"."+response)
     check(walked>500,"catalog walk covered rows x responses x styles x bands")
     check(not ConversationTemplates.pick("_wrap","leave","steady","",0).is_empty(),"NPC wrap-up exit line exists")
+    # TEMPLATE_CONTRACT rev 2: key precedence, slot caps, worst-case length.
+    var fam := {"default":["d"],"warm":["s"],"close":["b"],"warm+close":["sb"]}
+    check(ConversationTemplates.key_for(fam,"warm","close")=="warm+close","style+band key wins")
+    check(ConversationTemplates.key_for(fam,"direct","close")=="close" and ConversationTemplates.key_for(fam,"warm","tense")=="warm" and ConversationTemplates.key_for(fam,"direct","tense")=="default","then band, then style, then default")
+    check(ConversationTemplates.key_for({"default":[],"close":[],"warm":[]},"warm","close")=="close","band beats style when no combined key")
+    check(ConversationTemplates.worst_case("Hi {subject} and {other}.")=="Hi  and .".length()+48,"worst case fills every slot at its cap")
+    check(ConversationTemplates.clamp_slot("subject","X".repeat(60)).length()==int(ConversationTemplates.SLOT_MAX.subject),"slot values clamp to their cap")
+    var long_name := "N".repeat(80)
+    var worst_ok := true
+    for intent: String in ConversationLines.LINES:
+        for response: String in ConversationLines.LINES[intent]:
+            for key: String in ConversationLines.LINES[intent][response]:
+                for i in ConversationLines.LINES[intent][response][key].size():
+                    var text := ConversationTemplates.render({"intent":intent,"response":response,"set":key,"variant":i},{"subject":long_name,"other":long_name,"source":long_name,"need":long_name,"role":long_name,"mood":long_name,"level":long_name,"topic":long_name,"condition":long_name})
+                    if text.length()>ConversationTemplates.MAX_LINE or text.contains("{"): worst_ok=false
+    check(worst_ok,"every filled line stays within 120 characters, even with oversized values")
+    check(not ConversationTemplates.render(ConversationTemplates.pick("_wrap_need","leave","","",0),{}).contains("{"),"optional slot without a value uses its fallback")
+    var names_ok := true
+    var cast := make()
+    for id: String in cast.roster:
+        var name := str(cast.roster[id].name)
+        if name.length()>ConversationTemplates.MAX_NAME: names_ok=false
+        for intent: String in ConversationLines.LINES:
+            if JSON.stringify(ConversationLines.LINES[intent]).contains(name) and name.length()>=3: names_ok=false
+    check(names_ok,"fixture names fit the name cap and no line names a contestant")
+    for fire_line: String in ConversationLines.LINES._wrap.leave.default: check(not fire_line.contains("fire") and not fire_line.contains("water"),"neutral _wrap assumes no activity: "+fire_line)
     for key: String in ConversationLines.LINES:
         check(not key.is_valid_int(),"templates are never keyed by contestant id")
     # Central tuning (TM5, OD1, OD6).
