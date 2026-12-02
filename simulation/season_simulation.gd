@@ -20,6 +20,7 @@ var social_state: Dictionary = {}
 var tribal_dynamics: Dictionary = {}
 var social_exchange: Dictionary = {} # v9 conversations (Phase 5E)
 var _live: Dictionary = {} # transient human exchanges by actor; never serialized
+var _closed: Dictionary = {} # transient last close {with, status} per actor for the UI view
 var dynamics_observer := Callable() # trusted (owner,subject,location,mode)
 var encounter_samples: Dictionary = {} # transient, cleared at scene/suspend boundaries
 var social_observer := Callable() # Trusted local scene callback, never serialized.
@@ -169,7 +170,9 @@ func advance_locations(physical_locations: Array[String]) -> void:
     if ruleset_version>=8:
         TribalDynamics.expire(tribal_dynamics,tick)
         if tick%8==0: _encounters()
-    if ruleset_version>=9 and tick%8==0: SocialExchange.expire(social_exchange,day())
+    if ruleset_version>=9:
+        if tick%8==0: SocialExchange.expire(social_exchange,day())
+        _advance_exchanges()
     reconcile_equipment()
 
 func observe_travel(location: String, id: String, activity: String, arrived: bool) -> bool:
@@ -217,6 +220,12 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
                     or not GameStateData.number(observation.get("distance"), 0, REACH) \
                     or observation.get("accessible") != true:
                 return _result(id, false, "unavailable")
+            # Working side by side is the shared context for spend_time (CC8); captured
+            # before the interrupt below releases both activities.
+            var shared: String=""
+            if ruleset_version>=9 and not str(camp.people[actor].activity).is_empty() and camp.people[actor].activity==camp.people[target].activity \
+                    and camp.people[actor].stage=="occupied" and camp.people[target].stage=="occupied":
+                shared=str(camp.people[actor].activity)
             if ruleset_version >= 5:
                 CampGathering.cancel(gathering_state, actor)
                 CampGathering.cancel(gathering_state, target)
@@ -230,8 +239,12 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
             if ruleset_version>=9:
                 var privacy: String=str(request.get("privacy","open"))
                 if privacy not in ConversationCatalog.PRIVACY: privacy="open"
-                _live[actor]={"id":SocialExchange.issue(social_exchange),"partner":target,"beats":0,"reads":0,"content":false,"source_withheld":false,"privacy":privacy,"opened":tick,"transcript":[],"last":""}
-                event.merge({"exchange":_ref(actor,int(_live[actor].id)),"step":0})
+                _live[actor]={"id":SocialExchange.issue(social_exchange),"partner":target,"beats":0,"reads":0,"content":false,"source_withheld":false,"privacy":privacy,"opened":tick,"transcript":[],"last":"",
+                    "shared":shared,"seen":{},"span_until":-1,"span_decay":100}
+                _closed.erase(actor)
+                var recall := _recall(actor,target)
+                if not recall.is_empty(): _live[actor].transcript.append({"speaker":target,"intent":"_recall","response":"engage","text":recall})
+                event.merge({"exchange":_ref(actor,int(_live[actor].id)),"step":0,"reply":recall})
         "talk.practical":
             if ruleset_version<8 or request.get("expected_revision")!=revision or camp.conversations.get(actor)!=target or not _direct_presence(actor,target):
                 return _result(id,false,"unavailable")
@@ -246,7 +259,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
                 return _result(id,false,"invalid_conversation_action")
             if request.get("exchange")!=_ref(actor,int(live.id)) or request.get("step")!=live.beats: return _result(id,false,"stale")
             if not _direct_presence(actor,target):
-                _close_exchange(actor,camp)
+                _close_exchange(actor,camp,"left")
                 revision+=1
                 return _result(id,false,"left",{"type":"conversation_closed","with":target,"status":"left"})
             event=_beat(actor,target,str(request.get("intent","")),str(request.get("subject","")),live,camp)
@@ -269,6 +282,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
                 return _result(id, false, "invalid_conversation_action")
             camp.conversations.erase(actor)
             _live.erase(actor)
+            if ruleset_version>=9: _closed[actor]={"with":target,"status":"ended"}
             event = {"type": "conversation_closed", "with": target}
         _:
             return _result(id, false, "unknown_command")
@@ -866,9 +880,11 @@ func upgrade_exchange() -> void:
 func phase_context() -> String:
     return "day1_arrival" if day()==1 else "camp_life"
 
-func _close_exchange(actor: String, camp: CampSimulation) -> void:
+func _close_exchange(actor: String, camp: CampSimulation, status := "ended") -> void:
+    var partner: String=str(_live.get(actor,{}).get("partner",camp.conversations.get(actor,"")))
     camp.conversations.erase(actor)
     _live.erase(actor)
+    _closed[actor]={"with":partner,"status":status}
 
 func _talk_key(text: String) -> String:
     return "talk:"+(season_id+":"+text).sha256_text()
@@ -904,7 +920,8 @@ func opportunities(owner: String, partner: String) -> Array:
     var camp: CampSimulation=camps[roster[owner].location]
     var mine: Dictionary=camp.people[owner]
     var theirs: Dictionary=camp.people[partner]
-    if not str(mine.activity).is_empty() and mine.activity==theirs.activity and mine.stage=="occupied" and theirs.stage=="occupied":
+    var live_shared: String=str(_live.get(owner,{}).get("shared","")) if _live.get(owner,{}).get("partner","")==partner else ""
+    if not live_shared.is_empty() or not str(mine.activity).is_empty() and mine.activity==theirs.activity and mine.stage=="occupied" and theirs.stage=="occupied":
         result.append({"kind":"shared_activity","ref":"","salience":200})
     var edge: Dictionary=social_state.owners[owner].edges[partner]
     for memory: Dictionary in social_state.owners[owner].memories:
@@ -1042,8 +1059,13 @@ func _beat(actor: String, target: String, intent: String, subject: String, live:
         var location: String=roster[actor].location
         # Prying has its own once-per-pair-per-day topic so a repeated read cannot dodge it.
         var topic: String="_prying" if result.prying else intent
-        _remember(target,actor,5,key,tick,day(),location,"participant",0,"",0,topic,0,_weighted_delta(target,result.effects[0],decay))
-        _remember(actor,target,5,key,tick,day(),location,"participant",0,"",0,topic,0,_weighted_delta(actor,result.effects[1],decay))
+        if intent=="spend_time" and response=="engage":
+            # CC8: the effect lands only if the shared span completes (see _advance_exchanges).
+            live.span_until=tick+ConversationTuning.SPEND_TIME_SPAN_TICKS
+            live.span_decay=decay
+        else:
+            _remember(target,actor,5,key,tick,day(),location,"participant",0,"",0,topic,0,_weighted_delta(target,result.effects[0],decay))
+            _remember(actor,target,5,key,tick,day(),location,"participant",0,"",0,topic,0,_weighted_delta(actor,result.effects[1],decay))
     if row.family=="read" and row.subject=="person" and resolved:
         live.reads=int(live.reads)+1
         budget.reads=mini(1000,int(budget.reads)+1)
@@ -1070,8 +1092,9 @@ func _beat(actor: String, target: String, intent: String, subject: String, live:
     var text: String="" if result.line.is_empty() else ConversationTemplates.render(result.line,params)
     live.transcript.append({"speaker":target,"intent":intent,"response":response,"text":text})
     if live.transcript.size()>12: live.transcript.pop_front()
+    if row.privacy=="open" and live.privacy=="open": _bystanders(actor,target,live)
     var ended: bool=response=="leave"
-    if ended: _close_exchange(actor,camp)
+    if ended: _close_exchange(actor,camp,"wrapped" if int(live.beats)>=ConversationTuning.MAX_PLAYER_BEATS else "interrupted")
     return {"type":"conversation_beat","with":target,"exchange":_ref(actor,int(live.id)),"step":live.beats,"intent":intent,"response":response,"reply":text,"ended":ended}
 
 ## Hearsay may nudge perceived contribution only, capped per owner/subject/day (OD9).
@@ -1082,6 +1105,104 @@ func _hearsay(owner: String, subject: String, kind: int, confidence: int) -> voi
     if amount<=0: return
     var applied: Array=SocialState.apply(social_state.owners[owner].edges[subject],[0,0,amount,0],day())
     budget.hearsay[2]=int(budget.hearsay[2])+int(applied[2])
+
+## Per-tick v9 exchange upkeep: separation ends an exchange cleanly (OD8) and a
+## completed spend_time span lands its bounded effect once (CC8).
+func _advance_exchanges() -> void:
+    for actor: String in _live.keys():
+        var live: Dictionary=_live[actor]
+        var camp: CampSimulation=camps[roster[actor].location]
+        if not _direct_presence(actor,live.partner):
+            _close_exchange(actor,camp,"left")
+            revision+=1
+            continue
+        if int(live.span_until)>=0 and tick>=int(live.span_until):
+            _complete_span(actor,live)
+
+func _complete_span(actor: String, live: Dictionary) -> void:
+    var target: String=live.partner
+    var effects: Array=ConversationCatalog.INTENTS.spend_time.effects.engage
+    var key := _talk_key(str(live.id)+":span:"+str(live.span_until))
+    var location: String=roster[actor].location
+    _remember(target,actor,5,key,tick,day(),location,"participant",0,"",0,"spend_time",0,_weighted_delta(target,effects[0],int(live.span_decay)))
+    _remember(actor,target,5,key,tick,day(),location,"participant",0,"",0,"spend_time",0,_weighted_delta(actor,effects[1],int(live.span_decay)))
+    live.span_until=-1
+    var line := ConversationTemplates.pick("_span_end","engage",SocialExchange.style(knowledge_view(target,actor,"spend_time","",live).ratings),"",SocialExchange.roll(str(rng.seed),actor+":"+target+":"+str(live.opened)+":span"))
+    if not line.is_empty(): live.transcript.append({"speaker":target,"intent":"_span_end","response":"engage","text":ConversationTemplates.render(line,{})})
+    if live.transcript.size()>12: live.transcript.pop_front()
+    revision+=1
+
+## Bystanders (M2): tribemates who can see the pair during an open beat record one
+## owner-scoped sighting per exchange. Aside beats are not overheard in 5E (OD2).
+func _bystanders(actor: String, target: String, live: Dictionary) -> void:
+    for owner: String in _audience(actor,target):
+        if live.seen.has(owner) or roster[owner].controller!="ai": continue
+        live.seen[owner]=true
+        var rows: Array=social_exchange.sightings[owner]
+        var count := 1
+        for i in range(rows.size()-1,-1,-1):
+            if [rows[i].a,rows[i].b] in [[actor,target],[target,actor]]:
+                count=mini(ConversationTuning.SIGHTING_MAX_COUNT,int(rows[i].count)+1)
+                rows.remove_at(i)
+        SocialExchange.keep(social_exchange,"sightings",owner,{"id":SocialExchange.issue(social_exchange),"a":actor,"b":target,"privacy":"open","count":count,"tick":tick,"day":day(),"sig":2})
+
+## Others who can directly see the speaker (same rule as conversation presence).
+func _audience(actor: String, target: String) -> Array:
+    var result := []
+    for owner: String in roster:
+        if owner in [actor,target] or roster[owner].location!=roster[actor].location or roster[owner].tribe!=roster[actor].tribe: continue
+        if _direct_presence(owner,actor): result.append(owner)
+    return result
+
+## CM10: on the first exchange of a day the partner may refer back to the
+## player's last topic with them on an earlier day (partner-owned history only).
+func _recall(actor: String, target: String) -> String:
+    var last := {}
+    for row: Dictionary in social_exchange.history[target]:
+        if row.with!=actor: continue
+        if int(row.day)>=day(): return ""
+        if row.speaker==actor and ConversationLines.OPTION_LABELS.has(row.intent): last=row
+    if last.is_empty(): return ""
+    var line := ConversationTemplates.pick("_recall","engage","","",SocialExchange.roll(str(rng.seed),actor+":"+target+":"+str(day())+":recall"))
+    if line.is_empty(): return ""
+    var topic: String=ConversationLines.OPTION_LABELS[last.intent]
+    topic=topic.replace("{subject}",roster[last.about].name if roster.has(last.about) else "that")
+    return ConversationTemplates.render(line,{"topic":topic})
+
+## Engine-made subject label from the player's own facts only (UI_CONTRACT §2.2).
+func _subject_label(owner: String, kind: String, ref: String) -> String:
+    match kind:
+        "person":
+            return str(roster[ref].name) if roster.has(ref) else ""
+        "need":
+            return ref
+        "owned_claim":
+            for claim: Dictionary in social_exchange.claims[owner]:
+                if _ref(owner,int(claim.id))==ref: return str(roster[claim.subject].name)
+        "owned_memory":
+            for memory: Dictionary in social_state.owners[owner].memories:
+                if str(memory.id)!=ref: continue
+                var noun: String=["the gathering","the gathering","the materials","the water run","the water"][mini(int(memory.kind),4)]+" (day "+str(memory.day)+")"
+                if memory.subject==_live.get(owner,{}).get("partner",""): return noun
+                return str(roster[memory.subject].name)+" and "+noun
+    return ""
+
+func _choices(owner: String, options: Dictionary, follow: Array) -> Array:
+    var result := []
+    for intent: String in ConversationCatalog.INTENTS:
+        if not options.has(intent): continue
+        var row: Dictionary=ConversationCatalog.INTENTS[intent]
+        var subjects := []
+        if row.subject not in ["none","exchange"]:
+            for ref: Variant in options[intent]:
+                subjects.append({"ref":str(ref),"label":_subject_label(owner,row.subject,str(ref))})
+        result.append({"intent":intent,"label":str(ConversationLines.OPTION_LABELS.get(intent,intent)),"category":row.category,"follow_up":intent in follow,"subjects":subjects})
+    var order: Array=ConversationCatalog.CATEGORIES
+    result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+        if a.follow_up!=b.follow_up: return a.follow_up
+        if a.category!=b.category: return order.find(a.category)<order.find(b.category)
+        return ConversationCatalog.INTENTS.keys().find(a.intent)<ConversationCatalog.INTENTS.keys().find(b.intent))
+    return result
 
 ## Opaque, stable, owner-scoped token for a host-issued id. Global sequence numbers
 ## would reveal how much happened elsewhere (cf. 5C owner-local memory ids).
@@ -1102,7 +1223,10 @@ func conversation_view(principal: String, include_knowledge := true) -> Dictiona
                 if options.has(next): follow.append(next)
         result.merge({"active":true,"exchange":_ref(actor,int(live.id)),"with":live.partner,"step":live.beats,"privacy":live.privacy,
             "beats_left":maxi(0,ConversationTuning.MAX_PLAYER_BEATS-int(live.beats)),"options":options,"follow_ups":follow,
-            "transcript":live.transcript.duplicate(true),"exits":ConversationCatalog.EXITS},true)
+            "transcript":live.transcript.duplicate(true),"exits":ConversationCatalog.EXITS,"choices":_choices(actor,options,follow),
+            "nearby":not _audience(actor,live.partner).is_empty()},true)
+    elif _closed.has(actor):
+        result["closed"]=_closed[actor].duplicate()
     result["knowledge"]=SocialExchange.projection(social_exchange,actor) if include_knowledge else {"history":[],"claims":[],"sightings":[],"expectations":[]}
     for list: Array in result.knowledge.values():
         for row: Dictionary in list: row.id=_ref(actor,int(row.id))

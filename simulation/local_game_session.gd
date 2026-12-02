@@ -11,6 +11,7 @@ var last_step_usec := 0
 var paused := false
 var practical_dialogue := false
 var gathering_guard := Callable() # Trusted physical adapter; never serialized.
+var _clock_mode: String = ConversationTuning.DEFAULT_CLOCK_MODE # player preference; never saved
 
 func _init(simulation: SeasonSimulation, principal: String) -> void:
     _simulation = simulation
@@ -21,6 +22,13 @@ func submit(request: Dictionary) -> Dictionary:
     if paused and not practical_dialogue and request.get("kind")=="talk.practical": return {"ok":false,"reason":"paused"}
     var result := _simulation.command(_principal, request, _talk_observation)
     _talk_observation = {}
+    if result.get("ok", false) and request.get("kind") == "talk.act" and _simulation.ruleset_version >= 9 and _clock_mode == "held":
+        # Held (OD1): world time moves only by acts. A beat charges a fixed slice;
+        # an accepted spend_time span runs to completion at once.
+        var ticks: int = int(ConversationTuning.CLOCK_MODES.held.charge)
+        if result.event.get("intent") == "spend_time" and result.event.get("response") == "engage": ticks = maxi(ticks, ConversationTuning.SPEND_TIME_SPAN_TICKS)
+        for i in ticks:
+            _simulation.advance(_physical_location)
     resolved.emit(result.duplicate(true))
     return result
 
@@ -32,6 +40,8 @@ func step(elapsed: float) -> void:
         _accumulator = 0
         _simulation.clear_encounters()
         return
+    # v9 conversation clock (OD1): the world keeps running at the chosen rate.
+    if in_conversation(): elapsed *= float(ConversationTuning.CLOCK_MODES[_clock_mode].k)
     var interval := SeasonSimulation.TICK_SECONDS
     _accumulator = minf(_accumulator + elapsed, interval * MAX_STEPS)
     if _accumulator < interval:
@@ -97,6 +107,24 @@ func activity(location: String, id: String) -> Dictionary:
 
 func arrivals(location: String) -> int:
     return _simulation.camps[location].arrivals
+
+func ruleset_version() -> int:
+    return _simulation.ruleset_version
+
+func in_conversation() -> bool:
+    return _simulation.ruleset_version >= 9 and _simulation._live.has(_simulation.contestant_for(_principal))
+
+## UI_CONTRACT §2.1: the only conversation read surface (knowledge excluded, OD10).
+func conversation_view() -> Dictionary:
+    return _simulation.conversation_view(_principal, false)
+
+func clock_mode() -> String:
+    return _clock_mode
+
+func set_clock_mode(mode: String) -> bool:
+    if not ConversationTuning.CLOCK_MODES.has(mode): return false
+    _clock_mode = mode
+    return true
 
 func current_tick() -> int:
     return _simulation.tick

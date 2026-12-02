@@ -162,7 +162,8 @@ func _physics_process(delta: float) -> void:
     if session == null or suspended:
         return
     if session is LocalGameSession:
-        session.set_paused(screen != Screen.SESSION or (locations.camp != null and is_instance_valid(locations.camp.partner)), screen == Screen.SESSION and locations.camp != null and is_instance_valid(locations.camp.partner))
+        var holds := locations.camp != null and locations.camp.dialogue_holds()
+        session.set_paused(screen != Screen.SESSION or holds, screen == Screen.SESSION and holds)
     session.step(delta)
     var tick := session.current_tick()
     if locations.camp != null and tick - _last_save_tick >= int(AUTOSAVE_SECONDS / SeasonSimulation.TICK_SECONDS):
@@ -1056,5 +1057,5 @@ func _show_supplies() -> void:
 func _close_supplies() -> void:
     if locations.camp != null:
         locations.camp.hud.touch.cancel()
-        locations.camp.player.locked = is_instance_valid(locations.camp.partner)
+        locations.camp.player.locked = locations.camp.dialogue_holds()
     _session_menu()

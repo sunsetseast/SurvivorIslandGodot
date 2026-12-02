@@ -213,6 +213,29 @@ func _valid_point(point: Vector3) -> bool:
     return Geometry2D.is_point_in_polygon(Vector2(point.x, point.z), _territory) \
         and point.y >= site.height(point.x, point.z) - .35
 
+## v1-v8 dialogue pauses the world and locks the player. v9 does neither (OD1,
+## OD8): the world runs at the session's clock mode and walking away ends it.
+func conversation_v9() -> bool:
+    return local_host != null and local_host.ruleset_version() >= 9
+
+func dialogue_holds() -> bool:
+    return is_instance_valid(partner) and not conversation_v9()
+
+## UI_CONTRACT §2.1 read surface; {} outside the v9 local pathway.
+func conversation_view() -> Dictionary:
+    return local_host.conversation_view() if conversation_v9() else {}
+
+## UI_CONTRACT §3: one beat, fenced by the exchange token and step.
+func conversation_act(intent: String, ref := "") -> Dictionary:
+    var view := conversation_view()
+    if not view.get("active", false):
+        return {"ok":false, "reason":"invalid_conversation_action"}
+    var result := session.submit({"id": GameStateData.new_id(), "actor": session.view(LOCATION).controlled, "kind": "talk.act",
+        "target": view.with, "exchange": view.exchange, "step": view.step, "intent": intent, "subject": ref})
+    if not result.get("ok", false) and result.get("reason") == "left":
+        _apply_talk_result({"ok":true, "event":{"type":"conversation_closed", "with":view.with}})
+    return result
+
 func _talk_action(kind: String, target: String, topic := "") -> Dictionary:
     return session.submit({"id": GameStateData.new_id(), "actor": session.view(LOCATION).controlled,
         "kind": kind, "target": target, "topic": topic})
@@ -269,7 +292,7 @@ func _apply_talk_result(result: Dictionary) -> void:
                 if npc.contestant == event.with:
                     partner = npc
                     hud.touch.cancel()
-                    player.locked = true
+                    player.locked = not conversation_v9()
                     partner.interrupt(player)
                     if remote != null:
                         partner.talking_to = null
@@ -277,6 +300,11 @@ func _apply_talk_result(result: Dictionary) -> void:
                     break
         "practical_reply":
             hud.reply.text=event.reply
+        "conversation_beat":
+            player.presentation.select(&"Talk")
+            hud.reply.text = event.reply
+            if event.get("ended", false):
+                _apply_talk_result({"ok":true, "event":{"type":"conversation_closed", "with":event.with}})
         "conversation_reply":
             player.presentation.select(&"Talk")
             hud.reply.text = event.reply
@@ -306,9 +334,13 @@ func _physics_process(delta: float) -> void:
                 if not destinations.has(StringName(site)) or player.position.distance_to(destinations[StringName(site)]) > SeasonSimulation.REACH:
                     living_action("camp.stop", site)
         if _standalone:
-            local_host.set_paused(is_instance_valid(partner),is_instance_valid(partner))
+            local_host.set_paused(dialogue_holds(),dialogue_holds())
             local_host.step(delta)
-    if is_instance_valid(partner) and (remote == null or remote.active):
+        # v9: the engine may close the exchange on its own (separation, wrap-up).
+        if is_instance_valid(partner) and conversation_v9() and not local_host.in_conversation():
+            _apply_talk_result({"ok":true, "event":{"type":"conversation_closed", "with":partner.contestant}})
+    # v9 never steers a walking player toward the partner (OD8: no movement lock).
+    if is_instance_valid(partner) and (remote == null or remote.active) and (not conversation_v9() or player.get_real_velocity().length() < .1):
         player.face_point(partner.global_position, delta)
 
 func _process(delta: float) -> void:

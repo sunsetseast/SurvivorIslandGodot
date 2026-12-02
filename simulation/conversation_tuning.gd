@@ -22,6 +22,11 @@ const MAX_PLAYER_BEATS := 6
 const NPC_BEATS := [2, 4]
 const BEAT_SPACING_TICKS := 8
 const INVITATION_LAPSE_TICKS := 80
+# CC8: a spend_time span lasts this many world ticks (10 s Live, 40 s Relaxed;
+# Held advances it immediately because Held time moves only by acts).
+const SPEND_TIME_SPAN_TICKS := 40
+# Bystanders hear open beats; aside beats are not overheard in 5E (OD2).
+const SIGHTING_MAX_COUNT := 1000
 
 # Bounded per-owner records (OD3). Eviction is significance-aware.
 const HISTORY := 24
