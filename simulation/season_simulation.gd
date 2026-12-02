@@ -1105,7 +1105,7 @@ func _resolve_beat(actor: String, target: String, intent: String, subject: Strin
     if not result.line.is_empty() and ConversationTemplates.variants(result.line)>1:
         for i in range(social_exchange.history[target].size()-1,-1,-1):
             var past: Dictionary=social_exchange.history[target][i]
-            if past.with!=actor or past.intent!=result.intent or str(past.line).is_empty(): continue
+            if past.with!=actor or past.speaker!=actor or past.intent!=result.intent or str(past.line).is_empty(): continue
             if past.line==str(result.line.set)+":"+str(result.line.variant):
                 result.line.variant=(int(result.line.variant)+1)%ConversationTemplates.variants(result.line)
             break

@@ -72,16 +72,26 @@ const MOTIVES := {
     "gratitude": {"intent":"thank_for_help", "base":420, "urgent":false, "dusk":false},
     "share_news": {"intent":"share_observation", "base":380, "urgent":true, "dusk":false},
     "get_acquainted": {"intent":"get_to_know", "base":300, "urgent":false, "dusk":false},
-    "bond": {"intent":"check_in", "base":260, "urgent":false, "dusk":true},
+    "bond": {"intent":"check_in", "base":300, "urgent":false, "dusk":true},
 }
-# Motive triggers (SPEC 5.1). BOND_AFFINITY and NEWS_TRUST are the spec values.
-# Social need (provisional engineering default, design to confirm): a sociable
-# NPC (social drive >= SOCIAL_NEED_DRIVE) also checks in on an acquainted
-# tribemate (familiarity >= ACQUAINTED_FAMILIARITY) it has not talked to today.
-const BOND_AFFINITY := 600
-const NEWS_TRUST := 550
-const ACQUAINTED_FAMILIARITY := 150
-const SOCIAL_NEED_DRIVE := 0.6
+# Motive triggers (SPEC 5.1, close-out retune). SPEC's 600/550/150 sit above what
+# the daily edge caps (affinity +25, trust +15, familiarity +40 per day) allow
+# before day 4-5, so bond and share_news could never fire in a camp's first
+# days. Values below are the design teammate's proposal, adopted.
+const BOND_AFFINITY := 520
+const NEWS_TRUST := 503
+const ACQUAINTED_FAMILIARITY := 40
+# Social-need bond path: a sociable NPC checks in on an acquainted tribemate it
+# has not talked to today, only if it likes and trusts them (never guarded/tense).
+const SOCIAL_NEED_DRIVE := 0.5
+const NEED_AFFINITY_FLOOR := 500
+const NEED_TRUST_FLOOR := 401
+# Loneliness: +LONELY_PER_DAY to bond per day since this NPC last talked with
+# the target (its own history), capped.
+const LONELY_PER_DAY := 50
+const LONELY_CAP := 150
+# share_news may use a notable (kind >= NEWS_NOTABLE_KIND) memory from yesterday.
+const NEWS_NOTABLE_KIND := 2
 # NI14 scramble headroom: cadence reads a phase-supplied activity profile
 # (percent). Camp life is 100; later phases (post-immunity scrambles) supply
 # their own profile through the phase provider with no cadence code change.

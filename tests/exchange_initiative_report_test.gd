@@ -165,8 +165,25 @@ func run(catalog: SurvivorContestantCatalog, count_value: int, seed_value: int, 
     return {"per_day":per_day,"to_human_mean":0.0,"human_targets":int(targets.get(human,0)),"npc_targets_mean":mean_npc,"motives":motives,"outcomes":outcomes,
         "v8_us":cost8/9000.0,"v9_us":cost9/9000.0,"spikes":[spikes8,spikes9],"worst_us":worst9,"bytes":[SaveCodec.encode(v8.snapshot(),1,100).length(),encoded.length()],
         "save_usec":save_usec,"edges_changed":edges,"repeats":[repeats,pairs],"objective_drift":drift,"worst8":worst8,"deliveries":[deliveries(v8),deliveries(sim)],"human_free":human_free,"rng_equal":objective8.rng_state==objective9.rng_state}
+## Varied personalities (keyed hash, group totals kept at 25): with every
+## attribute at 5 all NPCs share one social drive and only default lines fire.
+func varied_catalog() -> SurvivorContestantCatalog:
+    OpeningFixture.catalog()
+    var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(SurvivorContestantCatalog.PRIVATE_PATH))
+    for entry: Dictionary in data.entries:
+        for group: Dictionary in SurvivorContestantCatalog.GROUPS.values():
+            var keys: Array=group.keys()
+            for i in range(0,keys.size()-1,2):
+                var d: int=SocialExchange.roll("fixture",str(entry.id)+":"+str(keys[i]))%4
+                entry.attributes[keys[i]]=5+d
+                entry.attributes[keys[i+1]]=5-d
+    var file := FileAccess.open(SurvivorContestantCatalog.PRIVATE_PATH,FileAccess.WRITE)
+    file.store_string(JSON.stringify(data))
+    file.close()
+    return SurvivorContestantCatalog.new()
 func _initialize() -> void:
-    var catalog := OpeningFixture.catalog()
+    var catalog := varied_catalog()
+    check(catalog.available,"varied fixture catalog is valid (group totals kept)")
     var daily := []
     var totals := {"repeats":0,"pairs":0}
     for count_value in [2,3]:

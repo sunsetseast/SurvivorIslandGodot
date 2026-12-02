@@ -91,6 +91,18 @@ func _initialize() -> void:
     var share: Dictionary=SocialInitiative.motives(sim,a,player,true).filter(func(x: Dictionary) -> bool: return x.m=="share_news")[0]
     var own_ids: Array=sim.social_state.owners[a].memories.map(func(x: Dictionary) -> String: return str(x.id))
     check(str(share.s) in own_ids,"the news subject is the NPC's own memory id")
+    scores[0]=500
+    scores[1]=500
+    sim._profiles[a].social=ConversationTuning.SOCIAL_NEED_DRIVE
+    scores[3]=ConversationTuning.ACQUAINTED_FAMILIARITY
+    check("bond" in motive_ids(sim,a,player),"a sociable NPC checks in on someone it knows and likes")
+    var need_score: int=SocialInitiative.motives(sim,a,player,true).filter(func(x: Dictionary) -> bool: return x.m=="bond")[0].score
+    check(need_score>=ConversationTuning.INITIATIVE_THRESHOLD,"the social-need bond path can clear the initiative bar (no dead gate)")
+    scores[0]=ConversationTuning.NEED_AFFINITY_FLOOR-1
+    check("bond" not in motive_ids(sim,a,player),"no social-need approach toward someone it dislikes")
+    scores[0]=500
+    scores[1]=ConversationTuning.NEED_TRUST_FLOOR-1
+    check("bond" not in motive_ids(sim,a,player),"no social-need approach while guarded")
     # Synthetic memories above are not legal save content: continue on a clean world.
     sim=make()
 

@@ -87,10 +87,12 @@ static func suppressed(sim: SeasonSimulation, npc: String, target: String, motiv
         if row.ev==evidence and sim.tick-int(row.tick)<ConversationTuning.PAIR_COOLDOWN_TICKS: return true
     return false
 
-static func _talked_today(sim: SeasonSimulation, npc: String, target: String) -> bool:
+## Last day this NPC's own history shows a talk with `target` (0 = never).
+static func _last_talk_day(sim: SeasonSimulation, npc: String, target: String) -> int:
+    var last := 0
     for row: Dictionary in sim.social_exchange.history[npc]:
-        if row.with==target and int(row.day)==sim.day(): return true
-    return false
+        if row.with==target: last=maxi(last,int(row.day))
+    return last
 
 ## Motives `npc` holds toward `target`, from its own projection only (SPEC §5.1).
 static func motives(sim: SeasonSimulation, npc: String, target: String, near: bool) -> Array:
@@ -102,9 +104,12 @@ static func motives(sim: SeasonSimulation, npc: String, target: String, near: bo
     if int(scores[3])<ConversationTuning.ACQUAINTED_FAMILIARITY and (near or not sim.tribal_dynamics.pairs[npc].get(target,{}).get("first",{}).is_empty()):
         result.append({"m":"get_acquainted","ev":stamp,"s":"","score":int(ConversationTuning.MOTIVES.get_acquainted.base)+(150-int(scores[3]))+roundi(social*100)+(100 if near else 0)})
     var friend: bool=int(scores[0])>=ConversationTuning.BOND_AFFINITY
-    var need: bool=social>=ConversationTuning.SOCIAL_NEED_DRIVE and int(scores[3])>=ConversationTuning.ACQUAINTED_FAMILIARITY
-    if (friend or need) and not _talked_today(sim,npc,target):
-        result.append({"m":"bond","ev":stamp,"s":"","score":int(ConversationTuning.MOTIVES.bond.base)+maxi(0,int(scores[0])-ConversationTuning.BOND_AFFINITY)/2+roundi(social*200)+(100 if friend else 0)})
+    var need: bool=social>=ConversationTuning.SOCIAL_NEED_DRIVE and int(scores[3])>=ConversationTuning.ACQUAINTED_FAMILIARITY \
+        and int(scores[0])>=ConversationTuning.NEED_AFFINITY_FLOOR and int(scores[1])>=ConversationTuning.NEED_TRUST_FLOOR
+    var last_talk := _last_talk_day(sim,npc,target)
+    if (friend or need) and last_talk<sim.day():
+        var lonely: int=0 if last_talk<=0 else mini(ConversationTuning.LONELY_CAP,ConversationTuning.LONELY_PER_DAY*(sim.day()-last_talk))
+        result.append({"m":"bond","ev":stamp,"s":"","score":int(ConversationTuning.MOTIVES.bond.base)+maxi(0,int(scores[0])-ConversationTuning.BOND_AFFINITY)/2+roundi(social*200)+(100 if friend else 0)+lonely})
     var help := {}
     var news := {}
     var honesty := LivingCampRules.rating(sim.roster[npc].get("attributes",{}),"honesty")
@@ -112,7 +117,8 @@ static func motives(sim: SeasonSimulation, npc: String, target: String, near: bo
         if int(memory.kind)>4 or memory.mode=="participant": continue
         if memory.subject==target and int(memory.kind)>=2:
             if not SocialState.receipt_known(edge,sim._talk_key("thank_for_help:"+str(memory.key))): help=memory
-        elif memory.subject!=npc and memory.subject!=target and sim.roster[memory.subject].tribe==sim.roster[npc].tribe and int(memory.day)==sim.day() and int(scores[1])>=ConversationTuning.NEWS_TRUST:
+        elif memory.subject!=npc and memory.subject!=target and sim.roster[memory.subject].tribe==sim.roster[npc].tribe and int(scores[1])>=ConversationTuning.NEWS_TRUST \
+                and (int(memory.day)==sim.day() or int(memory.day)==sim.day()-1 and int(memory.kind)>=ConversationTuning.NEWS_NOTABLE_KIND):
             news=memory
     if not help.is_empty():
         result.append({"m":"gratitude","ev":str(help.id),"s":str(help.id),"score":int(ConversationTuning.MOTIVES.gratitude.base)+SocialState.recency(help,sim.day())/10})
