@@ -280,3 +280,35 @@ Open issues:
 - Owner iPhone acceptance is OUTSTANDING.
 
 Desktop/headless only. Not deployed; v9 not activated in normal play.
+
+## Phase 5E review fixes (2026-12-02, branch `phase5e-spec`)
+Static-review findings. Each one was first reproduced on 15ea623 with a new test in `tests/exchange_initiative_test.gd`, then fixed in 852a914. Initiative checks went from 146 to 184.
+
+| Finding | Reproduced on 15ea623 | Fix | Regression test |
+|---|---|---|---|
+| 1. `talk.request` skipped presence | Yes: a separated, obstructed or swimming player still agreed | Revalidates availability and direct presence like `talk.act`. A stale answer closes the talk as `left`; 5D and opinions are untouched | 5 cases: separated, obstructed, swimming, diving, NPC unavailable |
+| 2. Accept skipped 5D feasibility | Yes: an infeasible accept created an agreement | `_feasible_now(helper, category)` gates accept; an obsolete or infeasible ask resolves as `unable` with no agreement | Infeasible accept → `unable`, 5D unchanged, agreements valid |
+| 3. Walk-away defaulted to the player | Yes: NPC moved, obstruction and both moved were all recorded as `player` and cost the player | Needs evidence: exactly one side moved or changed activity since the live talk opened (transient origin). Otherwise `unknown`, never a cost. Card separations with both sides eligible are `unknown`, which stays deterministic across save/load | npc_moved → partner, obstruction and both_moved → unknown, no cost; player moved → player plus CC7 cost |
+| 4. Held clock | Yes: a request answer charged nothing, and a replayed `talk.act` charged twice | Held charges one beat for a fresh, accepted `talk.request`. A replayed receipt, an invalid command or a view never charges | Invalid answer and views → 0; answer → 20 ticks; replay → 0; `talk.act` replay → 0 |
+
+Full pinned command on 852a914: **exit 0**. Every baseline count is unchanged. Exchange: state 173, resolver 66, privacy 81, storage 67, engine 52, initiative **184**, report 26. `conversation_ui_test` PASS. The v9 worst-case save is still 3,160,305.
+
+Six-seed report after the fixes:
+- **Approaches to the human per day:** mean 3.67; 11 of 18 days are inside 3–4, 2 below and 5 above.
+- **Motives toward the human:** get_acquainted 50, practical 16, share_news 6.
+- **Request outcomes:** declined 3, deferred 1, unable 4 (feasibility now revalidated), agreed 1.
+- **CM10:** 0 of 206. **NI13:** 151 vs 147.
+- **Report-harness timing** (noisy): +6.3 %; >5 ms ticks 276 / 398 (1.44×).
+
+**Performance exceptions stay open, not waived.** In the paired method, the 2-tribe seed 91 config is +13.2 %, and v9 has about 1.4× the v8 >5 ms ticks.
+
+**Storage.** The localStorage limit on desktop Chromium is about 5.24 M chars per origin, and only one save at the 3,250,000 cap fits. A future scalable persistence layer (for example IndexedDB, with two-generation recovery) is required. Significant memories stay permanent; history is never traded for storage.
+
+**v9 test-pathway artifact.** Dispatch 46905616589 on 8e2510e produced `survivor-island-tonsai-static-preview-v9test`. Served locally under /workspace and checked in headless Chromium 159:
+- With `?v9test=1`: the pathway banner is shown, and a new save is written to `survivor-3a-v9test-slot-1-0` (normal slots untouched).
+- Without the flag: no banner, and saves go to `survivor-3a-slot-1-0`.
+- Both runs made zero non-local requests (no sync) and raised zero page errors.
+- `private-brand-validation.json`: required=false, resources={}, so no private assets.
+- **Limitation:** a v9 season starts only through the marooning opening, which needs the private cast catalog. CI never includes it, so this artifact cannot start a v9 season; the only season reachable in it is the legacy technical one. An owner v9 build must be made from the private stage.
+
+**Private preview host.** The owner-private Site (`*.peachybeetle18.chatgpt.site`) is access-controlled: anonymous requests return 401 (Cloudflare). Its recorded policy is sole owner, with no editors, groups or external visitors. GitHub Actions artifacts are not owner-only, because the repository is public. Nothing was published.
