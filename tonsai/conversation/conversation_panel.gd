@@ -15,6 +15,8 @@ const BANNERS := {
     "interrupted": "Conversation ended", "ended": "Conversation ended",
 }
 const MODE_WORDS := {"open": "Open", "aside": "Aside"}
+## Fraction of conversation reach at which the "Stay close" cue appears.
+const STAY_CLOSE_AT := 0.8
 const PACE_WORDS := {"relaxed": "Relaxed", "live": "Live", "held": "Held"}
 
 ## hidden, active, collapsed or closing.
@@ -46,6 +48,12 @@ var collapsed_strip := HBoxContainer.new()
 var strip_line := Label.new()
 var reply_button := Button.new()
 var body := HBoxContainer.new()
+## Partner distance as a fraction of conversation reach (camp.conversation_distance), or -1.
+var distance := -1.0
+var _last_view: Dictionary = {}
+var _step := -1
+var _exchange := ""
+var _signature := ""
 var _closing_since := 0
 var _safe := Rect2()
 var _viewport := Vector2.ZERO
@@ -67,7 +75,8 @@ func _init() -> void:
     header.mouse_filter = MOUSE_FILTER_IGNORE
     root.add_child(header)
     ConversationStyle.style_button(speaker_button, "chip", ConversationStyle.SPEAKER)
-    speaker_button.custom_minimum_size = Vector2(240, ConversationStyle.TOUCH_MIN)
+    speaker_button.custom_minimum_size = Vector2(200, ConversationStyle.TOUCH_MIN)
+    speaker_button.size_flags_horizontal = SIZE_EXPAND_FILL
     speaker_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
     speaker_button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
     speaker_button.pressed.connect(_toggle_collapse)
@@ -87,13 +96,10 @@ func _init() -> void:
     speaker_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     speaker_label.size_flags_vertical = SIZE_FILL
     speaker_label.clip_text = true
-    speaker_label.custom_minimum_size.x = 160
+    speaker_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    speaker_label.size_flags_horizontal = SIZE_EXPAND_FILL
     plaque.add_child(speaker_label)
     header.add_child(mode_chip)
-    var spacer := Control.new()
-    spacer.size_flags_horizontal = SIZE_EXPAND_FILL
-    spacer.mouse_filter = MOUSE_FILTER_IGNORE
-    header.add_child(spacer)
     ConversationStyle.style_button(back_button, "wood", ConversationStyle.CHOICE)
     back_button.text = "‹ Back"
     back_button.custom_minimum_size = Vector2(112, ConversationStyle.TOUCH_MIN)
@@ -209,7 +215,7 @@ func finish(status: String) -> void:
     state = "closing"
     _closing_since = Time.get_ticks_msec()
     var template := str(BANNERS.get(status, BANNERS.interrupted))
-    banner.set_cue("open", template % partner_name if "%s" in template and not partner_name.is_empty() else str(BANNERS.interrupted))
+    banner.set_cue("open", template % partner_name if "%s" in template and not partner_name.is_empty() else str(BANNERS.interrupted), true)
     _set_collapsed(false)
     choices.hide()
     closing_box.show()
@@ -233,7 +239,7 @@ func dismiss() -> void:
     partner = ""
     dismissed.emit(status)
 
-## Places the dock inside the safe rect, right of the CampTouch claim split.
+## Docks bottom-right in `safe` (already inset by the host), right of the CampTouch claim split.
 func layout_in(safe: Rect2, viewport_size: Vector2) -> void:
     _safe = safe
     _viewport = viewport_size
@@ -242,12 +248,14 @@ func layout_in(safe: Rect2, viewport_size: Vector2) -> void:
 func _relayout() -> void:
     if _viewport == Vector2.ZERO:
         return
-    var right := _safe.end.x - ConversationStyle.DOCK_MARGIN
-    var left_limit := maxf(_viewport.x * ConversationStyle.CLAIM_SPLIT, _safe.position.x) + ConversationStyle.DOCK_MARGIN
+    # The host (TonsaiCampHud._layout) passes its safe rect already inset, so the
+    # dock sits flush with it. Its left edge never crosses the stick claim split.
+    var right := _safe.end.x
+    var left_limit := maxf(_viewport.x * ConversationStyle.CLAIM_SPLIT, _safe.position.x)
     var width := minf(ConversationStyle.DOCK_WIDTH, right - left_limit)
     var height := get_combined_minimum_size().y
     size = Vector2(width, height)
-    position = Vector2(right - width, _safe.end.y - ConversationStyle.DOCK_MARGIN - height)
+    position = Vector2(right - width, _safe.end.y - height)
 
 ## Opens input after the arming delay so a thumb leaving the orbit area cannot select.
 func arm(now := Time.get_ticks_msec()) -> void:
@@ -261,6 +269,10 @@ func _open(with_id: String) -> void:
     partner = with_id
     partner_name = str(name_resolver.call(with_id)) if name_resolver.is_valid() else ""
     close_status = ""
+    _step = -1
+    _exchange = ""
+    _signature = ""
+    distance = -1.0
     state = "active"
     speaker_label.text = partner_name
     token.monogram = partner_name.left(1).to_upper()
@@ -280,20 +292,45 @@ func _open(with_id: String) -> void:
         _tween = create_tween()
         _tween.tween_property(self, "modulate:a", 1.0, ConversationStyle.FADE_SECONDS)
 
+## Partner distance as a fraction of reach; a negative value means unknown.
+func set_distance(value: float) -> void:
+    distance = value
+    if state in ["active", "collapsed"]:
+        _update_context(_last_view)
+
 func _update(view: Dictionary) -> void:
+    _last_view = view
+    var exchange := str(view.get("exchange", ""))
+    var step := int(view.get("step", 0))
+    var new_beat := exchange != _exchange or step != _step
+    # The HUD polls every 0.35 s: rebuild only when this beat's content changed,
+    # so a drilled-in category, subject picker or pace list is not reset.
+    var signature := JSON.stringify([view.get("transcript", []), view.get("choices", []), view.get("privacy", "open")])
     var before := transcript.last_line()
-    transcript.render(view.get("transcript", []), partner)
+    if new_beat or signature != _signature:
+        transcript.render(view.get("transcript", []), partner)
+        choices.render(view.get("choices", []), new_beat)
+    _exchange = exchange
+    _step = step
+    _signature = signature
     mode_chip.set_cue(str(view.get("privacy", "open")), str(MODE_WORDS.get(str(view.get("privacy", "open")), "")))
-    if bool(view.get("nearby", false)):
-        context_chip.set_cue("nearby", "In view")
-    elif int(view.get("beats_left", ConversationTuning.MAX_PLAYER_BEATS)) <= 1:
-        context_chip.set_cue("winding", "Wrapping up")
-    else:
-        context_chip.set_cue("", "")
-    choices.render(view.get("choices", []))
+    _update_context(view)
     strip_line.text = transcript.last_line()
     if state == "collapsed" and transcript.last_line() != before:
         _set_collapsed(false)
+
+## One context chip: the most urgent cue wins. No numbers, no hidden state.
+func _update_context(view: Dictionary) -> void:
+    if distance >= STAY_CLOSE_AT:
+        context_chip.set_cue("winding", "Stay close")
+    elif int(view.get("beats_left", ConversationTuning.MAX_PLAYER_BEATS)) <= 1:
+        context_chip.set_cue("winding", "Wrapping up")
+    elif bool(view.get("nearby", false)):
+        context_chip.set_cue("nearby", "In view")
+    elif ConversationStyle.FAMILIARITY.has(str(view.get("familiarity", ""))):
+        context_chip.set_cue("open", str(ConversationStyle.FAMILIARITY[str(view.familiarity)]))
+    else:
+        context_chip.set_cue("", "")
 
 func _set_collapsed(value: bool) -> void:
     if value:

@@ -1,23 +1,23 @@
 class_name ConversationApproachCard
 extends PanelContainer
 ## C5 NPC approach card, inline and non-modal, in the same dock as the panel.
-## Built against the provisional M3 shape (UI_CONTRACT 5):
-## conversation_view().invitation = {token, from, label}; answers are accept,
-## later and decline. Not wired to the engine until engineering confirms the
-## shape. The card emits `answered`; it never submits anything itself.
+## Built against the planned M3 shape (UI_CONTRACT 5):
+## conversation_view().invitation = {token, from, label, progress, remaining_ticks};
+## answers are accept, later and brush_off. The card emits `answered`; it never
+## submits anything itself. The controller only uses it when the view carries
+## an invitation, so nothing depends on the M3 fields existing yet.
 
 signal answered(token: String, answer: String)
 signal dismissed
 
-## Visible actions, in thumb order. The decline sits behind a divider with a
-## quieter fill so it is never the nearest default. `overflow` actions appear
-## only behind the "more" button; none are defined by the current contract.
-var actions: Array[Dictionary] = [
+## Exactly three answers (studio decision, UI_CONTRACT 5): accept, later and
+## brush_off. brush_off sits behind a gap and divider with a quieter fill so it
+## is never the nearest-thumb default. There is no overflow and no fourth answer.
+const ACTIONS := [
     {"answer": "accept", "text": "Talk now"},
     {"answer": "later", "text": "Give me a minute"},
-    {"answer": "decline", "text": "Not right now", "quiet": true},
+    {"answer": "brush_off", "text": "Not right now", "quiet": true},
 ]
-var overflow: Array[Dictionary] = []
 var token_value := ""
 var from_id := ""
 var state := "hidden"
@@ -28,8 +28,6 @@ var token := ConversationGlyph.new("token", 56)
 var name_label := Label.new()
 var opener := Label.new()
 var action_row := HBoxContainer.new()
-var overflow_button := Button.new()
-var overflow_row := HBoxContainer.new()
 var lapse := ConversationLapseBar.new()
 var buttons: Array[Button] = []
 var _note_since := 0
@@ -59,12 +57,6 @@ func _init() -> void:
     name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     name_label.mouse_filter = MOUSE_FILTER_IGNORE
     header.add_child(name_label)
-    ConversationStyle.style_button(overflow_button, "quiet", ConversationStyle.CHOICE)
-    overflow_button.custom_minimum_size = Vector2(ConversationStyle.TOUCH_MIN, ConversationStyle.TOUCH_MIN)
-    overflow_button.add_child(ConversationGlyph.new("more", 40))
-    overflow_button.get_child(0).position = Vector2(24, 24)
-    overflow_button.pressed.connect(_toggle_overflow)
-    header.add_child(overflow_button)
     ConversationStyle.style_label(opener, ConversationStyle.OPENER, Color.WHITE, 2)
     opener.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     opener.max_lines_visible = 2
@@ -74,47 +66,26 @@ func _init() -> void:
     action_row.add_theme_constant_override("separation", ConversationStyle.GAP)
     action_row.mouse_filter = MOUSE_FILTER_IGNORE
     root.add_child(action_row)
-    overflow_row.add_theme_constant_override("separation", ConversationStyle.GAP)
-    overflow_row.mouse_filter = MOUSE_FILTER_IGNORE
-    overflow_row.hide()
-    root.add_child(overflow_row)
     root.add_child(lapse)
-    _build_actions()
-
-func _draw() -> void:
-    ConversationStyle.draw_frame(self, Rect2(Vector2.ZERO, size))
-
-## Rebuilds the action buttons. Call after changing `actions` or `overflow`.
-func _build_actions() -> void:
-    for button in buttons:
-        button.queue_free()
-    buttons.clear()
-    for child in action_row.get_children() + overflow_row.get_children():
-        child.queue_free()
-    for action in actions:
+    for action: Dictionary in ACTIONS:
         if action.get("quiet", false):
-            var divider := ColorRect.new()
-            divider.color = ConversationStyle.BORDER
-            divider.custom_minimum_size = Vector2(2, ConversationStyle.TOUCH_MIN)
-            divider.mouse_filter = MOUSE_FILTER_IGNORE
             var gap := Control.new()
             gap.custom_minimum_size.x = 8
             gap.mouse_filter = MOUSE_FILTER_IGNORE
             action_row.add_child(gap)
+            var divider := ColorRect.new()
+            divider.color = ConversationStyle.BORDER
+            divider.custom_minimum_size = Vector2(2, ConversationStyle.TOUCH_MIN)
+            divider.mouse_filter = MOUSE_FILTER_IGNORE
             action_row.add_child(divider)
         action_row.add_child(_make_button(action))
-    for action in overflow:
-        overflow_row.add_child(_make_button(action))
-    overflow_button.visible = not overflow.is_empty()
 
-func set_actions(primary: Array[Dictionary], extra: Array[Dictionary] = []) -> void:
-    actions = primary
-    overflow = extra
-    _build_actions()
+func _draw() -> void:
+    ConversationStyle.draw_frame(self, Rect2(Vector2.ZERO, size))
 
 func _make_button(action: Dictionary) -> Button:
     var button := Button.new()
-    var quiet: bool = action.get("quiet", false) or action.get("curt", false)
+    var quiet: bool = action.get("quiet", false)
     ConversationStyle.style_button(button, "quiet" if quiet else "wood", ConversationStyle.OPENER)
     button.text = str(action.text)
     button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -128,12 +99,14 @@ func _make_button(action: Dictionary) -> Button:
 
 ## Shows an invitation of the reserved shape {token, from, label}. `display_name`
 ## comes from the public roster; `label` is the engine's opener line.
-func show_invitation(invitation: Dictionary, display_name: String) -> void:
+func show_invitation(invitation: Dictionary, display_name: String, held := false) -> void:
     if invitation.is_empty():
         hide_card()
         return
     var new_token := str(invitation.get("token", ""))
     if state == "waiting" and new_token == token_value:
+        # Same invitation on a later poll: only the lapse bar moves.
+        lapse.set_ratio(1.0 - clampf(float(invitation.get("progress", 0.0)), 0.0, 1.0), held)
         return
     token_value = new_token
     from_id = str(invitation.get("from", ""))
@@ -142,9 +115,8 @@ func show_invitation(invitation: Dictionary, display_name: String) -> void:
     token.queue_redraw()
     opener.text = str(invitation.get("label", ""))
     action_row.show()
-    overflow_row.hide()
     lapse.show()
-    lapse.set_ratio(1.0)
+    lapse.set_ratio(1.0 - clampf(float(invitation.get("progress", 0.0)), 0.0, 1.0), held)
     for button in buttons:
         button.disabled = false
     state = "waiting"
@@ -155,8 +127,8 @@ func show_invitation(invitation: Dictionary, display_name: String) -> void:
         modulate.a = 0.0
         create_tween().tween_property(self, "modulate:a", 1.0, .18)
 
-## Lapse progress (1 = fresh, 0 = lapsed). The contract has no lapse field yet;
-## the host supplies it once engineering publishes one. Held shows a static bar.
+## Lapse bar (1 = fresh, 0 = lapsed), from the planned invitation.progress
+## (0 offered .. 1 lapsing). Never converted to seconds. Held shows a static bar.
 func set_lapse(ratio: float, held := false) -> void:
     lapse.set_ratio(ratio, held)
 
@@ -167,7 +139,6 @@ func show_lapsed() -> void:
     state = "note"
     opener.text = (name_label.text + " moved on") if not name_label.text.is_empty() else "They moved on"
     action_row.hide()
-    overflow_row.hide()
     lapse.hide()
     _note_since = Time.get_ticks_msec()
     set_process(true)
@@ -190,18 +161,14 @@ func layout_in(safe: Rect2, viewport_size: Vector2) -> void:
 func _relayout() -> void:
     if _viewport == Vector2.ZERO:
         return
-    var right := _safe.end.x - ConversationStyle.DOCK_MARGIN
-    var left_limit := maxf(_viewport.x * ConversationStyle.CLAIM_SPLIT, _safe.position.x) + ConversationStyle.DOCK_MARGIN
+    # `safe` arrives already inset by the host, as for the panel.
+    var right := _safe.end.x
+    var left_limit := maxf(_viewport.x * ConversationStyle.CLAIM_SPLIT, _safe.position.x)
     var width := minf(ConversationStyle.DOCK_WIDTH, right - left_limit)
     size = Vector2(width, 0)
     var height := get_combined_minimum_size().y
     size = Vector2(width, height)
-    position = Vector2(right - width, _safe.end.y - ConversationStyle.DOCK_MARGIN - height)
-
-func _toggle_overflow() -> void:
-    if state == "waiting" and Time.get_ticks_msec() >= armed_at_msec:
-        overflow_row.visible = not overflow_row.visible
-        _relayout()
+    position = Vector2(right - width, _safe.end.y - height)
 
 func _on_answer(button: Button) -> void:
     if state != "waiting" or Time.get_ticks_msec() < armed_at_msec:

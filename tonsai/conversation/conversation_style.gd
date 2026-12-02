@@ -11,7 +11,9 @@ const PAD := 16
 const HEADER := 88
 const VISIBLE_ROWS := 4
 const DOCK_WIDTH := 700
+## Gap kept between the dock and the safe rect when the host passes the raw safe rect.
 const DOCK_MARGIN := 16
+const FAMILIARITY := {"new": "New to you", "met": "You've met", "familiar": "Old friends"}
 ## CampTouch move/look split. Docked UI keeps its left edge right of it.
 const CLAIM_SPLIT := 0.47
 const CHOICE_WIDTH := 300

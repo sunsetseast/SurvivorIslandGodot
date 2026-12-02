@@ -99,6 +99,18 @@ func check_targets(node: Control, label: String, window: Vector2i, viewport: Vec
     check(rect.position.x >= viewport.x * ConversationStyle.CLAIM_SPLIT, "%s: left edge clear of the move-stick claim split" % label)
     var stick_zone := Rect2(0, viewport.y * .39, viewport.x * .47, viewport.y * .61)
     check(not stick_zone.intersects(rect), "%s: does not cover the stick zone" % label)
+    # Orbit (x >= 47%): the dock may not take the whole zone. A free band above it,
+    # and the strip between the claim split and the dock, stay live for new look fingers.
+    var orbit := Rect2(viewport.x * ConversationStyle.CLAIM_SPLIT, 0, viewport.x * (1.0 - ConversationStyle.CLAIM_SPLIT), viewport.y)
+    var band_above := (rect.position.y - orbit.position.y) / viewport.y
+    check(band_above >= .25, "%s: at least 25%% of the height stays free above the dock for camera orbit (%.2f)" % [label, band_above])
+    check(rect.size.y <= viewport.y * .72, "%s: dock is at most 72%% of the screen height (%.2f)" % [label, rect.size.y / viewport.y])
+    check(rect.position.x - orbit.position.x >= 0.0 and orbit.intersection(rect).get_area() < orbit.get_area() * .62, "%s: dock covers under 62%% of the orbit zone (%.2f)" % [label, orbit.intersection(rect).get_area() / orbit.get_area()])
+    check(rect.position.y >= 104.0, "%s: clear of the top-right HUD row" % label)
+
+## TonsaiCampHud._layout passes touch.safe.grow(-16) to layout_in.
+static func padded(viewport: Vector2) -> Rect2:
+    return Rect2(Vector2.ZERO, viewport).grow(-16.0)
 
 func _initialize() -> void:
     call_deferred("run")
@@ -125,13 +137,13 @@ func run() -> void:
         await frames(3)
         var viewport := root.get_visible_rect().size
         check(absf(viewport.y - 720.0) < 1.0, "%s maps to a 720-high design viewport" % window)
-        panel.layout_in(Rect2(Vector2.ZERO, viewport), viewport)
+        panel.layout_in(padded(viewport), viewport)
         var wide := fixture_view()
         wide.nearby = true
         wide.privacy = "aside"
         panel.render(wide)
         panel.set_clock_mode("relaxed")
-        panel.layout_in(Rect2(Vector2.ZERO, viewport), viewport)
+        panel.layout_in(padded(viewport), viewport)
         await frames(3)
         var tag := "panel %s" % window
         check(panel.visible and panel.state == "active", tag + ": opens on an active view")
@@ -148,9 +160,9 @@ func run() -> void:
         await frames(1)
         check_targets(panel, tag + " categories", window, viewport)
         panel.choices.reset()
-        card.layout_in(Rect2(Vector2.ZERO, viewport), viewport)
+        card.layout_in(padded(viewport), viewport)
         card.show_invitation({"token": "tok-1", "from": "c_mara", "label": "Got a minute? I want to ask you something."}, "Mara")
-        card.layout_in(Rect2(Vector2.ZERO, viewport), viewport)
+        card.layout_in(padded(viewport), viewport)
         await frames(3)
         check_targets(card, "card %s" % window, window, viewport)
         card.hide_card()
@@ -160,7 +172,7 @@ func run() -> void:
     root.size = SIZES[0]
     await frames(2)
     var viewport0 := root.get_visible_rect().size
-    panel.layout_in(Rect2(Vector2.ZERO, viewport0), viewport0)
+    panel.layout_in(padded(viewport0), viewport0)
 
     # Opening: follow-ups first, then "More topics"; never more than four rows.
     var seen_acts: Array = []
@@ -205,7 +217,10 @@ func run() -> void:
     check(seen_acts == [["read_person:trust", "r-42"]], "one commit with the subject ref; double tap ignored: %s" % [seen_acts])
     check(panel.choices.rows[0].disabled, "rows lock until the next view")
     panel.render(view)
-    check(not panel.choices.rows[0].disabled and panel.choices.mode == "opening", "a new view unlocks and returns to the opening list")
+    check(panel.choices.rows[0].disabled, "re-reading the same beat does not unlock a committed row")
+    view.step = int(view.step) + 1
+    panel.render(view)
+    check(not panel.choices.rows[0].disabled and panel.choices.mode == "opening", "the next beat unlocks and returns to the opening list")
 
     # Privacy: nothing hidden or opaque reaches the screen.
     var all := " ".join(texts(panel, PackedStringArray()))
@@ -290,37 +305,77 @@ func run() -> void:
     controller.refresh()
     check(panel.state == "hidden", "an empty (v1-v8) view never opens the panel")
 
-    # Approach card: reserved M3 shape, three answers, decline quieter and last.
+    # Approach card: reserved M3 shape, three answers, brush_off quieter and last.
     var answers: Array = []
     card.answered.connect(func(t: String, a: String) -> void: answers.append([t, a]))
-    card.layout_in(Rect2(Vector2.ZERO, viewport0), viewport0)
+    card.layout_in(padded(viewport0), viewport0)
     card.show_invitation({"token": "tok-9", "from": "c_mara", "label": "Got a minute?"}, "Mara")
     await frames(2)
     check(not card.press("accept") and answers.is_empty(), "card ignores taps while arming")
     card.armed_at_msec = 0
     var labels: Array = card.buttons.map(func(b: Button) -> String: return b.text)
     check(labels == ["Talk now", "Give me a minute", "Not right now"], "card actions: %s" % [labels])
-    check(card.buttons[2].get_global_rect().position.x > card.buttons[1].get_global_rect().end.x + 8, "decline sits behind a gap and divider")
-    check(not card.overflow_button.visible, "no overflow when the contract defines no extra answer")
+    check(card.buttons[2].get_global_rect().position.x > card.buttons[1].get_global_rect().end.x + 8, "brush_off sits behind a gap and divider")
+    check(card.buttons.size() == 3, "exactly three answers")
     card.press("later")
-    card.press("decline")
+    card.press("brush_off")
     check(answers == [["tok-9", "later"]], "one answer per invitation: %s" % [answers])
     card.show_invitation({"token": "tok-10", "from": "c_mara", "label": "Got a minute?"}, "Mara")
     card.set_lapse(.4)
     card.show_lapsed()
     check(card.opener.text == "Mara moved on" and not card.lapse.visible, "lapse becomes a moved-on note")
     card.hide_card()
-    var extra: Array[Dictionary] = [{"answer": "decline", "text": "Brush off", "curt": true}]
-    var primary: Array[Dictionary] = [{"answer": "accept", "text": "Talk now"}, {"answer": "later", "text": "Give me a minute"}]
-    card.set_actions(primary, extra)
-    await frames(1)
-    card.show_invitation({"token": "tok-11", "from": "c_mara", "label": "Got a minute?"}, "Mara")
+    var answer_set: Array = card.buttons.map(func(b: Button) -> String: return str(b.get_meta("answer")))
+    check(answer_set == ["accept", "later", "brush_off"], "answers are accept, later, brush_off: %s" % [answer_set])
+    card.show_invitation({"token": "tok-11", "from": "c_mara", "label": "Got a minute?", "progress": .25, "remaining_ticks": 60}, "Mara")
+    check(is_equal_approx(card.lapse.ratio, .75), "lapse bar follows invitation.progress without digits")
+    card.show_invitation({"token": "tok-11", "from": "c_mara", "label": "Got a minute?", "progress": .5}, "Mara", true)
+    check(card.lapse.held and not texts(card, PackedStringArray()).has("60"), "Held draws a static bar and no countdown text")
     card.armed_at_msec = 0
-    check(card.overflow_button.visible and not card.press("decline"), "overflow answers are hidden until opened")
-    card._toggle_overflow()
-    check(card.press("decline") and answers.back() == ["tok-11", "decline"], "overflow answer reachable after opening")
+    card.press("brush_off")
+    check(answers.back() == ["tok-11", "brush_off"], "brush_off answers once")
     var card_text := " ".join(texts(card, PackedStringArray()))
     check(not card_text.contains("tok-") and not card_text.contains("c_mara"), "card never shows token or ids")
+
+
+    # Polling: the HUD re-reads every 0.35 s. An unchanged beat must not reset the
+    # player's place; a new step does.
+    panel.dismiss()
+    panel.render(fixture_view())
+    panel.arm(Time.get_ticks_msec() - 1000)
+    panel.choices.activate(2)
+    panel.choices.activate(0)
+    check(panel.choices.mode == "category", "drilled into a category")
+    panel.render(fixture_view())
+    check(panel.choices.mode == "category", "re-reading the same beat keeps the category")
+    panel.choices.back()
+    panel.choices.back()
+    panel.pace_button.pressed.emit()
+    panel.render(fixture_view())
+    check(panel.choices.mode == "pace", "re-reading keeps the pace list open")
+    var next := fixture_view()
+    next.step = 3
+    panel.render(next)
+    check(panel.choices.mode == "opening", "a new step returns to the opening list")
+    panel.choices.activate(0)
+    check(panel.choices.committed, "committed after one tap")
+    camp.views = [next]
+    controller.handle_result({"ok": false, "reason": "unavailable"})
+    check(not panel.choices.committed and not panel.choices.rows[0].disabled, "unavailable unlocks the rows and re-reads")
+    # Context cues from the rev 2 planned fields; none shows a number.
+    var cue := fixture_view()
+    cue.erase("nearby")
+    cue.familiarity = "met"
+    panel.render(cue)
+    check(panel.context_chip.word.text == "You've met", "familiarity chip: met")
+    cue.familiarity = "mystery"
+    panel.render(cue)
+    check(not panel.context_chip.visible, "unknown familiarity values render nothing")
+    panel.set_distance(.85)
+    check(panel.context_chip.word.text == "Stay close", "stay-close cue from camp.conversation_distance")
+    panel.set_distance(.3)
+    check(not (panel.context_chip.visible and panel.context_chip.word.text == "Stay close"), "cue clears when the partner returns")
+    panel.dismiss()
 
     print("conversation_ui_test: ", "PASS" if failures == 0 else "FAIL (%s)" % failures)
     quit(1 if failures else 0)

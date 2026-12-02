@@ -27,9 +27,11 @@ func allow_shrink() -> void:
     word.clip_text = true
     word.size_flags_horizontal = SIZE_EXPAND_FILL
 
-## Shows the cue, or hides the chip for an empty word. Words with digits are refused.
-func set_cue(kind: String, text: String) -> bool:
-    if text.is_empty() or not ConversationStyle.is_safe_word(text):
+## Shows the cue, or hides the chip for an empty word. Context cues refuse digits
+## so no score, count or percentage can appear; `literal` is for a banner that
+## carries only a public display name.
+func set_cue(kind: String, text: String, literal := false) -> bool:
+    if text.is_empty() or (not literal and not ConversationStyle.is_safe_word(text)):
         hide()
         return text.is_empty()
     glyph.set_kind(kind)

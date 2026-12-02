@@ -41,13 +41,33 @@ func _init() -> void:
     _column.add_theme_constant_override("separation", ConversationStyle.GAP)
     _scroll.add_child(_column)
 
-## Replaces the offered choices for a new beat. Choices are never kept across beats.
-func render(choices: Array) -> void:
+## Replaces the offered choices. `new_beat` returns to the opening list; a
+## re-read of the same beat keeps the player's place (category, subject picker,
+## pace list). Choices are never kept across beats.
+func render(choices: Array, new_beat := true) -> void:
     _choices = choices.duplicate(true)
     committed = false
-    if mode in ["category", "subjects"] or (mode == "categories" and _categories().size() <= 1):
+    if new_beat:
         mode = "opening"
+        category = ""
+        entry = {}
+    elif mode in ["category", "subjects"]:
+        var still_offered := false
+        for choice: Variant in _choices:
+            if choice is Dictionary and str(choice.get("intent", "")) == str(entry.get("intent", "")) and mode == "subjects":
+                entry = choice
+                still_offered = not (choice.get("subjects", []) as Array).is_empty()
+            elif choice is Dictionary and mode == "category" and str(choice.get("category", "")) == category:
+                still_offered = true
+        if not still_offered:
+            mode = "opening"
     _rebuild()
+
+## A rejected command (stale, unavailable) leaves the view as it is: unlock the rows.
+func unlock() -> void:
+    if committed:
+        committed = false
+        _rebuild()
 
 func reset() -> void:
     mode = "opening"

@@ -254,12 +254,17 @@ func refresh() -> void:
     nearby_actor = person.contestant if is_instance_valid(person) else &""
     run_button.text = "Carrying" if camp.player.carry_blocks_sprint else "Run" if camp.player.run_toggled else "Walk"
     run_button.disabled = camp.player.carry_blocks_sprint
-    run_button.visible = not camp.player.swimming() and not dialog.visible
-    dive_button.visible = not dialog.visible and (camp.player.can_dive() or camp.player.dive_requested)
+    var docked := _conversation_docked()
+    run_button.visible = not camp.player.swimming() and not dialog.visible and not docked
+    dive_button.visible = not dialog.visible and not docked and (camp.player.can_dive() or camp.player.dive_requested)
     dive_button.text = "Surface" if camp.player.dive_requested else "Dive"
-    nearby_button.visible = not nearby_actor.is_empty() and not dialog.visible
+    nearby_button.visible = not nearby_actor.is_empty() and not dialog.visible and not docked
     if nearby_button.visible:
         nearby_button.text = "Talk to " + person.display_name
+
+## v9: the conversation dock sits over the bottom-right buttons, so they hide while it is open.
+func _conversation_docked() -> bool:
+    return conversation_panel != null and conversation_panel.is_open()
 
 func show_dialog(label: String) -> void:
     var options: Array=camp.session.view("tonsai").get("practical_options",[])
