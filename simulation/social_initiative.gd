@@ -109,7 +109,10 @@ static func facts(sim: SeasonSimulation, npc: String) -> Dictionary:
             news.append(memory)
     return {"helps":helps,"news":news}
 
-static func motives(sim: SeasonSimulation, npc: String, target: String, near: bool, known := {}) -> Array:
+## `deferred_feasibility`: evaluate() checks the target's 5D feasibility for a
+## practical motive only when that motive would become the best choice (same
+## result, far fewer route searches). Everything else gets fully checked rows.
+static func motives(sim: SeasonSimulation, npc: String, target: String, near: bool, known := {}, deferred_feasibility := false) -> Array:
     var result := []
     var edge: Dictionary=sim.social_state.owners[npc].edges[target]
     var scores: Array=edge.scores
@@ -135,9 +138,12 @@ static func motives(sim: SeasonSimulation, npc: String, target: String, near: bo
             if mine.news[i].subject!=target:
                 news=mine.news[i]
                 break
-    var shortfall := practical_need(sim,npc,target)
+    var shortfall := practical_need(sim,npc,target,deferred_feasibility)
     if not shortfall.is_empty():
-        result.append({"m":"practical","ev":"p"+str(shortfall.category)+str(sim.day()),"s":str(shortfall.category),"score":int(ConversationTuning.MOTIVES.practical.base)+roundi(float(shortfall.urgency)*ConversationTuning.PRACTICAL_URGENCY_WEIGHT)})
+        var row := practical_row(sim,shortfall)
+        # Deferred: an upper bound (highest eligible urgency, feasibility unchecked).
+        if shortfall.get("deferred",false): row["deferred"]=true
+        result.append(row)
     # Request follow-ups: only the requester's own 5D agreement with the target and
     # its own witnessed memory. Thanks needs the NPC to have seen the help itself
     # (the gratitude receipt then retires both); otherwise, once the deadline passes,
@@ -161,7 +167,10 @@ static func motives(sim: SeasonSimulation, npc: String, target: String, near: bo
 
 ## practical (SPEC 5.1): the requester's own 5D urgency and public feasibility
 ## for the target; not repeated with a pair+category already tried today (5D).
-static func practical_need(sim: SeasonSimulation, npc: String, target: String) -> Dictionary:
+static func practical_row(sim: SeasonSimulation, shortfall: Dictionary) -> Dictionary:
+    return {"m":"practical","ev":"p"+str(shortfall.category)+str(sim.day()),"s":str(shortfall.category),"score":int(ConversationTuning.MOTIVES.practical.base)+roundi(float(shortfall.urgency)*ConversationTuning.PRACTICAL_URGENCY_WEIGHT)}
+
+static func practical_need(sim: SeasonSimulation, npc: String, target: String, deferred := false) -> Dictionary:
     if sim.ruleset_version<8 or TribalDynamics.busy(sim.tribal_dynamics,npc,sim.tick) or TribalDynamics.busy(sim.tribal_dynamics,target,sim.tick): return {}
     var best := {}
     if sim._tick_memo_at!=sim.tick:
@@ -174,9 +183,10 @@ static func practical_need(sim: SeasonSimulation, npc: String, target: String) -
         var urgency: float=sim._tick_memo[ukey]
         if urgency<ConversationTuning.PRACTICAL_URGENCY or (not best.is_empty() and urgency<=float(best.urgency)): continue
         if int(sim.tribal_dynamics.attempts.get(npc+":"+target+":"+category,{}).get("day",0))==sim.day(): continue
-        var fkey := "f:"+target+":"+category
-        if not sim._tick_memo.has(fkey): sim._tick_memo[fkey]=sim._practical_feasible(target,category)
-        if not bool(sim._tick_memo[fkey]): continue
+        if deferred:
+            best={"category":category,"urgency":urgency,"deferred":true}
+            continue
+        if not sim._feasible_now(target,category): continue
         best={"category":category,"urgency":urgency}
     return best
 
@@ -229,9 +239,19 @@ static func evaluate(sim: SeasonSimulation, npc: String) -> Dictionary:
     if not rested and known.news.is_empty() and not _urgent_need(sim,npc): return {}
     for candidate: Dictionary in pool(sim,npc):
         var target: String=candidate.id
-        for motive: Dictionary in motives(sim,npc,target,candidate.near,known):
+        for listed: Dictionary in motives(sim,npc,target,candidate.near,known,true):
+            var motive := listed
             var row: Dictionary=ConversationTuning.MOTIVES[motive.m]
             if now=="dusk" and not row.dusk: continue
+            if motive.get("deferred",false):
+                # Resolve the exact practical motive (5D feasibility) only if its
+                # upper bound could still win; dampening >= 0 so the bound holds.
+                if not rested and not row.urgent: continue
+                var bound: int=int(motive.score)*activity(sim)/100
+                if bound<ConversationTuning.INITIATIVE_THRESHOLD or not best.is_empty() and bound<int(best.score): continue
+                var exact := practical_need(sim,npc,target)
+                if exact.is_empty(): continue
+                motive=practical_row(sim,exact)
             if suppressed(sim,npc,target,motive.m,motive.ev): continue
             # Urgency bypass (once per evidence item, enforced by `suppressed`).
             if not rested and not row.urgent: continue

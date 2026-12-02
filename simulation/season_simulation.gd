@@ -150,7 +150,9 @@ func advance_locations(physical_locations: Array[String]) -> void:
             if performing and tick>=int(activity.deadline): _npc_practical(id)
             if ruleset_version>=9 and performing and tick>=int(activity.deadline): _initiative_boundary(id)
             _profiles[id]["practical_preference"]=_practical_preference(id)
-            if ruleset_version>=9:
+            # Steering is read only when the activity chooser runs (waiting, deadline
+            # passed); derive it there instead of every tick (same value, performance).
+            if ruleset_version>=9 and activity.stage=="waiting" and tick>=int(activity.deadline):
                 if social_exchange.intentions.has(id): _profiles[id]["social_preference"]=SocialInitiative.preference(self,id)
                 elif _profiles[id].has("social_preference"): _profiles[id].erase("social_preference")
         if person.controller == "ai" or ruleset_version >= 3 and performing:
@@ -876,6 +878,18 @@ func _practical_safe(actor: String) -> bool:
     var activity: Dictionary=camps[roster[actor].location].people[actor]
     return roster[actor].status=="active" and not activity.get("needs_presence",false) and activity.activity!="shelter" and int(conditions[actor].energy)>25*LivingCampRules.SCALE and int(conditions[actor].hydration)>30*LivingCampRules.SCALE and not gathering_state.actions.has(actor) and not gathering_state.routes.has(actor) and CampGathering.held(gathering_state,actor)=="" and not water_state.reservations.has(actor)
 
+## v9: one 5D feasibility answer per (actor, category) per tick, shared by the
+## AI-AI 5D request scan and initiative (both read the same tick state). v8 and
+## older keep the direct call (unchanged behavior).
+func _feasible_now(actor: String, category: String) -> bool:
+    if ruleset_version<9: return _practical_feasible(actor,category)
+    if _tick_memo_at!=tick:
+        _tick_memo.clear()
+        _tick_memo_at=tick
+    var key := "f:"+actor+":"+category
+    if not _tick_memo.has(key): _tick_memo[key]=_practical_feasible(actor,category)
+    return bool(_tick_memo[key])
+
 func _practical_feasible(actor: String, category: String) -> bool:
     if category=="water":
         return PersonalWater.needed(water_state,roster,actor,"tribal") and GatheringPaths.distance(gathering_state.positions[actor],GatheringPaths.activity_point("spring"))<100000
@@ -886,7 +900,7 @@ func practical_options(requester: String, helper: String) -> Array:
     if ruleset_version<8 or not roster.has(helper) or requester==helper or roster[helper].controller!="ai" or roster[helper].tribe!=roster[requester].tribe: return []
     var result := []
     for category: String in TribalDynamics.CATEGORIES:
-        if _practical_feasible(helper,category): result.append(category)
+        if _feasible_now(helper,category): result.append(category)
     return result
 
 func practical_request(requester: String, helper: String, category: String) -> String:
@@ -898,7 +912,7 @@ func practical_request(requester: String, helper: String, category: String) -> S
     for attempt_key: String in tribal_dynamics.attempts:
         if attempt_key.begins_with(requester+":") and tick-int(tribal_dynamics.attempts[attempt_key].tick)<240: return "Busy right now."
     tribal_dynamics.attempts[key]={"tick":tick,"day":day(),"response":"declined"}
-    if not _practical_feasible(helper,category): return "No useful work available right now."
+    if not _feasible_now(helper,category): return "No useful work available right now."
     for actor: String in [requester,helper]:
         var accepted: Array=tribal_dynamics.accepted.get(actor,[day(),0])
         if accepted[0]==day() and accepted[1]>=2: return "Busy right now."
