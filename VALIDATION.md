@@ -234,3 +234,46 @@ Open issues:
 - Six-generation desktop Chromium storage evidence was not run (no browser here). iPhone Safari capacity stays OUTSTANDING.
 
 Desktop/headless only. Not deployed; v9 not activated.
+
+## Phase 5E final close-out (2026-12-02, branch `phase5e-spec`)
+v9 stays on the test pathway; normal play stays v8 (OD4). **The phase is not complete; owner iPhone acceptance is OUTSTANDING.**
+
+| Item | Outcome |
+|---|---|
+| Request answers | `talk.request` agree/decline/defer. Agree goes through the 5D gates to `TribalDynamics.accept` (one path, no duplicate consequences); decline records the 5D declined attempt; defer records nothing; "unable" when 5D refuses. Follow-ups `thank_request` / `check_request` come from the requester's own agreement/memory. A human helper may hold an agreement with an AI requester. Request families are final (design f4d8de8); no PROVISIONAL fallbacks remain. |
+| (a) Who walked away | `closed`, `invitation_closed` and events carry `by` (`player`/`npc`/`none`). The walk-out cost applies only when `by == "player"`; an NPC ending or a lapse it caused costs the player nothing. |
+| (b) Ruleset isolation | `normal_play_admits`: slot load and server restore refuse v9 saves (left untouched); v1–v8 load as before. Targets explicit: slot 8, server 7. |
+| (c) share_news → human | Root cause: in abstract camps a live player talk lost its occupied anchors after the interrupt and closed on the next tick before any beat, so NPC→human trust never passed 502 (gate 503). Fixed with a transient `_talk_anchor`. No preference for the player was added. |
+| (d) Performance | Lazy steering, exact-bound deferred practical feasibility, one per-tick 5D feasibility memo. Numbers below. No intelligence or memory cut. |
+| (e) Browser storage | `tools/webstorage/` (headless Chromium 159 via Playwright, local, free). Results below. |
+| (f) iPhone pathway | `docs/phase5e/V9_TEST_PATHWAY.md`: preview-only build flag (manual Tonsai dispatch input) **and** `?v9test=1`; separate `-v9test` namespace; no cloud sync; normal v8 unchanged; nothing deployed. |
+| UI contract 4.1 | Additive: `request.exchange` token and `agreement {with, category, status}` on the view during a talk (§5.3). |
+
+**Performance, paired method** (six configs, tribes 2/3 × seeds 42/91/177, 9000 ticks, talking proxy both sides, interleaved ticks):
+
+| Stage | Mean v8→v9 | >5 ms ticks v8/v9 | Worst tick v8/v9 |
+|---|---|---|---|
+| Before | +9.7 % | 144 / 290 | 28.9 / 33.4 ms (v9 day 1, boundary) |
+| Final | **+4.4 %** | 148 / **207** | 37.1 / 30.6 ms (tick 0 startup, both) |
+
+Per config: +2.0, **+13.2 (2 tribes, seed 91)**, +2.1, +1.2, −0.7, +8.3 %. Spikes come from 5D route-search feasibility (shared with v8) and initiative evaluation at activity boundaries. The mean target is met; **v9 still has about 1.4× the v8 spikes.** Report harness: v8 3873.7 vs v9 4096.8 µs summed (+5.8 %), spikes 177 / 263, worst 28.9 / 27.1 ms.
+
+**Browser storage (desktop headless Chromium 159; not iPhone acceptance):** 19 checks, 0 failures. Six max-shape v9 generations (687,341 bytes each, 4,124,190 chars) across 3 slots with exact readback (1.9 s); a torn newest generation recovers the previous save after a reload and the slot is writable again; slots 1–2 survive the reload; at quota (5,242,655 chars) a write needing new space returns `write_failed` with the newest save intact, and succeeds once space is freed. A same-size overwrite still lands on a full origin. Capacity: 7 max-shape saves fit, but **only 1 cap-size (3,250,000) save fits**; six cap-size generations would need 19.5 M chars.
+
+Six-seed report:
+- **Approaches to the human per full day:** 3,4,5,3,2,7,4,4,3,3,3,2,3,2,2,5,5,2. The mean is **3.44**; 9 of 18 days are inside 3–4, 5 below and 4 above.
+- **Human-directed motives:** get_acquainted 54, practical 9, share_news **8** (was 0), bond 3.
+- **NPC↔NPC motives:** get_acquainted 403, bond 231, share_news 93, practical 90, gratitude 43, check_request 13.
+- **Request outcomes:** agreed 2, declined 2, deferred 1, unable 1.
+- **CM10:** repeats **0 of 209**. **NI13:** 166 with the human present vs 147 absent.
+- v9 worst-case save **3,160,305** (cap 3,250,000, headroom 89,695), unchanged.
+
+Full pinned simulation command (**exit 0**): living 186, water 2351, gathering 13055, harvesting 245, social 122, events 66, continuation 84, followup 18, tribal dynamics 44, encounters 20, integration 78, cooperation 29, storage 12; foundation, compatibility and opening 0 failures. Exchange: state 173, resolver 66, privacy 81, storage 67, engine 52, initiative 146, report 26, all 0 failures; `conversation_ui_test` PASS. `conversation_camp_test` runs in `ci/build-tonsai.sh` (CI).
+
+Open issues:
+- 2-tribe seed 91 is +13.2 %; v9 >5 ms ticks are about 1.4× v8.
+- Cadence in physical play is unverified.
+- On Chromium only one cap-size save fits the ~5 M-char origin quota; real max-shape saves fit six generations with ~1.1 M chars spare. iPhone Safari capacity is unmeasured.
+- Owner iPhone acceptance is OUTSTANDING.
+
+Desktop/headless only. Not deployed; v9 not activated in normal play.

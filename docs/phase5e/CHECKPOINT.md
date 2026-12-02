@@ -73,11 +73,12 @@ Existing suites keep their exact counts (ACCEPTANCE.md §7; root VALIDATION.md "
 ## Activation prerequisites (resolve before the owner authorizes v9)
 
 - All M3 gates pass, plus explicit owner authorization (OD4).
-- A v9 save in a slot loads as v9 in normal play: decide whether normal play refuses, quarantines or plays such a save.
-- Dedicated-server restore default version: `server/main.gd` calls `SeasonSimulation.restore(saved.season)` with the default target 7; set it explicitly before any v9 server path.
+- ~~A v9 save in a slot loads as v9 in normal play~~ — resolved: normal play refuses it (`normal_play_admits`).
+- ~~Dedicated-server restore default~~ — resolved: explicit `SERVER_RESTORE_TARGET` 7; v9 seasons refused.
 - The v9 worst case is re-measured at each milestone. It must stay at or below 3,250,000, and records are tightened first if not; the cap is never raised without the owner. Measured: 3,125,488 after M1 and M2; 3,157,696 after M3; **3,160,305 after the close-out** (invitation `c`).
 - iPhone Safari capacity for six v9 generations (OD14).
-- Open after the close-out (see VALIDATION.md):
+- Final close-out (VALIDATION.md "Phase 5E final close-out"): request answers wired to 5D; (a) `by` on closes, no player penalty for NPC endings; (b) normal play refuses v9 saves; (c) share_news→human fixed (abstract talk anchors); (d) paired mean +4.4 %, >5 ms 148/207; (e) Chromium storage probe 19/19; (f) owner pathway `docs/phase5e/V9_TEST_PATHWAY.md`. Still open: seed 2/91 +13.2 %, v9 spikes ~1.4× v8, physical cadence, one cap-size save per Chromium origin, iPhone Safari capacity, **owner iPhone acceptance OUTSTANDING**.
+- Superseded open list from the gap close-out:
   - Mean tick and spikes miss the +10% budget in the paired idle-human profile: +13–20%, and about 2× the >5 ms spikes. The report harness shows +7.1%.
   - Cadence in physical play is unverified.
   - Practical requests have no explicit yes/no answers and create no 5D agreement for a human helper.
