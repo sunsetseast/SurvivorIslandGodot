@@ -18,7 +18,7 @@ cp application/selection/{catalog,setup,season_configuration}.gd "$stage/applica
 cp server/*.gd "$stage/server/"
 cp application/connected/supabase_transport.gd "$stage/application/connected/"
 cp controllers/physical_motor.gd "$stage/controllers/"
-cp simulation/{camp_simulation,game_state_data,season_catalog,season_simulation,living_camp_rules,camp_resources,opening_handoff,personal_water,gathering,harvesting,gathering_jobs,gathering_paths,social_visibility,social_state,tribal_dynamics,social_exchange,conversation_catalog,conversation_templates,conversation_tuning}.gd "$stage/simulation/"
+cp simulation/{camp_simulation,game_state_data,season_catalog,season_simulation,living_camp_rules,camp_resources,opening_handoff,personal_water,gathering,harvesting,gathering_jobs,gathering_paths,social_visibility,social_state,tribal_dynamics,social_exchange,conversation_catalog,conversation_templates,conversation_tuning,conversation_lines}.gd "$stage/simulation/"
 # Opening validation references these pure data/rule classes transitively.
 mkdir -p "$stage/marooning"
 cp marooning/{session,race,scramble,supply_catalog}.gd "$stage/marooning/"

@@ -1,6 +1,6 @@
 # Phase 5E — implementation checkpoint
 
-**Status (resume here):** owner-authorized implementation in progress on `phase5e-spec` (draft PR #27). Step 1 (doc reconciliation with the final owner directive) done. **M1 implemented and fully regressed (stopped for review before M2).** Normal local play stays on v8 (OD4).
+**Status (resume here):** owner-authorized implementation in progress on `phase5e-spec` (draft PR #27). Step 1 (doc reconciliation with the final owner directive) done. M1 done (CI green on 1d6f099). **M2 in progress: UI_CONTRACT.md and TEMPLATE_CONTRACT.md published (rev 1); dialogue content moved to design-owned `simulation/conversation_lines.gd`; engine work next.** Normal local play stays on v8 (OD4).
 
 Base: `main` 8568992c1d1d90ea0c67ddda02530bfac0bb38ef (Phase 5D merged as #25, normal local ruleset v8). One draft PR carries Phase 5E. Not merged, not marked ready, not deployed, no production or service change.
 
@@ -14,6 +14,8 @@ Base: `main` 8568992c1d1d90ea0c67ddda02530bfac0bb38ef (Phase 5D merged as #25, n
 | [ACCEPTANCE.md](ACCEPTANCE.md) | Acceptance criteria, authenticity scenarios, negative tests, owner-device checklist, regression counts |
 | [MILESTONES.md](MILESTONES.md) | M1 / M2 / M3 scope, exit criteria, acceptance mapping (updated for OD1–OD14) |
 | [OWNER_DECISIONS.md](OWNER_DECISIONS.md) | OD1–OD14 as decided by the owner |
+| [UI_CONTRACT.md](UI_CONTRACT.md) | What the presentation layer may read and call (engineering → UI) |
+| [TEMPLATE_CONTRACT.md](TEMPLATE_CONTRACT.md) | Dialogue content format, keys, slots and validation (engineering → design) |
 
 ## Owner decisions applied (Dec 1, 2026)
 

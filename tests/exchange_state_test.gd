@@ -43,7 +43,7 @@ func _initialize() -> void:
             check(ConversationCatalog.retention(intent,response)>=0,"retention class "+intent+"."+response)
     check(walked>500,"catalog walk covered rows x responses x styles x bands")
     check(not ConversationTemplates.pick("_wrap","leave","steady","",0).is_empty(),"NPC wrap-up exit line exists")
-    for key: String in ConversationTemplates.LINES:
+    for key: String in ConversationLines.LINES:
         check(not key.is_valid_int(),"templates are never keyed by contestant id")
     # Central tuning (TM5, OD1, OD6).
     check(ConversationTuning.DEFAULT_CLOCK_MODE=="relaxed" and is_equal_approx(float(ConversationTuning.CLOCK_MODES.relaxed.k),.25),"Relaxed quarter speed is the provisional default")

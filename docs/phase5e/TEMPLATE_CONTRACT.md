@@ -1,0 +1,165 @@
+# Phase 5E — template contract (engineering → design)
+
+Status: **binding for M2**, written by engineering early in M2. Defines where dialogue content lives, its exact data format, the keys and slots available, how lines are chosen, and the validation every edit must pass. The schema changes only through engineering, announced as a new revision of this file.
+
+Revision 1 (Dec 1, 2026). OD11: lines are chosen by personality and context, never by contestant identity. There is room for later data-driven individual flavor (§7).
+
+## 1. Files and ownership
+
+| File | Owner | Contents |
+|---|---|---|
+| `simulation/conversation_lines.gd` (`class_name ConversationLines`) | **Design** | `LINES` and `OPTION_LABELS` constants. Pure data: no functions, no other constants. |
+| `simulation/conversation_templates.gd` (`ConversationTemplates`) | Engineering | `STYLES`, `BANDS`, `SLOTS`, `SPECIAL`, `MAX_LINE`, plus selection, rendering and the validator `errors()`. |
+| `simulation/conversation_catalog.gd` (`ConversationCatalog`) | Engineering | Intents, their reachable `responses`, subjects, effects and retention. Design proposes changes through SPEC.md; engineering applies them. |
+
+Design edits only `conversation_lines.gd`. Formatting rules:
+- Strictly valid GDScript constant dictionaries.
+- 4-space indentation.
+- Double-quoted strings.
+
+Commit on `phase5e-spec` after `git pull --rebase`.
+
+## 2. `LINES` format
+
+```
+const LINES := {
+    "<intent or special>": {
+        "<response>": {
+            "default": ["line", "line", ...],    # REQUIRED, at least one line
+            "<style>":  ["line", ...],           # optional
+            "<band>":   ["line", ...],           # optional
+        },
+    },
+}
+```
+
+**`<intent>`** is a key of `ConversationCatalog.INTENTS`. 5E live intents:
+- `check_in`, `get_to_know`, `joke`, `encourage`
+- `thank_for_help`, `compliment_work`, `spend_time`
+- `camp`, `water`, `what_needs_doing`, `practical_request`
+- `camp_mood`, `read_person:helping`, `read_person:close_with`, `read_person:trust`
+- `share_observation`, `ask_source`, `keep_between_us`
+
+Reserved rows that need lines but are not offered in 5E: `share_heard`, `play_style`, `if_we_lose`, `pitch`, `clear_the_air`.
+
+**`<special>`** (engine-owned families, `ConversationTemplates.SPECIAL`):
+
+| Key | Response | When it is used | Status |
+|---|---|---|---|
+| `_wrap` | `leave` | The partner ends the conversation: beat cap reached, urgent need, or phase change. | Live |
+| `_repeat` | `brief` | The same subject-less intent was asked again the same day (no new effect). | Live |
+| `_recall` | `engage` | The partner refers to an earlier exchange (CM10). `{topic}` is an option label. | M2 |
+| `_span_end` | `engage` | A `spend_time` shared span ends (CC8). | M2 |
+
+**`<response>`** must be one of the intent's `responses` in the catalog:
+
+| Response | Meaning |
+|---|---|
+| `engage` | A full, willing answer. |
+| `brief` | A short or low-information answer. |
+| `flat` | A joke that did not land. |
+| `withhold` | Declines to share. Also used for prying. |
+| `deflect` | Changes the subject. |
+| `hedge` | Partial agreement (secrecy). |
+| `decline` | Refuses a request or offer. |
+| `busy` | Can't right now. |
+| `leave` | Ends the conversation. |
+
+**Required coverage (validator-enforced):**
+- Every catalog `(intent, response)` pair has a `default` list.
+- Every person-subject intent also has `withhold`, because prying always resolves as `withhold`.
+
+**`<style>`** (`ConversationTemplates.STYLES`) is the **listener's** conversational style, derived from public-profile ratings above 0.69, with the strongest one winning:
+
+| Style | Derived from |
+|---|---|
+| `direct` | aggression |
+| `reserved` | paratend |
+| `warm` | likeability |
+| `playful` | connections |
+| `steady` | none above the threshold |
+
+**`<band>`** (`ConversationTemplates.BANDS`) is the **listener's** relationship band toward the speaker:
+
+| Band | Condition |
+|---|---|
+| `stranger` | Not yet met. |
+| `guarded` | Negative today, or low trust. |
+| `tense` | Low affinity. |
+| `close` | High affinity, trust and familiarity. |
+| `friendly` | Good affinity and familiarity. |
+| `acquainted` | Everything else. |
+
+Thresholds live in `SocialExchange.band()` and are not content.
+
+**Selection** is deterministic:
+1. Use the band list if one exists.
+2. Otherwise use the style list if one exists.
+3. Otherwise use `default`.
+
+Within the chosen list, the variant is picked by a keyed hash of the pair, the exchange's open time and the beat. The same game therefore always shows the same line, while different pairs and moments vary.
+
+## 3. Slots
+
+Write slots literally in braces. Only these exist (`ConversationTemplates.SLOTS`):
+
+| Slot | Filled with | Allowed in |
+|---|---|---|
+| `{subject}` | The public name of the person being discussed. | Person-subject intents and their responses. |
+| `{need}` | A public camp need (`water`, `materials`, …). | `what_needs_doing`, `practical_request`. |
+| `{role}` | A short role phrase, e.g. "bringing water". | `read_person:helping` `engage`. |
+| `{mood}` | `busy and productive` / `steady` / `quiet`. | `camp_mood` `engage`. |
+| `{other}` | The public name of a third person. | `read_person:close_with` `engage`. |
+| `{level}` | A complete short sentence about trust. | `read_person:trust` `engage`. |
+| `{topic}` | An option label of an earlier intent. | `_recall`. |
+
+Slots are filled only from facts the speaker owns or from public names. A line that uses a slot its context does not fill renders the brace text literally. The M2 validator rejects that.
+
+## 4. `OPTION_LABELS` format
+
+```
+const OPTION_LABELS := { "<intent>": "Label text", ... }
+```
+
+- Exactly one entry per catalog intent, live and reserved.
+- At most 60 characters each.
+- `{subject}` is the only slot, and only for intents whose subject is a person, a memory, a claim or a need. Subject-less labels have no slot.
+- The engine fills `{subject}` with a public name or a description of the player's own memory.
+
+## 5. Content rules (review + validator)
+
+1. **No identity keys or names.** No contestant names, ids, cast numbers or brand names, in keys or text. Names only arrive through slots.
+2. **Length.** Each line is 1–120 characters (`MAX_LINE`). Lines are single sentences or two short ones. No line breaks.
+3. **No hidden numbers.** Never state trust, affinity, scores, percentages, counts of private events, or anything the speaker could not know firsthand.
+4. **Speaker-true.** A line says only what its listener could plausibly know. A `brief` or `withhold` line must not leak the information it withholds.
+5. **Tone fits the response.**
+   - `decline` and `withhold` are civil, never hostile, unless the band is `tense`.
+   - `flat` is a mild miss, not an insult.
+6. **Stable keys.**
+   - Do not rename intents, responses, styles, bands or slots.
+   - Adding, removing or reordering lines inside a list is safe. Saved history stores only a diagnostic `set:variant` reference that is never re-rendered.
+7. **Variety.** Aim for at least two `default` lines for frequent pairs (`engage` and `brief` of connect, camp and read intents), and style or band lines where the voice should differ. The M3 repetition report (CM10) measures this.
+
+## 6. Validation
+
+- `ConversationTemplates.errors()` returns an empty array for valid content. It checks:
+  - the schema;
+  - known intents, responses, styles, bands and slots;
+  - required coverage, including special families;
+  - line length;
+  - unknown slots;
+  - option labels.
+- CI runs it in `tests/exchange_state_test.gd` (the "template validator clean" check), as part of `ci/test-simulation.sh`.
+- Design runs the targeted check only:
+  ```
+  GODOT_BIN=... XDG_*=... (scoped) godot --headless --path <stage> --script res://exchange_state_test.gd
+  ```
+  Full regressions are engineering's.
+- **M2 additions to the validator:**
+  - each slot only in the contexts in §3;
+  - identity scan against the contestant catalog names;
+  - `{topic}` only in `_recall`.
+
+## 7. Future flavor (not in 5E)
+
+A later phase may add an optional layer keyed by **data traits**, never by contestant id. Examples: a `voice` attribute in the contestant profile, or phase keys such as `post_merge`. It will arrive as additional optional set keys under a response, with precedence above band. Nothing in 5E content needs to change for that.
