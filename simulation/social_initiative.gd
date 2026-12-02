@@ -95,7 +95,21 @@ static func _last_talk_day(sim: SeasonSimulation, npc: String, target: String) -
     return last
 
 ## Motives `npc` holds toward `target`, from its own projection only (SPEC §5.1).
-static func motives(sim: SeasonSimulation, npc: String, target: String, near: bool) -> Array:
+## One pass over the NPC's own memories per evaluation (performance): help by
+## subject and today's/yesterday's news, in memory order.
+static func facts(sim: SeasonSimulation, npc: String) -> Dictionary:
+    var helps := {}
+    var news := []
+    for memory: Dictionary in sim.social_state.owners[npc].memories:
+        if int(memory.kind)>4 or memory.mode=="participant" or memory.subject==npc: continue
+        if int(memory.kind)>=2:
+            if not helps.has(memory.subject): helps[memory.subject]=[]
+            helps[memory.subject].append(memory)
+        if sim.roster[memory.subject].tribe==sim.roster[npc].tribe and (int(memory.day)==sim.day() or int(memory.day)==sim.day()-1 and int(memory.kind)>=ConversationTuning.NEWS_NOTABLE_KIND):
+            news.append(memory)
+    return {"helps":helps,"news":news}
+
+static func motives(sim: SeasonSimulation, npc: String, target: String, near: bool, known := {}) -> Array:
     var result := []
     var edge: Dictionary=sim.social_state.owners[npc].edges[target]
     var scores: Array=edge.scores
@@ -113,13 +127,14 @@ static func motives(sim: SeasonSimulation, npc: String, target: String, near: bo
     var help := {}
     var news := {}
     var honesty := LivingCampRules.rating(sim.roster[npc].get("attributes",{}),"honesty")
-    for memory: Dictionary in sim.social_state.owners[npc].memories:
-        if int(memory.kind)>4 or memory.mode=="participant": continue
-        if memory.subject==target and int(memory.kind)>=2:
-            if not SocialState.receipt_known(edge,sim._talk_key("thank_for_help:"+str(memory.key))): help=memory
-        elif memory.subject!=npc and memory.subject!=target and sim.roster[memory.subject].tribe==sim.roster[npc].tribe and int(scores[1])>=ConversationTuning.NEWS_TRUST \
-                and (int(memory.day)==sim.day() or int(memory.day)==sim.day()-1 and int(memory.kind)>=ConversationTuning.NEWS_NOTABLE_KIND):
-            news=memory
+    var mine: Dictionary=known if not known.is_empty() else facts(sim,npc)
+    for memory: Dictionary in mine.helps.get(target,[]):
+        if not SocialState.receipt_known(edge,sim._talk_key("thank_for_help:"+str(memory.key))): help=memory
+    if int(scores[1])>=ConversationTuning.NEWS_TRUST:
+        for i in range(mine.news.size()-1,-1,-1):
+            if mine.news[i].subject!=target:
+                news=mine.news[i]
+                break
     var shortfall := practical_need(sim,npc,target)
     if not shortfall.is_empty():
         result.append({"m":"practical","ev":"p"+str(shortfall.category)+str(sim.day()),"s":str(shortfall.category),"score":int(ConversationTuning.MOTIVES.practical.base)+roundi(float(shortfall.urgency)*ConversationTuning.PRACTICAL_URGENCY_WEIGHT)})
@@ -134,13 +149,31 @@ static func motives(sim: SeasonSimulation, npc: String, target: String, near: bo
 static func practical_need(sim: SeasonSimulation, npc: String, target: String) -> Dictionary:
     if sim.ruleset_version<8 or TribalDynamics.busy(sim.tribal_dynamics,npc,sim.tick) or TribalDynamics.busy(sim.tribal_dynamics,target,sim.tick): return {}
     var best := {}
+    if sim._tick_memo_at!=sim.tick:
+        sim._tick_memo.clear()
+        sim._tick_memo_at=sim.tick
     for category: String in TribalDynamics.CATEGORIES:
-        var urgency := sim._practical_urgency(npc,category)
+        # Pure reads of this tick's state, memoized within the tick (performance).
+        var ukey := "u:"+npc+":"+category
+        if not sim._tick_memo.has(ukey): sim._tick_memo[ukey]=sim._practical_urgency(npc,category)
+        var urgency: float=sim._tick_memo[ukey]
         if urgency<ConversationTuning.PRACTICAL_URGENCY or (not best.is_empty() and urgency<=float(best.urgency)): continue
         if int(sim.tribal_dynamics.attempts.get(npc+":"+target+":"+category,{}).get("day",0))==sim.day(): continue
-        if not sim._practical_feasible(target,category): continue
+        var fkey := "f:"+target+":"+category
+        if not sim._tick_memo.has(fkey): sim._tick_memo[fkey]=sim._practical_feasible(target,category)
+        if not bool(sim._tick_memo[fkey]): continue
         best={"category":category,"urgency":urgency}
     return best
+
+static func _urgent_need(sim: SeasonSimulation, npc: String) -> bool:
+    if sim._tick_memo_at!=sim.tick:
+        sim._tick_memo.clear()
+        sim._tick_memo_at=sim.tick
+    for category: String in TribalDynamics.CATEGORIES:
+        var ukey := "u:"+npc+":"+category
+        if not sim._tick_memo.has(ukey): sim._tick_memo[ukey]=sim._practical_urgency(npc,category)
+        if float(sim._tick_memo[ukey])>=ConversationTuning.PRACTICAL_URGENCY: return true
+    return false
 
 ## Candidate pool (SPEC §5.1, NI6): four relationship-relevant tribemates plus
 ## up to two nearby unfamiliar ones, at most six. Deterministic order.
@@ -175,9 +208,13 @@ static func evaluate(sim: SeasonSimulation, npc: String) -> Dictionary:
     var rested: bool=sim.tick-last_initiation(sim,npc)>=spacing(sim,npc)
     var social := clampf(float(sim._profiles[npc].social),0,1)
     var best := {}
+    var known := facts(sim,npc)
+    # Not rested: only urgent motives (share_news, practical) may bypass spacing.
+    # Skip the pool entirely when neither can exist (same result, far cheaper).
+    if not rested and known.news.is_empty() and not _urgent_need(sim,npc): return {}
     for candidate: Dictionary in pool(sim,npc):
         var target: String=candidate.id
-        for motive: Dictionary in motives(sim,npc,target,candidate.near):
+        for motive: Dictionary in motives(sim,npc,target,candidate.near,known):
             var row: Dictionary=ConversationTuning.MOTIVES[motive.m]
             if now=="dusk" and not row.dusk: continue
             if suppressed(sim,npc,target,motive.m,motive.ev): continue

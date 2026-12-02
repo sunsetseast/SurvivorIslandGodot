@@ -79,6 +79,9 @@ const MOTIVES := {
 # reach PRACTICAL_URGENCY and the work must be feasible for the target; score adds
 # urgency * PRACTICAL_URGENCY_WEIGHT. CC7: walking away mid-request costs WALKOUT_COST.
 const PRACTICAL_URGENCY := 0.25
+# Held intentions re-check presence every INTENTION_STEP_TICKS (performance; 4 s
+# of game time between checks, well inside SEEK_TICKS).
+const INTENTION_STEP_TICKS := 16
 const PRACTICAL_URGENCY_WEIGHT := 200
 const WALKOUT_COST := [-2, 0, 0, 0]
 # Motive triggers (SPEC 5.1, close-out retune). SPEC's 600/550/150 sit above what

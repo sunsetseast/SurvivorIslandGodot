@@ -24,6 +24,9 @@ var _closed: Dictionary = {} # transient last close {with, status} per actor for
 var _recalled: Dictionary = {} # transient "actor:target" -> day of the last recall opener (never saved)
 var _invite_closed: Dictionary = {} # transient last invitation outcome {from, status} per human for the UI view
 var _talk_keys: Dictionary = {} # transient memo for _talk_key (pure hash); never saved
+var _tick_memo: Dictionary = {} # transient per-tick memo of pure reads (practical urgency/feasibility); never saved
+var _tick_memo_at := -1
+var _npc_talk_at := -1 # transient: tick of the last NPC-NPC exchange (one per tick; only read within that tick)
 var unavailable: Dictionary = {} # transient host input: actor -> scene reason (e.g. swimming); never saved
 var initiative_profile := "" # transient test override of the phase activity profile (NI14); never saved
 var dynamics_observer := Callable() # trusted (owner,subject,location,mode)
@@ -146,7 +149,9 @@ func advance_locations(physical_locations: Array[String]) -> void:
             if performing and tick>=int(activity.deadline): _npc_practical(id)
             if ruleset_version>=9 and performing and tick>=int(activity.deadline): _initiative_boundary(id)
             _profiles[id]["practical_preference"]=_practical_preference(id)
-            if ruleset_version>=9: _profiles[id]["social_preference"]=SocialInitiative.preference(self,id)
+            if ruleset_version>=9:
+                if social_exchange.intentions.has(id): _profiles[id]["social_preference"]=SocialInitiative.preference(self,id)
+                elif _profiles[id].has("social_preference"): _profiles[id].erase("social_preference")
         if person.controller == "ai" or ruleset_version >= 3 and performing:
             camp.schedule(id, tick, physical_locations.has(person.location), rng, conditions.get(id, {}), _profiles.get(id, {}))
         if ruleset_version >= 5 and traveling and activity.stage=="occupied" and not physical_locations.has(person.location):
@@ -180,7 +185,7 @@ func advance_locations(physical_locations: Array[String]) -> void:
     if ruleset_version>=9:
         if tick%8==0: SocialExchange.expire(social_exchange,day())
         _invitations_tick()
-        if tick%8==0: _intentions_step()
+        if tick%ConversationTuning.INTENTION_STEP_TICKS==0: _intentions_step()
         _advance_exchanges()
     reconcile_equipment()
 
@@ -1378,8 +1383,13 @@ func _intention_try(npc: String) -> bool:
         row.st="invited"
         revision+=1
         return true
+    # At most one NPC-NPC exchange resolves per tick (spike control); a second
+    # one simply waits for the next presence check.
+    if row.m!="practical" and _npc_talk_at==tick: return false
     if row.m=="practical": practical_request(npc,target,str(row.s))
-    else: _npc_exchange(npc,target,row)
+    else:
+        _npc_talk_at=tick
+        _npc_exchange(npc,target,row)
     SocialInitiative.note(self,npc,target,row.m,"exchange",row.ev)
     social_exchange.intentions.erase(npc)
     revision+=1
