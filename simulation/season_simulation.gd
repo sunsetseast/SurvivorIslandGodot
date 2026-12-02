@@ -145,6 +145,7 @@ func advance_locations(physical_locations: Array[String]) -> void:
             if performing and tick>=int(activity.deadline): _npc_practical(id)
             if ruleset_version>=9 and performing and tick>=int(activity.deadline): _initiative_boundary(id)
             _profiles[id]["practical_preference"]=_practical_preference(id)
+            if ruleset_version>=9: _profiles[id]["social_preference"]=SocialInitiative.preference(self,id)
         if person.controller == "ai" or ruleset_version >= 3 and performing:
             camp.schedule(id, tick, physical_locations.has(person.location), rng, conditions.get(id, {}), _profiles.get(id, {}))
         if ruleset_version >= 5 and traveling and activity.stage=="occupied" and not physical_locations.has(person.location):
@@ -1331,16 +1332,15 @@ func _initiative_boundary(npc: String) -> void:
         if held.st=="seek":
             held.n=int(held.n)+1
             if int(held.n)>ConversationTuning.SEEK_ATTEMPTS: _drop_intention(npc)
-            elif not _intention_try(npc): SocialInitiative.steer(self,npc,held.to)
+            else: _intention_try(npc)
         return
     var chosen := SocialInitiative.evaluate(self,npc)
     if chosen.is_empty(): return
     social_exchange.intentions[npc]=chosen
-    if not _intention_try(npc): SocialInitiative.steer(self,npc,chosen.to)
+    _intention_try(npc)
 
 func _drop_intention(npc: String) -> void:
     social_exchange.intentions.erase(npc)
-    _profiles[npc].erase("social_preference")
 
 ## Every 8 ticks: intentions whose target is now actually present proceed; stale
 ## ones lapse at their window or at dawn (no exchange persists across dawn).
@@ -1361,7 +1361,6 @@ func _intention_try(npc: String) -> bool:
     var row: Dictionary=social_exchange.intentions[npc]
     var target: String=row.to
     if not SocialInitiative.available(self,npc) or not SocialInitiative.available(self,target) or not _direct_presence(npc,target): return false
-    _profiles[npc].erase("social_preference")
     if roster[target].controller=="human":
         var family: String="_invite_"+str(row.m)
         var view := knowledge_view(npc,target,"check_in","",{"privacy":"open","beats":0,"reads":0,"source_withheld":false})

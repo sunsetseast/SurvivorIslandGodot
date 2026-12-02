@@ -1,0 +1,269 @@
+extends SceneTree
+## Phase 5E M3 NPC social initiative: motives from the NPC's own facts (NI1,
+## NEG-4), pool (NI6), spacing and suppression (NI10), rejection memory (NI11),
+## activity profiles (NI14), approach card answers and lapse (CP1, CC7, AS6),
+## Held (TM3), NPC-NPC exchanges with bystanders (NI8, CM5, BY6), familiarity,
+## and save/load mid-invitation and mid-conversation (NI2, CP4, TM4).
+var checks := 0
+var failures := 0
+var finished := false
+## Watchdog: a script error aborts _initialize without quitting; fail loudly.
+func _process(_delta: float) -> bool:
+    if not finished:
+        printerr("FAIL: initiative test aborted before finishing (see SCRIPT ERROR above)")
+        quit(1)
+    return finished
+func check(ok: bool, label: String) -> void:
+    checks+=1
+    if not ok:
+        failures+=1
+        printerr("FAIL: ",label)
+func make(profile := "quiet") -> SeasonSimulation:
+    var catalog := OpeningFixture.catalog()
+    var config := OpeningFixture.config(catalog,2)
+    var packet := SurvivorOpeningHandoff.build(OpeningFixture.session(config,catalog,false,"unclaimed").result(),config,catalog)
+    var sim := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+    sim.configure(config,catalog)
+    sim.initialize_opening(packet,ConversationTuning.RULESET_VERSION)
+    sim.initiative_profile=profile
+    observe(sim)
+    return sim
+func observe(sim: SeasonSimulation) -> void:
+    sim.social_physical_locations=[sim.roster[me(sim)].location]
+    sim.dynamics_observer=func(_a: String,_b: String,_l: String,_m: String) -> bool: return true
+func me(sim: SeasonSimulation) -> String: return sim.contestant_for(sim.player_id)
+func mates(sim: SeasonSimulation) -> Array:
+    var result := []
+    for id: String in sim.roster:
+        if id!=me(sim) and sim.roster[id].tribe==sim.roster[me(sim)].tribe and sim.roster[id].controller=="ai": result.append(id)
+    return result
+func send(sim: SeasonSimulation, request: Dictionary, id := "") -> Dictionary:
+    request["actor"]=me(sim)
+    request["id"]=GameStateData.new_id() if id.is_empty() else id
+    return sim.command(sim.player_id,request,{"target":request.get("target"),"location":sim.roster[me(sim)].location,"distance":1.0,"accessible":true})
+func intend(sim: SeasonSimulation, npc: String, target: String, motive := "get_acquainted", evidence := "") -> void:
+    sim.social_exchange.intentions[npc]={"m":motive,"to":target,"st":"seek","ev":"d"+str(sim.day()) if evidence.is_empty() else evidence,"s":"","at":sim.tick,"n":0,"r":-1,"day":sim.day()}
+func invite(sim: SeasonSimulation, npc: String, motive := "get_acquainted") -> Dictionary:
+    intend(sim,npc,me(sim),motive)
+    sim._intention_try(npc)
+    return sim.conversation_view(sim.player_id).get("invitation",{})
+func answer(sim: SeasonSimulation, npc: String, choice: String, id := "") -> Dictionary:
+    var view := sim.conversation_view(sim.player_id)
+    return send(sim,{"kind":"talk.answer","target":npc,"token":view.get("invitation",{}).get("token",""),"answer":choice},id)
+func motive_ids(sim: SeasonSimulation, npc: String, target: String, near := true) -> Array:
+    return SocialInitiative.motives(sim,npc,target,near).map(func(m: Dictionary) -> String: return m.m)
+func edge(sim: SeasonSimulation, owner: String, subject: String) -> Array:
+    return sim.social_state.owners[owner].edges[subject].scores.duplicate()
+func advance(sim: SeasonSimulation, ticks: int) -> void:
+    for i in ticks: sim.advance(sim.roster[me(sim)].location)
+func state(sim: SeasonSimulation) -> String: return JSON.stringify(sim.snapshot())
+func reload(sim: SeasonSimulation) -> SeasonSimulation:
+    var decoded := SaveCodec.decode(SaveCodec.encode(sim.snapshot(),1,100))
+    check(decoded.status=="valid","the save decodes as valid")
+    var copy := SeasonSimulation.restore(decoded.state,true,ConversationTuning.RULESET_VERSION)
+    copy.initiative_profile=sim.initiative_profile
+    observe(copy)
+    return copy
+
+func _initialize() -> void:
+    var sim := make()
+    var player := me(sim)
+    var m := mates(sim)
+    var a: String=m[0]
+    var b: String=m[1]
+    var c: String=m[2]
+    var location: String=sim.roster[player].location
+
+    # ---- NI1 / NEG-4: motives come only from the initiator's own facts.
+    check("get_acquainted" in motive_ids(sim,a,player),"an unfamiliar nearby tribemate is someone to get to know")
+    check("get_acquainted" not in motive_ids(sim,a,player,false),"an unseen stranger with no first impression is not sought")
+    sim._remember(b,player,3,"water:1",sim.tick,sim.day(),location,"physical",0,"",0,"",0)
+    check("gratitude" in motive_ids(sim,b,player),"an NPC who saw the player help wants to thank them")
+    check("gratitude" not in motive_ids(sim,a,player),"NEG-4: another NPC's memory never motivates this NPC")
+    sim._remember(a,c,2,"delivery:1",sim.tick,sim.day(),location,"physical",1,"",0,"",4)
+    var scores: Array=sim.social_state.owners[a].edges[player].scores
+    scores[1]=ConversationTuning.NEWS_TRUST-1
+    check("share_news" not in motive_ids(sim,a,player),"news is shared only with someone trusted")
+    scores[1]=ConversationTuning.NEWS_TRUST
+    check("share_news" in motive_ids(sim,a,player),"fresh news about a third tribemate goes to a trusted listener")
+    scores[0]=ConversationTuning.BOND_AFFINITY
+    check("bond" in motive_ids(sim,a,player),"a friend wants to check in")
+    var share: Dictionary=SocialInitiative.motives(sim,a,player,true).filter(func(x: Dictionary) -> bool: return x.m=="share_news")[0]
+    var own_ids: Array=sim.social_state.owners[a].memories.map(func(x: Dictionary) -> String: return str(x.id))
+    check(str(share.s) in own_ids,"the news subject is the NPC's own memory id")
+    # Synthetic memories above are not legal save content: continue on a clean world.
+    sim=make()
+
+    # ---- NI6: pool of at most six, nearby unfamiliar slots, deterministic.
+    var pool := SocialInitiative.pool(sim,a)
+    check(pool.size()<=ConversationTuning.INITIATIVE_CANDIDATES and pool.size()>0,"candidate pool is bounded")
+    check(JSON.stringify(pool)==JSON.stringify(SocialInitiative.pool(sim,a)),"candidate pool is deterministic")
+    check(pool.all(func(r: Dictionary) -> bool: return sim.roster[r.id].tribe==sim.roster[a].tribe and r.id!=a),"pool is tribemates only")
+
+    # ---- NI10 / NI14: individual spacing scaled by the activity profile.
+    sim.initiative_profile="camp_life"
+    var base := SocialInitiative.spacing(sim,a)
+    sim.initiative_profile="scramble_test"
+    check(SocialInitiative.spacing(sim,a)<base,"a livelier phase shortens spacing")
+    sim.initiative_profile="quiet"
+    check(SocialInitiative.spacing(sim,a)==ConversationTuning.MAX_TICK_SPACING and SocialInitiative.evaluate(sim,a).is_empty(),"a quiet phase initiates nothing")
+    sim.initiative_profile="camp_life"
+    var before_rng: int=sim.rng.state
+    var before := state(sim)
+    var chosen := SocialInitiative.evaluate(sim,a)
+    check(state(sim)==before and sim.rng.state==before_rng,"evaluation is read-only and draws no season RNG")
+    check(JSON.stringify(chosen)==JSON.stringify(SocialInitiative.evaluate(sim,a)),"evaluation is deterministic")
+    if not chosen.is_empty(): check(SocialInitiative.valid_intention(chosen,a,sim.roster,sim.tick,sim.day()),"a chosen intention is a legal saved row")
+    sim.initiative_profile="quiet"
+
+    # ---- NEG-10: the scorer never branches on who controls the target.
+    var source := FileAccess.get_file_as_string("res://simulation/social_initiative.gd")
+    var scorer := source.substr(source.find("static func motives"),source.find("static func preference")-source.find("static func motives"))
+    check(not scorer.is_empty() and not scorer.contains("controller"),"NEG-10: motives, pool and evaluation never read the controller")
+
+    # ---- CP1: one invitation at a time; view fields; familiarity.
+    check(sim.conversation_view(sim.player_id).get("familiarity","")=="","no familiarity without a partner")
+    var card := invite(sim,a)
+    check(not card.is_empty() and card.from==a and str(card.token).length()>0,"an approach reaches the player as an invitation card")
+    check(not str(card.label).is_empty() and not str(card.label).contains("{"),"the opener line is rendered")
+    check(is_equal_approx(float(card.progress),0.0) and int(card.remaining_ticks)==ConversationTuning.INVITATION_LAPSE_TICKS,"a fresh card has the full lapse window")
+    check(sim.conversation_view(sim.player_id).familiarity in ["new","met"],"familiarity is shown with a pending approach")
+    check(not card.has("m") and not card.has("motive") and not card.has("ev"),"the card never reveals the motive or evidence")
+    intend(sim,b,player)
+    check(not sim._intention_try(b) and sim.social_exchange.invitations[player].from==a,"CP1: a second NPC cannot stack another invitation")
+    sim.social_exchange.intentions.erase(b)
+    check(not SocialInitiative.available(sim,a),"an inviting NPC is not available to others")
+
+    # ---- Commands: stale token, invalid answer, wrong target.
+    check(send(sim,{"kind":"talk.answer","target":a,"token":"bogus","answer":"accept"}).reason=="stale","a stale token is refused")
+    check(send(sim,{"kind":"talk.answer","target":b,"token":card.token,"answer":"accept"}).reason=="stale","an answer to the wrong NPC is refused")
+    check(send(sim,{"kind":"talk.answer","target":a,"token":card.token,"answer":"maybe"}).reason=="invalid_answer","only accept, later or brush_off")
+
+    # ---- Save/load mid-invitation (NI2): the card survives and lapses the same way.
+    var reloaded := reload(sim)
+    check(JSON.stringify(reloaded.conversation_view(reloaded.player_id).invitation)==JSON.stringify(sim.conversation_view(sim.player_id).invitation),"NI2: a pending invitation survives save and load")
+    var twin := reload(sim)
+    advance(reloaded,40)
+    advance(twin,40)
+    check(state(reloaded)==state(twin),"TM4: two reloads of the same mid-invitation save replay identically")
+
+    # ---- Accept opens a consented conversation with the opener in the transcript.
+    var fixed := GameStateData.new_id()
+    var reply := answer(sim,a,"accept",fixed)
+    var view := sim.conversation_view(sim.player_id)
+    check(reply.ok and reply.event.get("invited",false) and view.active and view.with==a,"Accept opens the conversation")
+    check(view.transcript.size()==1 and view.transcript[0].speaker==a and view.transcript[0].intent==ConversationTuning.MOTIVES.get_acquainted.intent and not str(view.transcript[0].text).is_empty(),"the NPC's opener is the first transcript row")
+    check(not view.has("invitation") and sim.social_exchange.invitations.is_empty(),"the card is gone after an answer")
+    check(sim.social_exchange.recent[a].back().a=="accept","the NPC remembers the approach was accepted")
+    var revision_after := sim.revision
+    check(answer(sim,a,"accept",fixed).revision==revision_after and sim.revision==revision_after,"replaying the same answer id changes nothing")
+    check(sim.conversation_view(sim.player_id).familiarity=="met","after a real exchange the partner is met")
+
+    # ---- CP4 / TM4: save mid-conversation, reload ends it cleanly; replay is identical.
+    var history_rows: int=sim.social_exchange.history[player].size()
+    var mid := reload(sim)
+    var mid_twin := reload(sim)
+    var mid_view := mid.conversation_view(mid.player_id)
+    check(not mid_view.active and mid.camps[location].conversations.is_empty(),"CP4: reload mid-conversation releases the lock")
+    check(mid.social_exchange.history[player].size()==history_rows,"CP4: resolved beats persist and are not re-resolved")
+    advance(mid,120)
+    advance(mid_twin,120)
+    check(state(mid)==state(mid_twin),"TM4: reload mid-conversation replays identically")
+    send(sim,{"kind":"talk.end","target":a})
+
+    # ---- Later then Later again: free once, then a small cost and done for the day.
+    var fresh := make()
+    var p2 := me(fresh)
+    var n2: Array=mates(fresh)
+    var x: String=n2[0]
+    invite(fresh,x)
+    var aff_before: Array=edge(fresh,x,p2)
+    check(answer(fresh,x,"later").event.status=="later","Later closes the card")
+    check(fresh.social_exchange.intentions[x].st=="later" and int(fresh.social_exchange.intentions[x].r)==fresh.tick+ConversationTuning.LATER_RETRY_TICKS,"Later schedules one retry")
+    check(edge(fresh,x,p2)==aff_before,"the first Later is free")
+    check(fresh.conversation_view(fresh.player_id).invitation_closed.status=="later","the view reports how the card closed")
+    fresh.social_exchange.intentions.erase(x)
+    invite(fresh,x)
+    answer(fresh,x,"later")
+    check(fresh.social_exchange.recent[x].back().a=="retry_later" and not fresh.social_exchange.intentions.has(x),"a second Later the same day ends the motive")
+    check(int(edge(fresh,x,p2)[0])<=int(aff_before[0]),"a repeated Later costs a little affinity, never more than Brush off")
+    check(SocialInitiative.suppressed(fresh,x,p2,"get_acquainted","other"),"the motive is suppressed for the rest of the day")
+
+    # ---- Brush off: costs more, suppressed today, dampening recovers over days.
+    var y: String=n2[1]
+    invite(fresh,y)
+    var y_before: Array=edge(fresh,y,p2)
+    check(answer(fresh,y,"brush_off").event.status=="brush_off","Brush off closes the card")
+    var y_after: Array=edge(fresh,y,p2)
+    check(int(y_after[0])<int(y_before[0]),"Brush off lowers the NPC's affinity toward the player")
+    check(SocialInitiative.suppressed(fresh,y,p2,"get_acquainted","d"+str(fresh.day())),"Brush off suppresses that motive today")
+    var today := SocialInitiative.dampening(fresh,y,p2,"get_acquainted","d"+str(fresh.day()))
+    check(today==2*ConversationTuning.REJECTION_WILLINGNESS_PENALTY,"Brush off weighs double in rejection memory")
+    check(SocialInitiative.dampening(fresh,y,p2,"get_acquainted","new")==today/2,"new evidence halves the old rejection")
+    check(SocialInitiative.dampening(fresh,y,p2,"bond","d"+str(fresh.day()))==0,"rejection memory is per motive")
+
+    # ---- Lapse: 80 world ticks of silence lapse the card (counts as Later).
+    var z: String=n2[2]
+    invite(fresh,z)
+    var lapse_view := {}
+    for i in ConversationTuning.INVITATION_LAPSE_TICKS+2:
+        fresh.advance(location)
+        if fresh.social_exchange.invitations.is_empty(): break
+    lapse_view=fresh.conversation_view(fresh.player_id)
+    check(not lapse_view.has("invitation") and lapse_view.get("invitation_closed",{}).get("status","")=="lapsed","an unanswered card lapses")
+    check(fresh.social_exchange.recent[z].back().a in ["lapse","retry_later"],"a lapse is remembered like Later")
+
+    # ---- TM3: Held holds the card (no lapse); shared and remote play refuse Held.
+    var held := make()
+    var w: String=mates(held)[0]
+    invite(held,w)
+    var observer: Callable=held.dynamics_observer
+    var session := LocalGameSession.new(held,held.player_id)
+    session.bind_physical_location(held.roster[me(held)].location)
+    session.bind_dynamics_observer(observer)
+    check(session.invitation_pending(),"the session knows a card is pending")
+    check(session.set_clock_mode("held"),"Held is available in single-player")
+    var tick0 := held.tick
+    for i in 80: session.step(.25)
+    check(held.tick==tick0 and int(held.social_exchange.invitations[me(held)].left)==ConversationTuning.INVITATION_LAPSE_TICKS,"TM3: in Held nothing lapses while the card waits")
+    session.set_clock_mode("live")
+    for i in 8: session.step(.25)
+    check(held.tick>tick0 and int(held.social_exchange.invitations.get(me(held),{"left":0}).left)<ConversationTuning.INVITATION_LAPSE_TICKS,"in Live the card lapses in world ticks")
+    session.shared_world=true
+    check(not session.set_clock_mode("held") and session.clock_mode()=="live","TM3: Held is refused in a shared world")
+    var remote := RemoteGameSession.new("",Callable())
+    check(not remote.set_clock_mode("held") and remote.clock_mode()=="live" and remote.set_clock_mode("live"),"TM3: the remote session is always Live")
+
+    # ---- NI8 / CM5 / BY6: NPC-NPC exchange, 2-4 beats, player sees only that it happened.
+    var npcs := make()
+    var q: Array=mates(npcs)
+    var player_history: int=npcs.social_exchange.history[me(npcs)].size()
+    var sightings: int=npcs.social_exchange.sightings[me(npcs)].size()
+    intend(npcs,q[0],q[1])
+    check(npcs._intention_try(q[0]),"an NPC who reaches a tribemate talks at once")
+    var rows: Array=npcs.social_exchange.history[q[0]].filter(func(r: Dictionary) -> bool: return r.with==q[1])
+    check(rows.size()>=1 and rows.size()<=ConversationTuning.NPC_BEATS[1],"NPC-NPC exchanges resolve 1-4 recorded beats")
+    check(npcs.social_exchange.history[q[1]].any(func(r: Dictionary) -> bool: return r.with==q[0]),"both participants remember the exchange")
+    check(npcs.social_exchange.exchanges.is_empty() and npcs._live.is_empty(),"nothing stays open across ticks")
+    check(npcs.social_exchange.recent[q[0]].back().a=="exchange" and not npcs.social_exchange.intentions.has(q[0]),"the intention is spent")
+    check(npcs.social_exchange.history[me(npcs)].size()==player_history,"BY6: the player gets no content from an NPC exchange")
+    check(npcs.social_exchange.sightings[me(npcs)].size()>=sightings,"BY6: a human bystander may note that it happened")
+    check(SocialExchange.valid(npcs.social_exchange,npcs.roster,npcs.tick,npcs.day()),"the exchange block stays valid")
+
+    # ---- Determinism with initiative running: continuous vs reloaded.
+    var live := make("")
+    advance(live,700)
+    var copy := reload(live)
+    advance(live,1500)
+    advance(copy,1500)
+    check(state(live)==state(copy),"TM4: initiative replays identically across save and load")
+    check(SocialExchange.valid(live.social_exchange,live.roster,live.tick,live.day()),"initiative keeps the saved block valid")
+    check(live.social_exchange.invitations.size()<=1,"at most one pending invitation")
+    var initiated := 0
+    for owner: String in live.social_exchange.recent: initiated+=live.social_exchange.recent[owner].size()
+    check(initiated>0,"NPCs initiate in a lively phase")
+    print("EVIDENCE initiative over 2200 ticks: recent rows=%d issued=%d" % [initiated,int(live.social_exchange.issued)])
+
+    print("Exchange initiative checks: ",checks," failures: ",failures)
+    finished=true
+    quit(1 if failures else 0)

@@ -104,7 +104,7 @@ static func motives(sim: SeasonSimulation, npc: String, target: String, near: bo
     var friend: bool=int(scores[0])>=ConversationTuning.BOND_AFFINITY
     var need: bool=social>=ConversationTuning.SOCIAL_NEED_DRIVE and int(scores[3])>=ConversationTuning.ACQUAINTED_FAMILIARITY
     if (friend or need) and not _talked_today(sim,npc,target):
-        result.append({"m":"bond","ev":stamp,"s":"","score":int(ConversationTuning.MOTIVES.bond.base)+maxi(0,int(scores[0])-ConversationTuning.BOND_AFFINITY)/2+roundi(social*100)+(100 if friend else 0)})
+        result.append({"m":"bond","ev":stamp,"s":"","score":int(ConversationTuning.MOTIVES.bond.base)+maxi(0,int(scores[0])-ConversationTuning.BOND_AFFINITY)/2+roundi(social*200)+(100 if friend else 0)})
     var help := {}
     var news := {}
     var honesty := LivingCampRules.rating(sim.roster[npc].get("attributes",{}),"honesty")
@@ -170,13 +170,14 @@ static func evaluate(sim: SeasonSimulation, npc: String) -> Dictionary:
     if best.is_empty(): return {}
     return {"m":best.m,"to":best.to,"st":"seek","ev":best.ev,"s":best.s,"at":sim.tick,"n":0,"r":-1,"day":sim.day()}
 
-## Bounded search (NI3): steer the next activity toward where the target was
-## last seen by this NPC itself; never toward hidden coordinates.
-static func steer(sim: SeasonSimulation, npc: String, target: String) -> void:
-    sim._profiles[npc].erase("social_preference")
-    if not sees(sim,npc,target): return
-    var theirs: Dictionary=sim.camps[sim.roster[target].location].people[target]
-    if theirs.stage=="occupied" and not str(theirs.activity).is_empty(): sim._profiles[npc]["social_preference"]=str(theirs.activity)
+## Bounded search (NI3): the activity an NPC seeking someone prefers next, toward
+## where it can itself see the target now; never hidden coordinates. Derived each
+## tick from saved state (the intention), so save/load cannot change it.
+static func preference(sim: SeasonSimulation, npc: String) -> String:
+    var held: Dictionary=sim.social_exchange.intentions.get(npc,{})
+    if held.is_empty() or held.st=="invited" or not sim.roster.has(held.to) or not sees(sim,npc,held.to): return ""
+    var theirs: Dictionary=sim.camps[sim.roster[held.to].location].people.get(held.to,{})
+    return str(theirs.activity) if theirs.get("stage")=="occupied" else ""
 
 ## Records what happened to an initiation (bounded, significance-aware ring).
 static func note(sim: SeasonSimulation, npc: String, target: String, motive: String, outcome: String, evidence: String) -> void:
