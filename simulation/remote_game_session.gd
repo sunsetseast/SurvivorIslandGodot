@@ -274,3 +274,14 @@ func interpolated(id: String) -> Dictionary:
     return {"position": Wire.position_from(old).lerp(Wire.position_from(row), fraction),
         "heading": lerp_angle(old[3], row[3], fraction), "locomotion": row[4],
         "speed": Vector2(row[6], row[8]).length(), "talking": row[9]}
+
+## Conversation clock in a shared world (TM3): the server's world never holds for
+## one player, so Held is refused; Live is the only mode that matches it.
+func clock_mode() -> String:
+    return "live"
+
+func clock_modes() -> Array:
+    return ["live"]
+
+func set_clock_mode(mode: String) -> bool:
+    return mode == "live"

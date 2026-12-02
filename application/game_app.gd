@@ -34,6 +34,8 @@ var _account_panel: PanelContainer
 var _account_scroll: SurvivorMenuScroll
 var _slot_sync_labels: Dictionary = {}
 var _slot_mode := false
+## Phase 5E owner test pathway only (never set in normal play): admits v9 saves.
+var _v9_test_pathway := false
 var _confirm_slot := 0
 var _exit_confirmation := false
 var _location_ms := 0
@@ -64,7 +66,9 @@ func _ready() -> void:
     get_tree().auto_accept_quit = false
     identity = SurvivorIdentityService.new()
     profile = PlayerProfile.new(identity.guest_store)
-    saves = LocalSaveProvider.new(identity.guest_store)
+    _v9_test_pathway = SeasonSimulation.test_pathway_enabled(bool(ProjectSettings.get_setting(SeasonSimulation.TEST_PATHWAY_SETTING, false)),
+            OS.has_feature("web"), str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('v9test')??''")) if OS.has_feature("web") else "")
+    saves = LocalSaveProvider.new(_pathway_store(identity.guest_store))
     var transport := SurvivorSupabaseTransport.new()
     add_child(transport)
     auth = SurvivorAuthService.new(transport)
@@ -98,7 +102,12 @@ func _ready() -> void:
             _visual_resize = JavaScriptBridge.create_callback(_visual_viewport_changed)
             window.visualViewport.addEventListener("resize", _visual_resize)
     auth.restore_session.call_deferred()
-    _main("Local storage is unavailable. Progress may be lost." if not profile.available else "")
+    _main("Local storage is unavailable. Progress may be lost." if not profile.available \
+            else "Phase 5E v9 test build: saves are kept apart from normal play and stay on this device." if _v9_test_pathway else "")
+
+## The test pathway keeps its own namespace; normal play is returned unchanged.
+func _pathway_store(store: LocalDataStore) -> LocalDataStore:
+    return LocalDataStore.new(SeasonSimulation.test_pathway_prefix(store.storage_prefix, true)) if _v9_test_pathway else store
 
 func _exit_tree() -> void:
     if remote != null:
@@ -162,7 +171,8 @@ func _physics_process(delta: float) -> void:
     if session == null or suspended:
         return
     if session is LocalGameSession:
-        session.set_paused(screen != Screen.SESSION or (locations.camp != null and is_instance_valid(locations.camp.partner)), screen == Screen.SESSION and locations.camp != null and is_instance_valid(locations.camp.partner))
+        var holds := locations.camp != null and locations.camp.dialogue_holds()
+        session.set_paused(screen != Screen.SESSION or holds, screen == Screen.SESSION and holds)
     session.step(delta)
     var tick := session.current_tick()
     if locations.camp != null and tick - _last_save_tick >= int(AUTOSAVE_SECONDS / SeasonSimulation.TICK_SECONDS):
@@ -500,7 +510,12 @@ func _load(index: int) -> void:
     if not _owned(entry):
         _status.text = "This save is unavailable."
         return
-    if _enter(SeasonSimulation.restore(entry.state,true,8), index, int(entry.save_revision)) and entry.recovered:
+    # Ruleset isolation (OD4): a v9 test save never enters normal play. It is left
+    # untouched in its slot; nothing is downgraded, rewritten or deleted.
+    if not SeasonSimulation.normal_play_admits(entry.state, _v9_test_pathway):
+        _status.text = "This save is from a test build and can't be opened here."
+        return
+    if _enter(SeasonSimulation.restore(entry.state,true,SeasonSimulation.pathway_ruleset(_v9_test_pathway)), index, int(entry.save_revision)) and entry.recovered:
         _status.text = "Recovered the previous checkpoint."
 
 func _enter(sim: SeasonSimulation, index: int, revision: int) -> bool:
@@ -738,7 +753,7 @@ func _identity_changed() -> void:
     var signed_in := not auth.account.is_empty() and not auth.recovery_pending()
     if remote != null and not signed_in:
         _leave_multiplayer("Sign in again to reconnect to your private session.")
-    var active_store := identity.store_for(auth.account if signed_in else "")
+    var active_store := _pathway_store(identity.store_for(auth.account if signed_in else ""))
     var changed_namespace := previous.store.storage_prefix != active_store.storage_prefix
     if session != null and changed_namespace:
         _save(false)
@@ -746,7 +761,7 @@ func _identity_changed() -> void:
         session = null
         slot = 0
     saves = LocalSaveProvider.new(active_store)
-    cloud.bind(active_store if signed_in else null, saves if signed_in else null)
+    cloud.bind(active_store if signed_in and not _v9_test_pathway else null, saves if signed_in and not _v9_test_pathway else null)
     if changed_namespace and not _opening_ticket.is_empty():
         _cancel_opening()
         _main("Account ownership changed. Start a new marooning in the intended namespace.")
@@ -1008,7 +1023,7 @@ func _begin_day1() -> void:
         var config: Dictionary = _opening_ticket.configuration
         _opening_sim = SeasonSimulation.new(_opening_ticket.principal, _opening_ticket.season, int(config.seed))
         _opening_sim.configure(config, contestant_catalog)
-        if not _opening_sim.initialize_opening(_completed_opening,8) or not SaveCodec._valid_state(_opening_sim.snapshot()):
+        if not _opening_sim.initialize_opening(_completed_opening,SeasonSimulation.pathway_ruleset(_v9_test_pathway)) or not SaveCodec._valid_state(_opening_sim.snapshot()):
             _opening_sim = null
             _opening_busy = false
             _arrival_summary("The opening could not be validated.")
@@ -1056,5 +1071,5 @@ func _show_supplies() -> void:
 func _close_supplies() -> void:
     if locations.camp != null:
         locations.camp.hud.touch.cancel()
-        locations.camp.player.locked = is_instance_valid(locations.camp.partner)
+        locations.camp.player.locked = locations.camp.dialogue_holds()
     _session_menu()

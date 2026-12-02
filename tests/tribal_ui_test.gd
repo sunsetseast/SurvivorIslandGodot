@@ -50,7 +50,13 @@ func run() -> void:
     check(is_instance_valid(camp.partner),"physical partner")
     if not is_instance_valid(camp.partner): quit(1); return
     helper=camp.partner
+    # The nearest partner is cast-dependent. A private 18-person cast can put a top
+    # firemaker here, whose fire score beats the +0.20 agreement bias (a legitimate
+    # 5D expiry, SPEC: soft bias, no forced route). Exercise that edge with the public
+    # fixture too, then give the helper neutral chooser inputs, as work/conditions below.
+    OpeningFixture.edge_personality(sim,helper.contestant)
     sim._profiles[helper.contestant].work=1.0
+    OpeningFixture.neutral_choice_profile(sim,helper.contestant)
     sim.conditions[helper.contestant].hydration=60*LivingCampRules.SCALE
     check(camp.hud.practical_buttons.water.visible,"context water suggestion")
     check(camp.hud.topics.size()==CampSimulation.TOPICS.size(),"legacy topics retained")

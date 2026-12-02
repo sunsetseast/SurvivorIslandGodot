@@ -8,6 +8,8 @@ const TICK_SECONDS := .25
 const TICKS_PER_DAY := 2400
 const MAX_TICK := 1_000_000_000
 const REACH := 2.65
+## Movement (m) that counts as walking away for attribution; below it is jitter.
+const WALK_AWAY_EPSILON := 0.25
 
 var configuration: Dictionary = {}
 var ruleset_version := 1
@@ -18,6 +20,19 @@ var water_state: Dictionary = {}
 var gathering_state: Dictionary = {}
 var social_state: Dictionary = {}
 var tribal_dynamics: Dictionary = {}
+var social_exchange: Dictionary = {} # v9 conversations (Phase 5E)
+var _live: Dictionary = {} # transient human exchanges by actor; never serialized
+var _closed: Dictionary = {} # transient last close {with, status} per actor for the UI view
+var _talk_anchor: Dictionary = {} # transient: abstract-camp anchor of each side of a live v9 talk
+var _talk_origin: Dictionary = {} # transient: where/what each side was when a v9 talk or card opened (walk-away attribution)
+var _recalled: Dictionary = {} # transient "actor:target" -> day of the last recall opener (never saved)
+var _invite_closed: Dictionary = {} # transient last invitation outcome {from, status} per human for the UI view
+var _talk_keys: Dictionary = {} # transient memo for _talk_key (pure hash); never saved
+var _tick_memo: Dictionary = {} # transient per-tick memo of pure reads (practical urgency/feasibility); never saved
+var _tick_memo_at := -1
+var _npc_talk_at := -1 # transient: tick of the last NPC-NPC exchange (one per tick; only read within that tick)
+var unavailable: Dictionary = {} # transient host input: actor -> scene reason (e.g. swimming); never saved
+var initiative_profile := "" # transient test override of the phase activity profile (NI14); never saved
 var dynamics_observer := Callable() # trusted (owner,subject,location,mode)
 var encounter_samples: Dictionary = {} # transient, cleared at scene/suspend boundaries
 var social_observer := Callable() # Trusted local scene callback, never serialized.
@@ -136,7 +151,13 @@ func advance_locations(physical_locations: Array[String]) -> void:
             _profiles[id]["canteen_ml"] = water_state.canteens[id]
         if ruleset_version>=8 and person.controller=="ai":
             if performing and tick>=int(activity.deadline): _npc_practical(id)
+            if ruleset_version>=9 and performing and tick>=int(activity.deadline): _initiative_boundary(id)
             _profiles[id]["practical_preference"]=_practical_preference(id)
+            # Steering is read only when the activity chooser runs (waiting, deadline
+            # passed); derive it there instead of every tick (same value, performance).
+            if ruleset_version>=9 and activity.stage=="waiting" and tick>=int(activity.deadline):
+                if social_exchange.intentions.has(id): _profiles[id]["social_preference"]=SocialInitiative.preference(self,id)
+                elif _profiles[id].has("social_preference"): _profiles[id].erase("social_preference")
         if person.controller == "ai" or ruleset_version >= 3 and performing:
             camp.schedule(id, tick, physical_locations.has(person.location), rng, conditions.get(id, {}), _profiles.get(id, {}))
         if ruleset_version >= 5 and traveling and activity.stage=="occupied" and not physical_locations.has(person.location):
@@ -167,6 +188,11 @@ func advance_locations(physical_locations: Array[String]) -> void:
     if ruleset_version>=8:
         TribalDynamics.expire(tribal_dynamics,tick)
         if tick%8==0: _encounters()
+    if ruleset_version>=9:
+        if tick%8==0: SocialExchange.expire(social_exchange,day())
+        _invitations_tick()
+        if tick%ConversationTuning.INTENTION_STEP_TICKS==0: _intentions_step()
+        _advance_exchanges()
     reconcile_equipment()
 
 func observe_travel(location: String, id: String, activity: String, arrived: bool) -> bool:
@@ -214,16 +240,71 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
                     or not GameStateData.number(observation.get("distance"), 0, REACH) \
                     or observation.get("accessible") != true:
                 return _result(id, false, "unavailable")
+            # Working side by side is the shared context for spend_time (CC8); captured
+            # before the interrupt below releases both activities.
+            var shared: String=""
+            if ruleset_version>=9 and not str(camp.people[actor].activity).is_empty() and camp.people[actor].activity==camp.people[target].activity \
+                    and camp.people[actor].stage=="occupied" and camp.people[target].stage=="occupied":
+                shared=str(camp.people[actor].activity)
             if ruleset_version >= 5:
                 CampGathering.cancel(gathering_state, actor)
                 CampGathering.cancel(gathering_state, target)
                 gathering_state.routes.erase(actor)
                 gathering_state.routes.erase(target)
             if ruleset_version >= 3:
+                if ruleset_version>=9: _hold_talk_anchors(actor,target)
                 camp.interrupt(actor, tick)
                 camp.interrupt(target, tick)
             camp.conversations[actor] = target
             event = {"type": "conversation_opened", "with": target}
+            if ruleset_version>=9:
+                var privacy: String=str(request.get("privacy","open"))
+                if privacy not in ConversationCatalog.PRIVACY: privacy="open"
+                _live[actor]={"id":SocialExchange.issue(social_exchange),"partner":target,"beats":0,"reads":0,"content":false,"source_withheld":false,"privacy":privacy,"opened":tick,"transcript":[],"last":"",
+                    "shared":shared,"seen":{},"span_until":-1,"span_decay":100}
+                _closed.erase(actor)
+                _mark_origin(actor,target)
+                var recall := _recall(actor,target)
+                var opening := recall
+                if not recall.is_empty(): _live[actor].transcript.append({"speaker":target,"intent":"_recall","response":"engage","text":recall})
+                else:
+                    # The partner's greeting, so a conversation never opens empty (UI_CONTRACT §2.2).
+                    var greet_view := knowledge_view(target,actor,"check_in","",_live[actor])
+                    var greet := ConversationTemplates.pick("_greet","engage",SocialExchange.style(greet_view.ratings),SocialExchange.band(greet_view),SocialExchange.roll(str(rng.seed),actor+":"+target+":"+str(tick)+":greet"))
+                    if not greet.is_empty():
+                        opening=ConversationTemplates.render(greet,{"condition":_condition_word(target)})
+                        _live[actor].transcript.append({"speaker":target,"intent":"_greet","response":"engage","text":opening})
+                event.merge({"exchange":_ref(actor,int(_live[actor].id)),"step":0,"reply":opening,"recall":not recall.is_empty()})
+        "talk.answer":
+            # M3 approach card: exactly three answers (UI_CONTRACT §5). Every
+            # human response is an explicit command (CP1); replays hit _receipts.
+            if ruleset_version<9: return _result(id,false,"unknown_command")
+            var invitation: Dictionary=social_exchange.invitations.get(actor,{})
+            if invitation.is_empty() or invitation.from!=target or request.get("token")!=_ref(actor,int(invitation.tok)): return _result(id,false,"stale")
+            var answer: String=str(request.get("answer",""))
+            if answer not in SocialInitiative.ANSWERS: return _result(id,false,"invalid_answer")
+            if answer=="accept" and (unavailable.has(actor) or not _direct_presence(actor,target) or camp.conversations.has(actor) or camp.conversations.values().has(target)):
+                _answer_invitation(actor,"lapse","separated",_separation_by(actor,target,false))
+                revision+=1
+                return _result(id,false,"left")
+            event=_answer_invitation(actor,answer)
+        "talk.request":
+            # NPC-initiated practical request (UI_CONTRACT §5.3): explicit player
+            # consent only; agree goes through the 5D agreement path, nothing else.
+            if ruleset_version<9: return _result(id,false,"unknown_command")
+            var live: Dictionary=_live.get(actor,{})
+            if live.is_empty() or live.partner!=target or camp.conversations.get(actor)!=target: return _result(id,false,"invalid_conversation_action")
+            if request.get("exchange")!=_ref(actor,int(live.id)) or str(live.get("request","")).is_empty(): return _result(id,false,"stale")
+            var answer: String=str(request.get("answer",""))
+            if answer not in ConversationTuning.REQUEST_ANSWERS: return _result(id,false,"invalid_answer")
+            # Same presence revalidation as talk.act: a stale answer resolves nothing
+            # in 5D (no agreement, attempt or answer record); the talk closes as left.
+            if unavailable.has(actor) or not _direct_presence(actor,target):
+                var by := _separation_by(actor,target)
+                _close_exchange(actor,camp,"left",by)
+                revision+=1
+                return _result(id,false,"left",{"type":"conversation_closed","with":target,"status":"left","by":by})
+            event=_answer_request(actor,target,answer,live)
         "talk.practical":
             if ruleset_version<8 or request.get("expected_revision")!=revision or camp.conversations.get(actor)!=target or not _direct_presence(actor,target):
                 return _result(id,false,"unavailable")
@@ -231,8 +312,22 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
             if category not in practical_options(actor,target): return _result(id,false,"unavailable")
             var response := practical_request(actor,target,category)
             event={"type":"practical_reply","with":target,"reply":response}
+        "talk.act":
+            if ruleset_version<9: return _result(id,false,"unknown_command")
+            var live: Dictionary=_live.get(actor,{})
+            if live.is_empty() or camp.conversations.get(actor)!=target or live.partner!=target:
+                return _result(id,false,"invalid_conversation_action")
+            if request.get("exchange")!=_ref(actor,int(live.id)) or request.get("step")!=live.beats: return _result(id,false,"stale")
+            if not _direct_presence(actor,target):
+                var by := _separation_by(actor,target)
+                _close_exchange(actor,camp,"left",by)
+                revision+=1
+                return _result(id,false,"left",{"type":"conversation_closed","with":target,"status":"left","by":by})
+            event=_beat(actor,target,str(request.get("intent","")),str(request.get("subject","")),live,camp)
+            if event.is_empty(): return _result(id,false,"unavailable")
         "talk.respond":
             var topic: Variant = request.get("topic")
+            if ruleset_version>=9: return _result(id,false,"invalid_conversation_action")
             if camp.conversations.get(actor) != target or topic is not String or not CampSimulation.TOPICS.has(topic):
                 return _result(id, false, "invalid_conversation_action")
             for record: Dictionary in camp.people[actor].journal:
@@ -246,8 +341,14 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
         "talk.end":
             if camp.conversations.get(actor) != target:
                 return _result(id, false, "invalid_conversation_action")
+            if ruleset_version>=9: _walkout(actor)
             camp.conversations.erase(actor)
+            _live.erase(actor)
+            _talk_origin.erase(actor)
+            _talk_origin.erase(target)
+            if ruleset_version>=9: _closed[actor]={"with":target,"status":"ended","by":"player"}
             event = {"type": "conversation_closed", "with": target}
+            if ruleset_version>=9: event["by"]="player"
         _:
             return _result(id, false, "unknown_command")
     reconcile_equipment()
@@ -290,7 +391,7 @@ func project(principal: String, location: String, include_knowledge := true) -> 
         "gathering":gathering_projection(actor),
         "contribution":water_state.get("statistics", {}).get(actor, {}).duplicate(true)}
     if ruleset_version>=8:
-        projection["practical_options"]=practical_options(actor,str(camp.conversations.get(actor,"")))
+        projection["practical_options"]=practical_options(actor,str(camp.conversations.get(actor,""))) if ruleset_version<9 else _public_requests(actor,str(camp.conversations.get(actor,"")))
         projection["first_meetings"]=TribalDynamics.first_projection(tribal_dynamics,actor) if include_knowledge else []
         projection["practical_memory"]=TribalDynamics.projection(tribal_dynamics,actor,tick) if include_knowledge else []
     if ruleset_version>=7: projection["social_memory"]=SocialState.projection(social_state,actor) if include_knowledge else []
@@ -326,7 +427,39 @@ func snapshot() -> Dictionary:
     if ruleset_version >= 5: result["gathering_state"] = SurvivorContestantCatalog._integers(gathering_state)
     if ruleset_version >= 7: result["social_state"] = social_state.duplicate(true)
     if ruleset_version>=8: result["tribal_dynamics"]=tribal_dynamics.duplicate(true)
+    if ruleset_version>=9: result["social_exchange"]=social_exchange.duplicate(true)
     return result
+
+## Ruleset isolation (OD4). Normal play (GameApp slots, dedicated server) never
+## runs a season above NORMAL_PLAY_MAX_RULESET; v9 exists only on the test pathway.
+## Older saves keep loading exactly as before (no forced upgrades, no downgrade).
+const NORMAL_PLAY_MAX_RULESET := 8
+## GameApp slot loads upgrade v1..v7 saves up to this (unchanged behavior).
+const SLOT_RESTORE_TARGET := 8
+## The dedicated server's historic default (server seasons are never upgraded past v7).
+const SERVER_RESTORE_TARGET := 7
+
+## True when a saved season may enter normal play. A v9 (or newer) save is
+## refused, never downgraded, re-written or deleted; the test pathway admits it.
+## Owner v9 test pathway (5E f). Enabled only when a preview build carries the
+## project setting below (ci/build-tonsai.sh with SURVIVOR_V9_TEST_PATHWAY=1; no
+## production workflow sets it) AND the page URL has ?v9test=1. Its saves live in
+## a separate storage namespace and never sync to the cloud.
+const TEST_PATHWAY_SETTING := "survivor_phase5e/v9_test_pathway"
+const TEST_PATHWAY_SUFFIX := "-v9test"
+static func test_pathway_enabled(build_flag: bool, web: bool, query_value: String) -> bool:
+    return build_flag and web and query_value=="1"
+static func test_pathway_prefix(prefix: String, test_pathway: bool) -> String:
+    return prefix+TEST_PATHWAY_SUFFIX if test_pathway and not prefix.ends_with(TEST_PATHWAY_SUFFIX) else prefix
+## Ruleset of a new opening and the slot restore target: v8 in normal play.
+static func pathway_ruleset(test_pathway: bool) -> int:
+    return ConversationTuning.RULESET_VERSION if test_pathway else SLOT_RESTORE_TARGET
+
+static func normal_play_admits(data: Variant, test_pathway := false) -> bool:
+    if data is not Dictionary: return false
+    var version: Variant=data.get("ruleset_version",1)
+    if version is not int and version is not float: return false
+    return test_pathway or int(version)<=NORMAL_PLAY_MAX_RULESET
 
 static func restore(data: Dictionary, upgrade := true, target_version := 7) -> SeasonSimulation:
     var sim := SeasonSimulation.new(data.player_id, data.season_id, int(data.seed))
@@ -368,6 +501,8 @@ static func restore(data: Dictionary, upgrade := true, target_version := 7) -> S
     if upgrade and target_version>=7 and sim.ruleset_version==6: sim.upgrade_social()
     if sim.ruleset_version>=8: sim.tribal_dynamics=data.tribal_dynamics.duplicate(true)
     if upgrade and target_version>=8 and sim.ruleset_version==7: sim.upgrade_dynamics()
+    if sim.ruleset_version>=9: sim.social_exchange=data.social_exchange.duplicate(true)
+    if upgrade and target_version>=9 and sim.ruleset_version==8: sim.upgrade_exchange()
     return sim
 
 func tribe_locations() -> Dictionary:
@@ -405,6 +540,7 @@ func initialize_opening(packet: Dictionary, version := 7) -> bool:
     if version >= 6: upgrade_harvesting()
     if version >= 7: upgrade_social()
     if version >= 8: upgrade_dynamics()
+    if version >= 9: upgrade_exchange()
     return true
 
 func _enable_camps() -> void:
@@ -695,6 +831,13 @@ func _social_abstract(owner: String, actor: String, anchor: Array, actor_anchor:
     return facing.length()>.01 and facing.normalized().dot(Vector2(offset.x,offset.z).normalized())>=cos(deg_to_rad(70))
 
 func _social_occupied_anchor(actor: String) -> Array:
+    # v9: a pair talking in an abstract camp stays where the talk began (both were
+    # within reach to open it, and the talk interrupts their activities), instead
+    # of losing its anchor and "separating" on the next tick.
+    if ruleset_version>=9 and _talk_anchor.has(actor) and not gathering_state.routes.has(actor):
+        var camp: CampSimulation=camps[roster[actor].location]
+        if camp.conversations.has(actor) or camp.conversations.values().has(actor): return _talk_anchor[actor]
+        _talk_anchor.erase(actor)
     if gathering_state.routes.has(actor):
         var route: Dictionary=gathering_state.routes[actor]
         if route.stage=="occupied" and gathering_state.actions.has(actor):
@@ -711,8 +854,8 @@ func upgrade_dynamics() -> void:
     tribal_dynamics=TribalDynamics.initial(social_state,roster,tick)
     ruleset_version=8
 
-func _remember(owner: String, subject: String, kind: int, key: String, at: int, event_day: int, location: String, mode: String, amount := 0, source := "", generation := 0, topic := "", resources := 0) -> bool:
-    var accepted := SocialState.remember(social_state,roster,owner,subject,kind,key,at,event_day,location,mode,amount,source,generation,topic,resources)
+func _remember(owner: String, subject: String, kind: int, key: String, at: int, event_day: int, location: String, mode: String, amount := 0, source := "", generation := 0, topic := "", resources := 0, delta_override: Array = []) -> bool:
+    var accepted := SocialState.remember(social_state,roster,owner,subject,kind,key,at,event_day,location,mode,amount,source,generation,topic,resources,delta_override)
     if accepted and ruleset_version>=8 and owner!=subject:
         TribalDynamics.observed(tribal_dynamics,social_state,owner,subject,kind,at,event_day,mode,source,generation,resources)
     return accepted
@@ -762,6 +905,18 @@ func _practical_safe(actor: String) -> bool:
     var activity: Dictionary=camps[roster[actor].location].people[actor]
     return roster[actor].status=="active" and not activity.get("needs_presence",false) and activity.activity!="shelter" and int(conditions[actor].energy)>25*LivingCampRules.SCALE and int(conditions[actor].hydration)>30*LivingCampRules.SCALE and not gathering_state.actions.has(actor) and not gathering_state.routes.has(actor) and CampGathering.held(gathering_state,actor)=="" and not water_state.reservations.has(actor)
 
+## v9: one 5D feasibility answer per (actor, category) per tick, shared by the
+## AI-AI 5D request scan and initiative (both read the same tick state). v8 and
+## older keep the direct call (unchanged behavior).
+func _feasible_now(actor: String, category: String) -> bool:
+    if ruleset_version<9: return _practical_feasible(actor,category)
+    if _tick_memo_at!=tick:
+        _tick_memo.clear()
+        _tick_memo_at=tick
+    var key := "f:"+actor+":"+category
+    if not _tick_memo.has(key): _tick_memo[key]=_practical_feasible(actor,category)
+    return bool(_tick_memo[key])
+
 func _practical_feasible(actor: String, category: String) -> bool:
     if category=="water":
         return PersonalWater.needed(water_state,roster,actor,"tribal") and GatheringPaths.distance(gathering_state.positions[actor],GatheringPaths.activity_point("spring"))<100000
@@ -772,7 +927,7 @@ func practical_options(requester: String, helper: String) -> Array:
     if ruleset_version<8 or not roster.has(helper) or requester==helper or roster[helper].controller!="ai" or roster[helper].tribe!=roster[requester].tribe: return []
     var result := []
     for category: String in TribalDynamics.CATEGORIES:
-        if _practical_feasible(helper,category): result.append(category)
+        if _feasible_now(helper,category): result.append(category)
     return result
 
 func practical_request(requester: String, helper: String, category: String) -> String:
@@ -784,7 +939,7 @@ func practical_request(requester: String, helper: String, category: String) -> S
     for attempt_key: String in tribal_dynamics.attempts:
         if attempt_key.begins_with(requester+":") and tick-int(tribal_dynamics.attempts[attempt_key].tick)<240: return "Busy right now."
     tribal_dynamics.attempts[key]={"tick":tick,"day":day(),"response":"declined"}
-    if not _practical_feasible(helper,category): return "No useful work available right now."
+    if not _feasible_now(helper,category): return "No useful work available right now."
     for actor: String in [requester,helper]:
         var accepted: Array=tribal_dynamics.accepted.get(actor,[day(),0])
         if accepted[0]==day() and accepted[1]>=2: return "Busy right now."
@@ -827,3 +982,801 @@ func _practical_urgency(actor: String, category: String) -> float:
             if item.type==type: stock+=int(item.quantity)
         total+=maxi(0,members.size()*(2 if type=="wood" else 1)-stock)
     return clampf(float(total)/maxi(1,goal),0,1)
+
+# ------------------------------------------------------------- Phase 5E (v9) ---
+
+func upgrade_exchange() -> void:
+    if ruleset_version!=8: return
+    # Additive: no history, claims or sightings are fabricated from v8 journals.
+    social_exchange=SocialExchange.initial(roster,tick)
+    ruleset_version=9
+
+## Read-only phase context provider (SPEC §9). Only camp-life values exist in 5E.
+func phase_context() -> String:
+    return "day1_arrival" if day()==1 else "camp_life"
+
+## `by` records who ended it: `player`, `partner` or `unknown`. Only `player`
+## can carry the CC7 walk-out cost; a partner-ended or unattributable close never
+## penalizes the player.
+func _close_exchange(actor: String, camp: CampSimulation, status := "ended", by := "") -> void:
+    var partner: String=str(_live.get(actor,{}).get("partner",camp.conversations.get(actor,"")))
+    if by.is_empty(): by="player" if status=="ended" else "partner" if status in ["wrapped","interrupted"] else _separation_by(actor,partner)
+    if status=="left" and by=="player": _walkout(actor)
+    camp.conversations.erase(actor)
+    _live.erase(actor)
+    _talk_origin.erase(actor)
+    _talk_origin.erase(partner)
+    _closed[actor]={"with":partner,"status":status,"by":by}
+
+## Who caused a separation between the player and an NPC partner (a walk-away
+## record, never saved). The side whose own state took it out of reach (inactive,
+## a presence-bound activity, shelter, swimming) is the one that left. Otherwise
+## responsibility needs evidence: exactly one side moved or changed activity since
+## the live talk opened. Anything else (an obstruction with nobody moving, both
+## moving, a camp change, no recorded origin) is `unknown`, which never costs the player.
+func _separation_by(human: String, npc: String, live_talk := true) -> String:
+    if npc.is_empty() or not roster.has(npc): return "unknown"
+    var npc_gone := _presence_blocked(npc)
+    var human_gone := _presence_blocked(human) or unavailable.has(human)
+    if npc_gone and not human_gone: return "partner"
+    if human_gone and not npc_gone: return "player"
+    if npc_gone or roster[human].location!=roster[npc].location: return "unknown"
+    # A pending card survives save/load but its origin would not, so a card
+    # separation with both sides eligible is always `unknown` (deterministic).
+    if not live_talk: return "unknown"
+    var human_moved := _moved_since_origin(human)
+    var npc_moved := _moved_since_origin(npc)
+    if human_moved==1 and npc_moved==0: return "player"
+    if npc_moved==1 and human_moved==0: return "partner"
+    return "unknown"
+
+## Snapshot of each side when a v9 talk opens (transient, never saved; a reload
+## releases live talks, so continuous and reloaded runs agree).
+func _mark_origin(a: String, b: String) -> void:
+    for actor: String in [a,b]:
+        var activity: Dictionary=camps[roster[actor].location].people[actor]
+        _talk_origin[actor]={"p":gathering_state.get("positions",{}).get(actor,[]).duplicate(),"a":str(activity.activity),"s":str(activity.stage),
+            "r":gathering_state.get("routes",{}).has(actor),"l":roster[actor].location}
+        if _talk_origin.size()>64: _talk_origin.erase(_talk_origin.keys().front())
+
+## 1 moved or changed what it was doing, 0 provably stayed, -1 no evidence.
+func _moved_since_origin(actor: String) -> int:
+    var origin: Dictionary=_talk_origin.get(actor,{})
+    if origin.is_empty() or origin.l!=roster[actor].location: return -1
+    var activity: Dictionary=camps[roster[actor].location].people[actor]
+    if str(activity.activity)!=origin.a or str(activity.stage)!=origin.s or gathering_state.get("routes",{}).has(actor)!=origin.r: return 1
+    var now: Array=gathering_state.get("positions",{}).get(actor,[])
+    if now.is_empty() or (origin.p as Array).is_empty(): return -1 if now.size()!=(origin.p as Array).size() else 0
+    return 1 if CampGathering.distance(now,origin.p)>WALK_AWAY_EPSILON else 0
+
+func _presence_blocked(actor: String) -> bool:
+    if roster[actor].status!="active": return true
+    var activity: Dictionary=camps[roster[actor].location].people[actor]
+    return activity.get("needs_presence",false) or activity.activity=="shelter"
+
+func _talk_key(text: String) -> String:
+    # Pure function of (season, text); memoized because opportunity and motive
+    # scans hash the same memory keys repeatedly (M3 performance). Never saved.
+    var cached: String=_talk_keys.get(text,"")
+    if not cached.is_empty(): return cached
+    if _talk_keys.size()>=4096: _talk_keys.clear()
+    cached="talk:"+(season_id+":"+text).sha256_text()
+    _talk_keys[text]=cached
+    return cached
+
+## Public tribal stock shortfalls by type, plus water if the owner's own canteen
+## is not full. Never derived from another contestant's private state.
+func _public_needs(owner: String) -> Array:
+    var result := []
+    var members := PersonalWater.members(roster,owner)
+    for type: String in CampGathering.TYPES:
+        var stock := 0
+        for item: Dictionary in opening.tribal_inventory[roster[owner].tribe].values():
+            if item.type==type: stock+=int(item.quantity)
+        if stock<members.size()*(2 if type=="wood" else 1): result.append({"coconut":"coconuts","wood":"wood","bamboo":"bamboo","palm_frond":"palm fronds"}[type])
+    if int(water_state.canteens[owner])<PersonalWater.CAPACITY: result.append("water")
+    return result
+
+## v9 practical request categories offered from public camp needs only; the
+## helper's private feasibility is revealed only by its spoken reply.
+func _public_requests(actor: String, helper: String) -> Array:
+    if helper.is_empty() or not roster.has(helper) or roster[helper].controller!="ai" or roster[helper].tribe!=roster[actor].tribe: return []
+    var needs := _public_needs(actor)
+    var result := []
+    if needs.any(func(n: String) -> bool: return n!="water"): result.append("materials")
+    result.append("water")
+    return result
+
+## Opportunity registry (SPEC §2.4, CM9): typed records produced only from the
+## owner's own evidence or public camp state. New producers add kinds here and
+## rows in ConversationCatalog; the engine does not change.
+func opportunities(owner: String, partner: String) -> Array:
+    var result: Array=[{"kind":"always","ref":"","salience":0}]
+    var camp: CampSimulation=camps[roster[owner].location]
+    var mine: Dictionary=camp.people[owner]
+    var theirs: Dictionary=camp.people[partner]
+    var live_shared: String=str(_live.get(owner,{}).get("shared","")) if _live.get(owner,{}).get("partner","")==partner else ""
+    if not live_shared.is_empty() or not str(mine.activity).is_empty() and mine.activity==theirs.activity and mine.stage=="occupied" and theirs.stage=="occupied":
+        result.append({"kind":"shared_activity","ref":"","salience":200})
+    var edge: Dictionary=social_state.owners[owner].edges[partner]
+    for memory: Dictionary in social_state.owners[owner].memories:
+        if int(memory.kind)>4 or memory.mode=="participant": continue
+        var salience := SocialState.recency(memory,day())
+        if memory.subject==partner:
+            var kind: String="witnessed_work" if int(memory.kind)<=1 else "witnessed_help"
+            var intent: String="compliment_work" if kind=="witnessed_work" else "thank_for_help"
+            if not SocialState.receipt_known(edge,_talk_key(intent+":"+memory.key)): result.append({"kind":kind,"ref":str(memory.id),"salience":salience})
+        elif memory.subject!=owner and roster[memory.subject].tribe==roster[owner].tribe:
+            result.append({"kind":"firsthand_observation","ref":str(memory.id),"salience":salience,"subject":memory.subject})
+    for subject: String in roster:
+        if subject==owner or subject==partner or roster[subject].tribe!=roster[owner].tribe: continue
+        if not tribal_dynamics.pairs[owner].get(subject,{}).get("first",{}).is_empty(): result.append({"kind":"known_person","ref":subject,"salience":100})
+    for claim: Dictionary in social_exchange.claims[owner]:
+        if claim.speaker==partner: result.append({"kind":"told_claim","ref":_ref(owner,int(claim.id)),"salience":int(claim.confidence)})
+    if _live.get(owner,{}).get("content",false): result.append({"kind":"exchange_content","ref":"","salience":300})
+    if not _public_requests(owner,partner).is_empty(): result.append({"kind":"public_need","ref":"","salience":0})
+    return result
+
+## Offered intents and their subjects, from the owner's opportunities only.
+func conversation_options(owner: String, partner: String) -> Dictionary:
+    # Grouped once by kind (M3 performance): same subjects in the same order.
+    var by_kind := {}
+    for opportunity: Dictionary in opportunities(owner,partner):
+        if not by_kind.has(opportunity.kind): by_kind[opportunity.kind]=[]
+        if not str(opportunity.ref).is_empty(): by_kind[opportunity.kind].append(opportunity.ref)
+    var result := {}
+    for intent: String in ConversationCatalog.live_ids(ruleset_version,phase_context()):
+        var row: Dictionary=ConversationCatalog.INTENTS[intent]
+        var available: bool=by_kind.has(row.requires)
+        var subjects: Array=by_kind.get(row.requires,[]).duplicate()
+        if row.subject=="need":
+            subjects=_public_requests(owner,partner)
+            available=not subjects.is_empty()
+        if available and (row.subject in ["none","exchange"] or not subjects.is_empty()): result[intent]=subjects
+    return result
+
+## Listener-owned knowledge view (AUDIT §4.1). Nothing here belongs to another
+## owner except the speaker's identity, the act and its offered payload.
+func knowledge_view(listener: String, speaker: String, intent: String, subject: String, live: Dictionary) -> Dictionary:
+    var edge: Dictionary=social_state.owners[listener].edges[speaker]
+    var attributes: Dictionary=roster[listener].get("attributes",{})
+    var ratings := {"social":float(_profiles[listener].social)}
+    for key: String in ["likeability","connections","honesty","paratend","aggression","awareness"]: ratings[key]=LivingCampRules.rating(attributes,key)
+    var budget := SocialExchange.budget(social_exchange,listener,speaker,day())
+    var condition: Dictionary=conditions[listener]
+    var today := 0
+    for memory: Dictionary in social_state.owners[listener].memories:
+        if int(memory.day)==day() and int(memory.kind)<=4: today+=1
+    var about := {"knows":false,"roles":[],"trust":500,"other":""}
+    if roster.has(subject) and subject!=listener:
+        about.knows=not tribal_dynamics.pairs[listener].get(subject,{}).get("first",{}).is_empty()
+        about.roles=TribalDynamics.roles(tribal_dynamics,listener,subject,day())
+        about.trust=int(social_state.owners[listener].edges[subject].scores[1])
+        var best := 0
+        for sighting: Dictionary in social_exchange.sightings[listener]:
+            if subject in [sighting.a,sighting.b] and int(sighting.count)>best:
+                best=int(sighting.count)
+                about.other=sighting.b if sighting.a==subject else sighting.a
+    var row: Dictionary=ConversationCatalog.INTENTS[intent]
+    return {"edge":edge.scores.duplicate(),"knows":not tribal_dynamics.pairs[listener].get(speaker,{}).get("first",{}).is_empty(),
+        "negative_today":int(edge.day)==day() and edge.negative.any(func(v: int) -> bool: return v>0),
+        "ratings":ratings,"privacy":live.privacy,"low":int(condition.energy)<35*LivingCampRules.SCALE or int(condition.hydration)<35*LivingCampRules.SCALE,
+        "urgent":int(condition.energy)<25*LivingCampRules.SCALE or int(condition.hydration)<25*LivingCampRules.SCALE,
+        "beats":live.beats,"reads":live.reads,"daily_reads":budget.reads,"repeat":row.subject=="none" and budget.intents.has(intent),
+        "speaker_social":float(_profiles[speaker].social),"needs":_public_needs(listener) if intent=="what_needs_doing" else [],
+        "today_evidence":today,"condition":_condition_word(listener),"about":about,"relevant":roster.has(subject) and subject!=listener,"source_withheld":live.source_withheld}
+
+func _social_percent(owner: String) -> int:
+    return roundi(clampf(float(_profiles[owner].social),0,1)*40)+80
+
+func _weighted_delta(owner: String, delta: Array, decay: int) -> Array:
+    var result: Array=delta.duplicate()
+    for i in 4:
+        if int(result[i])>0: result[i]=int(result[i])*decay/100
+    result[0]=(int(result[0])*_social_percent(owner)+(50 if int(result[0])>=0 else -50))/100
+    return result
+
+## One owned, attributed claim; same origin corroborates instead of duplicating.
+func _claim(owner: String, speaker: String, subject: String, kind: String, origin: String, detail: int, other: String, confidence: int) -> Dictionary:
+    if owner==subject or not roster.has(subject) or roster[subject].tribe!=roster[owner].tribe: return {}
+    for claim: Dictionary in social_exchange.claims[owner]:
+        if claim.origin!=origin: continue
+        if speaker not in claim.tellers and claim.tellers.size()<ConversationTuning.CHAIN:
+            claim.tellers.append(speaker)
+            claim.confidence=mini(ConversationTuning.SECONDHAND_MAX_CONFIDENCE,maxi(int(claim.confidence),confidence)+ConversationTuning.CORROBORATION_BONUS)
+        return claim
+    var row := {"id":SocialExchange.issue(social_exchange),"speaker":speaker,"subject":subject,"kind":kind,"origin":origin,"chain":[speaker],"hop":1,
+        "confidence":clampi(confidence,0,1000),"detail":detail,"other":other,"tellers":[speaker],"tick":tick,"day":day(),"sig":3 if kind=="help_seen" else 2}
+    SocialExchange.keep(social_exchange,"claims",owner,row)
+    return row
+
+func _record(owner: String, other: String, speaker: String, live: Dictionary, intent: String, response: String, about: String, line: Dictionary, sig: int) -> void:
+    var ref: String="" if line.is_empty() else str(line.set)+":"+str(line.variant)
+    SocialExchange.keep(social_exchange,"history",owner,{"id":SocialExchange.issue(social_exchange),"x":live.id,"with":other,"speaker":speaker,"intent":intent,"response":response,"about":about,"line":ref,"tick":tick,"day":day(),"sig":sig})
+
+## Resolve exactly one player beat atomically. Returns the event or {} if not offered.
+func _beat(actor: String, target: String, intent: String, subject: String, live: Dictionary, camp: CampSimulation) -> Dictionary:
+    var core := _resolve_beat(actor,target,intent,subject,live)
+    if core.is_empty(): return {}
+    var response: String=core.response
+    var text: String=core.text
+    live.transcript.append({"speaker":target,"intent":intent,"response":response,"text":text})
+    if live.transcript.size()>12: live.transcript.pop_front()
+    if ConversationCatalog.INTENTS[intent].privacy=="open" and live.privacy=="open": _bystanders(actor,target,live)
+    var ended: bool=response=="leave"
+    if ended: _close_exchange(actor,camp,"wrapped" if int(live.beats)>=ConversationTuning.MAX_PLAYER_BEATS else "interrupted")
+    return {"type":"conversation_beat","with":target,"exchange":_ref(actor,int(live.id)),"step":live.beats,"intent":intent,"response":response,"reply":text,"ended":ended}
+
+## Shared beat core for player and NPC exchanges (NI8: one resolver). Applies
+## effects, claims and history for both participants; returns {intent, response,
+## text} or {} if the intent is not offered from the speaker's own facts.
+func _resolve_beat(actor: String, target: String, intent: String, subject: String, live: Dictionary, precomputed := {}) -> Dictionary:
+    if not ConversationCatalog.enabled(intent,ruleset_version,phase_context()): return {}
+    var offered: Dictionary=precomputed if not precomputed.is_empty() else conversation_options(actor,target)
+    if not offered.has(intent): return {}
+    var row: Dictionary=ConversationCatalog.INTENTS[intent]
+    if row.subject not in ["none","exchange"] and subject not in offered[intent]: return {}
+    var about := ""
+    var memory := {}
+    var claim_row := {}
+    if row.subject=="owned_memory":
+        for m: Dictionary in social_state.owners[actor].memories:
+            if str(m.id)==subject: memory=m
+        about=memory.subject
+    elif row.subject=="owned_claim":
+        for c: Dictionary in social_exchange.claims[actor]:
+            if _ref(actor,int(c.id))==subject: claim_row=c
+        about=claim_row.subject
+    elif row.subject=="person": about=subject
+    # Keyed by facts both parties share, never by a global sequence (privacy differential).
+    var roll_value := SocialExchange.roll(str(rng.seed),actor+":"+target+":"+str(live.opened)+":"+str(live.beats))
+    var result: Dictionary
+    if row.resolver=="practical":
+        var reply := practical_request(actor,target,subject)
+        var response: String="engage" if reply.begins_with("Yes") else "decline" if reply.begins_with("No thanks") else "busy"
+        result={"intent":intent,"response":response,"effects":[ConversationCatalog.Z,ConversationCatalog.Z],"line":ConversationTemplates.pick(intent,response,"steady","",roll_value),"params":{},"claim":{},"prying":false,"retention":ConversationCatalog.retention(intent,response)}
+    else:
+        var view := knowledge_view(target,actor,intent,about,live)
+        if intent=="ask_source": view.about.source=_source_label(target,actor,about,claim_row)
+        result=SocialExchange.resolve(view,intent,roll_value)
+    # CM10: never give the same pair the same line for the same intent twice in a
+    # row; step to the next variant (deterministic, listener-owned history only).
+    if not result.line.is_empty() and ConversationTemplates.variants(result.line)>1:
+        for i in range(social_exchange.history[target].size()-1,-1,-1):
+            var past: Dictionary=social_exchange.history[target][i]
+            if past.with!=actor or past.speaker!=actor or past.intent!=result.intent or str(past.line).is_empty(): continue
+            if past.line==str(result.line.set)+":"+str(result.line.variant):
+                result.line.variant=(int(result.line.variant)+1)%ConversationTemplates.variants(result.line)
+            break
+    var response: String=result.response
+    var resolved: bool=result.intent==intent or result.intent=="_source_relayed"
+    var budget := SocialExchange.budget(social_exchange,target,actor,day())
+    if resolved and row.resolver!="practical":
+        var decay := 100
+        if row.family in ["connect","grounded"]:
+            decay=int(ConversationTuning.CONNECT_DECAY[mini(int(budget.connect),ConversationTuning.CONNECT_DECAY.size()-1)])
+            budget.connect=mini(1000,int(budget.connect)+1)
+        var key := _talk_key(intent+":"+str(memory.key)) if row.resolver=="grounded" else _talk_key(str(live.id)+":"+str(live.beats))
+        var location: String=roster[actor].location
+        # Prying has its own once-per-pair-per-day topic so a repeated read cannot dodge it.
+        var topic: String="_prying" if result.prying else intent
+        if intent=="spend_time" and response=="engage":
+            # CC8: the effect lands only if the shared span completes (see _advance_exchanges).
+            live.span_until=tick+ConversationTuning.SPEND_TIME_SPAN_TICKS
+            live.span_decay=decay
+        else:
+            _remember(target,actor,5,key,tick,day(),location,"participant",0,"",0,topic,0,_weighted_delta(target,result.effects[0],decay))
+            _remember(actor,target,5,key,tick,day(),location,"participant",0,"",0,topic,0,_weighted_delta(actor,result.effects[1],decay))
+    if row.family=="read" and row.subject=="person" and resolved:
+        live.reads=int(live.reads)+1
+        budget.reads=mini(1000,int(budget.reads)+1)
+    if row.subject=="none" and resolved: budget.intents[intent]=true
+    if not result.claim.is_empty():
+        _claim(actor,target,about,result.claim.kind,"read:"+target+":"+about+":"+intent+":"+str(day()),int(result.claim.detail),str(result.claim.other),int(result.claim.confidence))
+    if intent=="share_observation" and resolved:
+        var trust := int(social_state.owners[target].edges[actor].scores[1])
+        var confidence := SocialState.recency(memory,day())*(400+trust*600/1000)/1000*ConversationTuning.TOLD_PERMILLE/1000
+        var told := _claim(target,actor,about,"work_seen" if int(memory.kind)<=1 else "help_seen",str(memory.key),int(memory.kind),"",confidence)
+        if response=="engage" and not told.is_empty(): _hearsay(target,about,int(memory.kind),int(told.confidence))
+        live.content=true
+    if row.family=="read" and response=="engage": live.content=true
+    if intent=="ask_source" and response in ["withhold","deflect"]: live.source_withheld=true
+    if intent=="keep_between_us" and response in ["engage","hedge"]:
+        SocialExchange.keep(social_exchange,"expectations",target,{"id":SocialExchange.issue(social_exchange),"x":live.id,"speaker":actor,"tick":tick,"day":day(),"sig":5})
+    for owner: String in [actor,target]:
+        _record(owner,target if owner==actor else actor,actor,live,result.intent,response,about,result.line,int(result.retention))
+    live.beats=int(live.beats)+1
+    var params := {}
+    for slot: String in result.params:
+        params[slot]=roster[result.params[slot]].name if roster.has(result.params[slot]) else result.params[slot]
+    if roster.has(about): params["subject"]=roster[about].name
+    if not params.has("condition"): params["condition"]=_condition_word(target)
+    var text: String="" if result.line.is_empty() else ConversationTemplates.render(result.line,params)
+    return {"intent":str(result.intent),"response":response,"text":text}
+
+## Hearsay may nudge perceived contribution only, capped per owner/subject/day (OD9).
+func _hearsay(owner: String, subject: String, kind: int, confidence: int) -> void:
+    var budget := SocialExchange.budget(social_exchange,owner,subject,day())
+    var firsthand: int=SocialState.weighted(mini(kind,4),roster[owner].get("attributes",{}))[2]
+    var amount := mini(firsthand*ConversationTuning.HEARSAY_PERCENT/100*confidence/1000,int(ConversationTuning.HEARSAY_CAP[2])-int(budget.hearsay[2]))
+    if amount<=0: return
+    var applied: Array=SocialState.apply(social_state.owners[owner].edges[subject],[0,0,amount,0],day())
+    budget.hearsay[2]=int(budget.hearsay[2])+int(applied[2])
+
+## Per-tick v9 exchange upkeep: separation ends an exchange cleanly (OD8) and a
+## completed spend_time span lands its bounded effect once (CC8).
+func _advance_exchanges() -> void:
+    for actor: String in _live.keys():
+        var live: Dictionary=_live[actor]
+        var camp: CampSimulation=camps[roster[actor].location]
+        if not _direct_presence(actor,live.partner):
+            _close_exchange(actor,camp,"left",_separation_by(actor,live.partner))
+            revision+=1
+            continue
+        if int(live.span_until)>=0 and tick>=int(live.span_until):
+            _complete_span(actor,live)
+
+func _complete_span(actor: String, live: Dictionary) -> void:
+    var target: String=live.partner
+    var effects: Array=ConversationCatalog.INTENTS.spend_time.effects.engage
+    var key := _talk_key(str(live.id)+":span:"+str(live.span_until))
+    var location: String=roster[actor].location
+    _remember(target,actor,5,key,tick,day(),location,"participant",0,"",0,"spend_time",0,_weighted_delta(target,effects[0],int(live.span_decay)))
+    _remember(actor,target,5,key,tick,day(),location,"participant",0,"",0,"spend_time",0,_weighted_delta(actor,effects[1],int(live.span_decay)))
+    live.span_until=-1
+    var line := ConversationTemplates.pick("_span_end","engage",SocialExchange.style(knowledge_view(target,actor,"spend_time","",live).ratings),"",SocialExchange.roll(str(rng.seed),actor+":"+target+":"+str(live.opened)+":span"))
+    if not line.is_empty(): live.transcript.append({"speaker":target,"intent":"_span_end","response":"engage","text":ConversationTemplates.render(line,{"condition":_condition_word(target)})})
+    if live.transcript.size()>12: live.transcript.pop_front()
+    revision+=1
+
+## Bystanders (M2): tribemates who can see the pair during an open beat record one
+## owner-scoped sighting per exchange. Aside beats are not overheard in 5E (OD2).
+func _bystanders(actor: String, target: String, live: Dictionary) -> void:
+    for owner: String in _audience(actor,target):
+        # BY6: a human bystander gets exactly the rule an NPC at the same spot gets.
+        if live.seen.has(owner): continue
+        live.seen[owner]=true
+        var rows: Array=social_exchange.sightings[owner]
+        var count := 1
+        for i in range(rows.size()-1,-1,-1):
+            if [rows[i].a,rows[i].b] in [[actor,target],[target,actor]]:
+                count=mini(ConversationTuning.SIGHTING_MAX_COUNT,int(rows[i].count)+1)
+                rows.remove_at(i)
+        SocialExchange.keep(social_exchange,"sightings",owner,{"id":SocialExchange.issue(social_exchange),"a":actor,"b":target,"privacy":"open","count":count,"tick":tick,"day":day(),"sig":2})
+
+## Others who can directly see the speaker (same rule as conversation presence).
+func _audience(actor: String, target: String) -> Array:
+    var result := []
+    for owner: String in roster:
+        if owner in [actor,target] or roster[owner].location!=roster[actor].location or roster[owner].tribe!=roster[actor].tribe: continue
+        if _direct_presence(owner,actor): result.append(owner)
+    return result
+
+## CM10: on the first exchange of a day the partner may refer back to the
+## player's last topic with them on an earlier day (partner-owned history only).
+func _recall(actor: String, target: String) -> String:
+    var last := {}
+    for row: Dictionary in social_exchange.history[target]:
+        if row.with!=actor: continue
+        if int(row.day)>=day(): return ""
+        if row.speaker==actor and ConversationLines.OPTION_LABELS.has(row.intent): last=row
+    if last.is_empty() or int(_recalled.get(actor+":"+target,-1))==day(): return ""
+    _recalled[actor+":"+target]=day()
+    var line := ConversationTemplates.pick("_recall","engage","","",SocialExchange.roll(str(rng.seed),actor+":"+target+":"+str(day())+":recall"))
+    if line.is_empty(): return ""
+    var topic: String=ConversationLines.OPTION_LABELS[last.intent]
+    topic=topic.replace("{subject}",roster[last.about].name if roster.has(last.about) else "that")
+    return ConversationTemplates.render(line,{"topic":topic})
+
+## {condition} (TEMPLATE_CONTRACT rev 2): the speaker's own visible state only.
+func _condition_word(owner: String) -> String:
+    var c: Dictionary=conditions[owner]
+    if int(c.hydration)<35*LivingCampRules.SCALE: return "thirsty"
+    if int(c.energy)<35*LivingCampRules.SCALE: return "worn out"
+    if int(c.nutrition)<35*LivingCampRules.SCALE: return "hungry"
+    return ""
+
+## {source} for ask_source (TEMPLATE_CONTRACT rev 2). Empty when the listener's
+## answer rests on their own evidence (always so in 5E: reads are firsthand).
+## Otherwise the teller who told the listener, named only if the asker has met
+## them, else "someone". Never the asker's own private knowledge.
+func _source_label(listener: String, asker: String, about: String, told: Dictionary) -> String:
+    if told.is_empty() or str(told.get("origin","")).begins_with("read:"): return ""
+    for claim: Dictionary in social_exchange.claims[listener]:
+        if claim.subject!=about: continue
+        var teller: String=claim.speaker
+        if teller==asker or teller==listener or not roster.has(teller): continue
+        var met: bool=not tribal_dynamics.pairs[asker].get(teller,{}).get("first",{}).is_empty()
+        return str(roster[teller].name) if met else "someone"
+    return ""
+
+## Engine-made subject label from the player's own facts only (UI_CONTRACT §2.2).
+func _subject_label(owner: String, kind: String, ref: String) -> String:
+    match kind:
+        "person":
+            return str(roster[ref].name) if roster.has(ref) else ""
+        "need":
+            return ref
+        "owned_claim":
+            for claim: Dictionary in social_exchange.claims[owner]:
+                if _ref(owner,int(claim.id))==ref: return str(roster[claim.subject].name)
+        "owned_memory":
+            for memory: Dictionary in social_state.owners[owner].memories:
+                if str(memory.id)!=ref: continue
+                var noun: String=["the gathering","the gathering","the materials","the water run","the water"][mini(int(memory.kind),4)]+" (day "+str(memory.day)+")"
+                if memory.subject==_live.get(owner,{}).get("partner",""): return noun
+                return str(roster[memory.subject].name)+" and "+noun
+    return ""
+
+func _choices(owner: String, options: Dictionary, follow: Array) -> Array:
+    var result := []
+    for intent: String in ConversationCatalog.INTENTS:
+        if not options.has(intent): continue
+        var row: Dictionary=ConversationCatalog.INTENTS[intent]
+        var subjects := []
+        if row.subject not in ["none","exchange"]:
+            for ref: Variant in options[intent]:
+                subjects.append({"ref":str(ref),"label":_subject_label(owner,row.subject,str(ref))})
+        result.append({"intent":intent,"label":str(ConversationLines.OPTION_LABELS.get(intent,intent)),"category":row.category,"follow_up":intent in follow,"subjects":subjects})
+    var order: Array=ConversationCatalog.CATEGORIES
+    result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+        if a.follow_up!=b.follow_up: return a.follow_up
+        if a.category!=b.category: return order.find(a.category)<order.find(b.category)
+        return ConversationCatalog.INTENTS.keys().find(a.intent)<ConversationCatalog.INTENTS.keys().find(b.intent))
+    return result
+
+## Opaque, stable, owner-scoped token for a host-issued id. Global sequence numbers
+## would reveal how much happened elsewhere (cf. 5C owner-local memory ids).
+func _ref(owner: String, id: int) -> String:
+    return (str(rng.seed)+":ref:"+owner+":"+str(id)).sha256_text().substr(0,16)
+
+## Owner-scoped conversation projection for the human (UI contract source).
+func conversation_view(principal: String, include_knowledge := true) -> Dictionary:
+    var actor := contestant_for(principal)
+    if actor.is_empty() or ruleset_version<9: return {}
+    var result := {"active":false,"phase":phase_context()}
+    var live: Dictionary=_live.get(actor,{})
+    if not live.is_empty():
+        var options := conversation_options(actor,live.partner)
+        var follow := []
+        if not live.transcript.is_empty():
+            for next: String in ConversationCatalog.INTENTS[live.transcript.back().intent].get("follow_ups",[]) if ConversationCatalog.INTENTS.has(live.transcript.back().intent) else []:
+                if options.has(next): follow.append(next)
+        result.merge({"active":true,"exchange":_ref(actor,int(live.id)),"with":live.partner,"step":live.beats,"privacy":live.privacy,
+            "beats_left":maxi(0,ConversationTuning.MAX_PLAYER_BEATS-int(live.beats)),"options":options,"follow_ups":follow,
+            "transcript":live.transcript.duplicate(true),"exits":ConversationCatalog.EXITS,"choices":_choices(actor,options,follow),
+            "nearby":not _audience(actor,live.partner).is_empty()},true)
+        if not str(live.get("request","")).is_empty():
+            result["request"]={"category":str(live.request),"answers":ConversationTuning.REQUEST_ANSWERS.duplicate(),"exchange":_ref(actor,int(live.id))}
+        # Rev 4.1: the player's own agreement as helper with this partner (5D
+        # record, helper's view), so a chip can update mid-talk.
+        var deal: Dictionary=tribal_dynamics.agreements.get(actor,{})
+        if not deal.is_empty() and deal.requester==live.partner:
+            result["agreement"]={"with":live.partner,"category":str(deal.category),"status":str(deal.status)}
+    elif _closed.has(actor):
+        result["closed"]=_closed[actor].duplicate()
+    var invitation: Dictionary=social_exchange.invitations.get(actor,{})
+    if not invitation.is_empty():
+        result["invitation"]={"token":_ref(actor,int(invitation.tok)),"from":invitation.from,"label":_invite_text(actor,invitation),
+            "progress":clampf(1.0-float(invitation.left)/ConversationTuning.INVITATION_LAPSE_TICKS,0,1),"remaining_ticks":int(invitation.left)}
+    elif _invite_closed.has(actor):
+        result["invitation_closed"]=_invite_closed[actor].duplicate()
+    var partner: String=str(live.get("partner",invitation.get("from","")))
+    if not partner.is_empty(): result["familiarity"]=_familiarity(actor,partner)
+    result["knowledge"]=SocialExchange.projection(social_exchange,actor) if include_knowledge else {"history":[],"claims":[],"sightings":[],"expectations":[]}
+    for list: Array in result.knowledge.values():
+        for row: Dictionary in list: row.id=_ref(actor,int(row.id))
+    return result
+
+# ------------------------------------------------------- Phase 5E M3 (v9) ---
+
+## Semantic boundary (activity completion, SPEC §5.2): continue a held intention's
+## bounded search, or evaluate a new one. Never per frame, never all-pairs.
+func _initiative_boundary(npc: String) -> void:
+    var held: Dictionary=social_exchange.intentions.get(npc,{})
+    if not held.is_empty():
+        if held.st=="seek":
+            held.n=int(held.n)+1
+            if int(held.n)>ConversationTuning.SEEK_ATTEMPTS: _drop_intention(npc)
+            else: _intention_try(npc)
+        return
+    var chosen := SocialInitiative.evaluate(self,npc)
+    if chosen.is_empty(): return
+    social_exchange.intentions[npc]=chosen
+    _intention_try(npc)
+
+func _drop_intention(npc: String) -> void:
+    social_exchange.intentions.erase(npc)
+
+## Every 8 ticks: intentions whose target is now actually present proceed; stale
+## ones lapse at their window or at dawn (no exchange persists across dawn).
+func _intentions_step() -> void:
+    for npc: String in social_exchange.intentions.keys():
+        var row: Dictionary=social_exchange.intentions[npc]
+        if row.st=="invited": continue
+        var start: int=int(row.r) if row.st=="later" else int(row.at)
+        if int(row.day)!=day() or tick-start>ConversationTuning.SEEK_TICKS:
+            _drop_intention(npc)
+            continue
+        if row.st=="later" and tick<int(row.r): continue
+        _intention_try(npc)
+
+## Arrival is actual co-presence (NI3): a destination is never presence. An NPC
+## target hears the opener at once; a human target gets a consent card (CP1).
+func _intention_try(npc: String) -> bool:
+    var row: Dictionary=social_exchange.intentions[npc]
+    var target: String=row.to
+    if not SocialInitiative.available(self,npc) or not SocialInitiative.available(self,target) or not _direct_presence(npc,target): return false
+    if roster[target].controller=="human":
+        var recalled := 0 if row.m in ["practical","thank_request","check_request"] else SocialInitiative.callback(self,npc,target)
+        var family: String="_invite_callback" if recalled>0 else "_invite_"+str(row.m)
+        var view := knowledge_view(npc,target,"check_in","",{"privacy":"open","beats":0,"reads":0,"source_withheld":false})
+        var line := ConversationTemplates.pick(family,"engage",SocialExchange.style(view.ratings),SocialExchange.band(view),SocialExchange.roll(str(rng.seed),npc+":"+target+":"+str(tick)+":invite"))
+        social_exchange.invitations[target]={"tok":SocialExchange.issue(social_exchange),"from":npc,"m":row.m,"ev":row.ev,"s":row.s,"at":tick,
+            "left":ConversationTuning.INVITATION_LAPSE_TICKS,"line":"" if line.is_empty() else str(line.set)+":"+str(line.variant),"day":day(),"c":recalled}
+        _invite_closed.erase(target)
+        # The NPC has walked up and waits for the answer instead of wandering off.
+        var mine: Dictionary=camps[roster[npc].location].people[npc]
+        if mine.stage=="occupied": mine.deadline=maxi(int(mine.deadline),tick+ConversationTuning.INVITATION_LAPSE_TICKS)
+        row.st="invited"
+        revision+=1
+        return true
+    # At most one NPC-NPC exchange resolves per tick (spike control); a second
+    # one simply waits for the next presence check.
+    if row.m!="practical" and _npc_talk_at==tick: return false
+    if row.m=="practical": practical_request(npc,target,str(row.s))
+    else:
+        _npc_talk_at=tick
+        _npc_exchange(npc,target,row)
+    SocialInitiative.note(self,npc,target,row.m,"exchange",row.ev)
+    social_exchange.intentions.erase(npc)
+    revision+=1
+    return true
+
+## NPC↔NPC exchange (CM5, NI8): 2-4 beats resolved through the same resolver at
+## one tick, alternating speakers; each reply is a natural follow-up offered from
+## the replying NPC's own facts. Nothing persists across ticks or dawn.
+func _npc_exchange(a: String, b: String, intention: Dictionary) -> int:
+    var intent: String=ConversationTuning.MOTIVES[intention.m].intent
+    var live := {"id":SocialExchange.issue(social_exchange),"partner":b,"beats":0,"reads":0,"content":false,"source_withheld":false,
+        "privacy":str(ConversationCatalog.INTENTS[intent].privacy),"opened":tick,"transcript":[],"last":"","shared":"","seen":{},"span_until":-1,"span_decay":100}
+    var span: int=int(ConversationTuning.NPC_BEATS[1])-int(ConversationTuning.NPC_BEATS[0])+1
+    var total: int=int(ConversationTuning.NPC_BEATS[0])+SocialExchange.roll(str(rng.seed),a+":"+b+":"+str(tick)+":beats")%span
+    var speaker := a
+    var listener := b
+    var subject: String=intention.s
+    if intention.m=="check_request":
+        # Same once-per-agreement receipt as the player path (_open_invited).
+        SocialState._receipt_seen(social_state.owners[a].edges[b],_talk_key("check_request:"+subject))
+        subject=""
+    var offered := {}
+    for k in total:
+        live.partner=listener
+        var result := _resolve_beat(speaker,listener,intent,subject,live,offered)
+        if result.is_empty(): break
+        if ConversationCatalog.INTENTS[intent].privacy=="open" and live.privacy=="open": _bystanders(speaker,listener,live)
+        if result.response in ["leave","decline","busy"]: break
+        var options := conversation_options(listener,speaker)
+        offered=options
+        var nexts := []
+        for next: String in ConversationCatalog.INTENTS.get(result.intent,ConversationCatalog.INTENTS[intent]).follow_ups:
+            if options.has(next) and next not in ["spend_time","practical_request"]: nexts.append(next)
+        if nexts.is_empty(): break
+        var pick := SocialExchange.roll(str(rng.seed),a+":"+b+":"+str(live.opened)+":"+str(k))
+        intent=nexts[pick%nexts.size()]
+        subject=""
+        if not options[intent].is_empty(): subject=str(options[intent][pick%options[intent].size()])
+        var swap := speaker
+        speaker=listener
+        listener=swap
+    return int(live.beats)
+
+## Lapse (CP1): 80 co-present ticks, separation, a new busy action, or dawn. A
+## lapse counts as Later and is never worse. In Held the clock does not run
+## while a card is pending (LocalGameSession), so nothing lapses.
+func _invitations_tick() -> void:
+    for human: String in social_exchange.invitations.keys():
+        var row: Dictionary=social_exchange.invitations[human]
+        var camp: CampSimulation=camps[roster[human].location]
+        var busy: bool=camp.conversations.has(human) or camp.conversations.values().has(human) or _live.has(human) or unavailable.has(human) or not _practical_safe(human)
+        if int(row.day)!=day() or busy or not _direct_presence(row.from,human):
+            # Dawn and an NPC-caused separation are not the player's put-off.
+            _answer_invitation(human,"lapse","dawn" if int(row.day)!=day() else "busy" if busy else "separated","unknown" if int(row.day)!=day() else "player" if busy else _separation_by(human,row.from,false))
+            revision+=1
+            continue
+        row.left=int(row.left)-1
+        if int(row.left)<=0:
+            _answer_invitation(human,"lapse","timeout","player")
+            revision+=1
+
+## Applies one answer (accept, later, brush_off) or a lapse. CC7 costs land on
+## the NPC's edge toward the human; Later/lapse are free the first time per NPC
+## per day; Brush off costs more and ends that motive for the day.
+func _answer_invitation(human: String, answer: String, reason := "answered", by := "player") -> Dictionary:
+    var row: Dictionary=social_exchange.invitations[human]
+    var npc: String=row.from
+    var motive: String=row.m
+    social_exchange.invitations.erase(human)
+    _invite_closed[human]={"from":npc,"status":"lapsed" if answer=="lapse" else answer,"reason":reason,"by":by}
+    if answer=="lapse" and by!="player":
+        # Not the player's doing: no put-off recorded, no cost; the NPC drops it.
+        social_exchange.intentions.erase(npc)
+        return {"type":"invitation_closed","with":npc,"status":"lapsed","reason":reason,"by":by}
+    var key := _talk_key(str(row.tok)+":"+answer)
+    var location: String=roster[npc].location
+    match answer:
+        "accept":
+            SocialInitiative.note(self,npc,human,motive,"accept",row.ev)
+            social_exchange.intentions.erase(npc)
+            _invite_closed.erase(human)
+            return _open_invited(human,npc,row)
+        "brush_off":
+            SocialInitiative.note(self,npc,human,motive,"brush_off",row.ev)
+            _remember(npc,human,5,key,tick,day(),location,"participant",0,"",0,"_rebuff",0,_weighted_delta(npc,ConversationTuning.BRUSH_OFF_COST,100))
+            social_exchange.intentions.erase(npc)
+        _:
+            var retried := false
+            for done: Dictionary in social_exchange.recent.get(npc,[]):
+                if done.to==human and done.m==motive and done.a in ["later","lapse"] and int(done.day)==day(): retried=true
+            if retried:
+                SocialInitiative.note(self,npc,human,motive,"retry_later",row.ev)
+                _remember(npc,human,5,key,tick,day(),location,"participant",0,"",0,"_deferred",0,_weighted_delta(npc,ConversationTuning.LATER_RETRY_COST,100))
+                social_exchange.intentions.erase(npc)
+            else:
+                SocialInitiative.note(self,npc,human,motive,answer,row.ev)
+                var intention: Dictionary=social_exchange.intentions.get(npc,{})
+                if not intention.is_empty():
+                    intention.st="later"
+                    intention.r=tick+ConversationTuning.LATER_RETRY_TICKS
+    return {"type":"invitation_closed","with":npc,"status":"lapsed" if answer=="lapse" else answer,"reason":reason,"by":by}
+
+## Talk now: opens through the normal consent path (same interrupts as
+## talk.begin). The opener lands as an explicit, consented beat.
+func _open_invited(human: String, npc: String, row: Dictionary) -> Dictionary:
+    var camp: CampSimulation=camps[roster[human].location]
+    if ruleset_version>=5:
+        for id: String in [human,npc]:
+            CampGathering.cancel(gathering_state,id)
+            gathering_state.routes.erase(id)
+    _hold_talk_anchors(human,npc)
+    camp.interrupt(human,tick)
+    camp.interrupt(npc,tick)
+    camp.conversations[human]=npc
+    var intent: String=ConversationTuning.MOTIVES[row.m].intent
+    var text := _invite_text(human,row)
+    # AS15: a callback opener continues the earlier topic, so its follow-ups are offered.
+    var shown: String=str(_callback_row(row).get("intent",intent))
+    _live[human]={"id":SocialExchange.issue(social_exchange),"partner":npc,"beats":0,"reads":0,"content":false,"source_withheld":false,"privacy":str(ConversationCatalog.INTENTS[intent].privacy),
+        "opened":tick,"transcript":[{"speaker":npc,"intent":shown,"response":"engage","text":text}],"last":"","shared":"","seen":{},"span_until":-1,"span_decay":100}
+    _closed.erase(human)
+    _mark_origin(human,npc)
+    var live: Dictionary=_live[human]
+    # SPEC 3.1/CC7: the NPC's request is open until the player takes a beat.
+    if row.m=="practical": live["request"]=str(row.s)
+    var catalog_row: Dictionary=ConversationCatalog.INTENTS[intent]
+    var pair: Array=catalog_row.effects.get("engage",[ConversationCatalog.Z,ConversationCatalog.Z])
+    var memory := {}
+    for m: Dictionary in social_state.owners[npc].memories:
+        if row.m!="check_request" and str(m.id)==str(row.s): memory=m
+    var about: String=str(memory.get("subject",""))
+    var key := _talk_key(intent+":"+str(memory.key)) if catalog_row.resolver=="grounded" and not memory.is_empty() else _talk_key("check_request:"+str(row.s)) if row.m=="check_request" else _talk_key(str(live.id)+":open")
+    var location: String=roster[human].location
+    _remember(human,npc,5,key,tick,day(),location,"participant",0,"",0,intent,0,_weighted_delta(human,pair[0],100))
+    _remember(npc,human,5,key,tick,day(),location,"participant",0,"",0,intent,0,_weighted_delta(npc,pair[1],100))
+    if intent=="share_observation" and not memory.is_empty():
+        var trust := int(social_state.owners[human].edges[npc].scores[1])
+        var confidence := SocialState.recency(memory,day())*(400+trust*600/1000)/1000*ConversationTuning.TOLD_PERMILLE/1000
+        var told := _claim(human,npc,about,"work_seen" if int(memory.kind)<=1 else "help_seen",str(memory.key),int(memory.kind),"",confidence)
+        if not told.is_empty(): _hearsay(human,about,int(memory.kind),int(told.confidence))
+        live.content=true
+    for owner: String in [human,npc]:
+        _record(owner,npc if owner==human else human,npc,live,intent,"engage",about,{},ConversationCatalog.retention(intent,"engage"))
+    if catalog_row.privacy=="open": _bystanders(npc,human,live)
+    return {"type":"conversation_opened","with":npc,"exchange":_ref(human,int(live.id)),"step":0,"reply":text,"recall":false,"invited":true}
+
+## The opener as the human sees it: engine-picked line, slots from the NPC's own
+## facts and public names only. Never the motive id.
+func _invite_text(_human: String, row: Dictionary) -> String:
+    var parts: PackedStringArray=str(row.line).split(":")
+    if parts.size()!=2: return ""
+    var params := {"condition":_condition_word(row.from),"need":_request_need(row)}
+    for m: Dictionary in social_state.owners[row.from].memories:
+        if str(m.id)==str(row.s) and roster.has(m.subject): params["subject"]=roster[m.subject].name
+    var earlier := _callback_row(row)
+    if not earlier.is_empty():
+        params["topic"]=str(ConversationLines.OPTION_LABELS[earlier.intent]).replace("{subject}",roster[earlier.about].name if roster.has(earlier.about) else "that")
+    return ConversationTemplates.render({"intent":"_invite_callback" if int(row.get("c",0))>0 else "_invite_"+str(row.m),"response":"engage","set":parts[0],"variant":int(parts[1])},params)
+
+## The NPC's own history row an invitation calls back to (AS15), or {}.
+func _callback_row(row: Dictionary) -> Dictionary:
+    if int(row.get("c",0))<=0: return {}
+    for earlier: Dictionary in social_exchange.history[row.from]:
+        if int(earlier.id)==int(row.c): return earlier
+    return {}
+
+## Relationship chip (UI_CONTRACT §5): the player's own facts only.
+func _familiarity(owner: String, other: String) -> String:
+    var exchanges := {}
+    for row: Dictionary in social_exchange.history[owner]:
+        if row.with==other: exchanges[row.x]=true
+    if exchanges.size()>=3: return "familiar"
+    if not exchanges.is_empty() or not tribal_dynamics.pairs[owner].get(other,{}).get("first",{}).is_empty(): return "met"
+    return "new"
+
+## CC7: the player ends or walks away while an NPC's request is still unanswered
+## (no player beat yet): [-2,0,0,0] on the NPC's edge, once per pair per day; the
+## need stays unresolved and no refusal is recorded (no phantom 5D attempt). An
+## NPC that left its own spot is not walked out on.
+func _walkout(human: String) -> void:
+    var live: Dictionary=_live.get(human,{})
+    if str(live.get("request","")).is_empty() or int(live.beats)>0: return
+    var npc: String=live.partner
+    _remember(npc,human,5,_talk_key(str(live.id)+":walkout"),tick,day(),roster[npc].location,"participant",0,"",0,"_walkout",0,_weighted_delta(npc,ConversationTuning.WALKOUT_COST,100))
+
+## Public test seam (UI_CONTRACT §7): an NPC that can see the player offers an
+## approach card now, through the same rules as natural initiative. Tests only;
+## never called by game code. Returns false when the rules refuse (busy, swimming,
+## another card pending, not present).
+func offer_invitation_for_test(npc: String, motive := "get_acquainted") -> bool:
+    var human := contestant_for(player_id)
+    if ruleset_version<9 or human.is_empty() or not roster.has(npc) or roster[npc].controller!="ai" or not ConversationTuning.MOTIVES.has(motive) or social_exchange.intentions.has(npc): return false
+    social_exchange.intentions[npc]={"m":motive,"to":human,"st":"seek","ev":"t"+str(tick),"s":"","at":tick,"n":0,"r":-1,"day":day()}
+    if _intention_try(npc): return true
+    social_exchange.intentions.erase(npc)
+    return false
+
+## {need} for request-related lines: the category word, from the requester's own
+## request or its own agreement / witnessed memory.
+func _request_need(row: Dictionary) -> String:
+    match str(row.get("m","")):
+        "practical": return str(row.s)
+        "check_request":
+            for record: Dictionary in tribal_dynamics.agreements.values():
+                if str(record.id)==str(row.s) and record.requester==row.from: return str(record.category)
+        "thank_request":
+            for m: Dictionary in social_state.owners[row.from].memories:
+                if str(m.id)==str(row.s): return "materials" if int(m.kind)==2 else "water"
+    return ""
+
+## The player's answer to an open NPC practical request. agree: the same gates as
+## 5D practical_request (busy, daily accepted cap, issue limit, safe) minus the AI
+## willingness roll, because the player has consented; then TribalDynamics.accept
+## (its effects are the only consequence). decline: the 5D declined attempt, no
+## cost. defer: nothing recorded, no cost. The request closes either way, so
+## CC7 walk-out no longer applies.
+func _answer_request(human: String, npc: String, answer: String, live: Dictionary) -> Dictionary:
+    var category: String=str(live.request)
+    var key := npc+":"+human+":"+category
+    var outcome: String={"agree":"agreed","decline":"declined","defer":"deferred"}[answer]
+    if answer=="agree":
+        var capped := false
+        for actor: String in [npc,human]:
+            var accepted: Array=tribal_dynamics.accepted.get(actor,[day(),0])
+            if accepted[0]==day() and accepted[1]>=2: capped=true
+        if capped or int(tribal_dynamics.issued)>=SocialState.LIMIT or TribalDynamics.busy(tribal_dynamics,npc,tick) or TribalDynamics.busy(tribal_dynamics,human,tick) or not _practical_safe(npc) or not _practical_safe(human) or int(tribal_dynamics.attempts.get(key,{}).get("day",0))==day() \
+                or not _feasible_now(human,category):
+            # Revalidated like the 5D request path: an obsolete or infeasible ask
+            # (the need is gone, no useful work) resolves naturally, no agreement.
+            outcome="unable"
+        else:
+            tribal_dynamics.attempts[key]={"tick":tick,"day":day(),"response":"accepted"}
+            TribalDynamics.accept(tribal_dynamics,social_state,npc,human,category,tick,day())
+    elif answer=="decline" and int(tribal_dynamics.attempts.get(key,{}).get("day",0))!=day():
+        tribal_dynamics.attempts[key]={"tick":tick,"day":day(),"response":"declined"}
+    live.erase("request")
+    var family: String="_request_"+outcome
+    var view := knowledge_view(npc,human,"check_in","",live)
+    var line := ConversationTemplates.pick(family,"engage",SocialExchange.style(view.ratings),SocialExchange.band(view),SocialExchange.roll(str(rng.seed),npc+":"+human+":"+str(live.opened)+":request"))
+    var text := "" if line.is_empty() else ConversationTemplates.render(line,{"condition":_condition_word(npc),"need":category})
+    live.transcript.append({"speaker":npc,"intent":"practical_request","response":"engage" if outcome=="agreed" else "decline" if outcome=="declined" else "busy","text":text})
+    var event := {"type":"request_answered","with":npc,"exchange":_ref(human,int(live.id)),"answer":answer,"outcome":outcome,"category":category,"reply":text}
+    if outcome=="agreed": event["deadline_ticks"]=int(tribal_dynamics.agreements[human].deadline)-tick
+    return event
+
+## Abstract camps only: remember where each side stood when a talk opened (never saved;
+## a reload releases the talk anyway).
+func _hold_talk_anchors(a: String, b: String) -> void:
+    if social_physical_locations.has(roster[a].location): return
+    for actor: String in [a,b]:
+        var anchor := _social_occupied_anchor(actor)
+        if not anchor.is_empty(): _talk_anchor[actor]=anchor

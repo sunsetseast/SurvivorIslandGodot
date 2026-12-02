@@ -2,6 +2,11 @@ name: Godot Tonsai Camp
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      v9_test_pathway:
+        description: 'Owner v9 test preview (artifact only; open with ?v9test=1)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +40,8 @@ jobs:
         run: bash ci/test-simulation.sh
       - name: Assemble, bake and test Tonsai
         run: bash ci/build-tonsai.sh
+        env:
+          SURVIVOR_V9_TEST_PATHWAY: ${{ github.event_name == 'workflow_dispatch' && inputs.v9_test_pathway && '1' || '0' }}
       - name: Build the dedicated Docker image
         run: docker build --file server/Dockerfile --tag survivor-island-dedicated:ci .
       - name: Install Chromium headless shell
@@ -54,7 +61,7 @@ jobs:
         run: python3 tools/tonsai/package_preview.py build/tonsai build/tonsai-preview "$(git rev-parse HEAD)"
       - uses: actions/upload-artifact@v4
         with:
-          name: survivor-island-tonsai-static-preview
+          name: survivor-island-tonsai-static-preview${{ github.event_name == 'workflow_dispatch' && inputs.v9_test_pathway && '-v9test' || '' }}
           path: build/tonsai-preview/
           if-no-files-found: error
           retention-days: 14

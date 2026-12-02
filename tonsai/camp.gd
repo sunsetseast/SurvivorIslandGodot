@@ -84,6 +84,8 @@ func _ready() -> void:
     layer.add_child(hud)
     if profile != null:
         hud.apply_preferences()
+    if conversation_v9():
+        _install_conversation_ui()
     if OS.has_feature("web"):
         _bridge = JavaScriptBridge.get_interface("window")
         _review = bool(JavaScriptBridge.eval("new URLSearchParams(location.search).has('review')"))
@@ -213,6 +215,82 @@ func _valid_point(point: Vector3) -> bool:
     return Geometry2D.is_point_in_polygon(Vector2(point.x, point.z), _territory) \
         and point.y >= site.height(point.x, point.z) - .35
 
+## v9 test pathway only (OD4): hosts the UI-owned panel and controller under the
+## HUD. v1-v8 never install them and keep the developer dialog unchanged.
+func _install_conversation_ui() -> void:
+    var panel := ConversationPanel.new()
+    panel.name_resolver = func(id: String) -> String:
+        for npc in inhabitants:
+            if npc.contestant == id: return npc.display_name
+        return ""
+    hud.add_child(panel)
+    # M3 approach card (UI_CONTRACT §5): built here, laid out by the HUD hookup.
+    var card := ConversationApproachCard.new()
+    hud.add_child(card)
+    var controller := ConversationController.new()
+    hud.add_child(controller)
+    controller.setup(self, session, panel, card)
+    hud.conversation = controller
+    hud.conversation_panel = panel
+    hud.conversation_card = card
+    controller.apply_clock_preference(str(profile.preferences.get("conversation_clock", ConversationTuning.DEFAULT_CLOCK_MODE)) if profile != null else ConversationTuning.DEFAULT_CLOCK_MODE)
+    controller.clock_preference_changed.connect(func(mode: String) -> void: remember_preference("conversation_clock", mode))
+    hud._layout()
+
+## v1-v8 dialogue pauses the world and locks the player. v9 does neither (OD1,
+## OD8): the world runs at the session's clock mode and walking away ends it.
+func conversation_v9() -> bool:
+    return local_host != null and local_host.ruleset_version() >= 9
+
+func dialogue_holds() -> bool:
+    return is_instance_valid(partner) and not conversation_v9()
+
+## UI_CONTRACT §2.1 read surface; {} outside the v9 local pathway.
+func conversation_view() -> Dictionary:
+    return local_host.conversation_view() if conversation_v9() else {}
+
+## UI_CONTRACT §3: one beat, fenced by the exchange token and step.
+func conversation_act(intent: String, ref := "") -> Dictionary:
+    var view := conversation_view()
+    if not view.get("active", false):
+        return {"ok":false, "reason":"invalid_conversation_action"}
+    var result := session.submit({"id": GameStateData.new_id(), "actor": session.view(LOCATION).controlled, "kind": "talk.act",
+        "target": view.with, "exchange": view.exchange, "step": view.step, "intent": intent, "subject": ref})
+    if not result.get("ok", false) and result.get("reason") == "left":
+        _apply_talk_result({"ok":true, "event":{"type":"conversation_closed", "with":view.with}})
+    return result
+
+## UI_CONTRACT §5: answers the pending approach card with accept, later or
+## brush_off. Accept opens the conversation through the normal result path.
+func answer_invitation(token: String, answer: String) -> Dictionary:
+    var invitation: Dictionary = conversation_view().get("invitation", {})
+    if invitation.is_empty() or invitation.get("token") != token:
+        return {"ok":false, "reason":"stale"}
+    return session.submit({"id": GameStateData.new_id(), "actor": session.view(LOCATION).controlled, "kind": "talk.answer",
+        "target": invitation.from, "token": token, "answer": answer})
+
+## UI_CONTRACT §5.3: the player's answer to the NPC's open practical request in
+## the current conversation (`agree`, `decline` or `defer`). Refused as stale when
+## no request is open or the exchange token is not the current one.
+func answer_request(exchange: String, answer: String) -> Dictionary:
+    var view := conversation_view()
+    if view.get("request", {}).is_empty() or view.get("exchange") != exchange:
+        return {"ok":false, "reason":"stale"}
+    return session.submit({"id": GameStateData.new_id(), "actor": session.view(LOCATION).controlled, "kind": "talk.request",
+        "target": view.with, "exchange": exchange, "answer": answer})
+
+## UI_CONTRACT §5 distance cue: the conversation partner's (or the inviting
+## NPC's) rendered distance from the player divided by REACH; 1.0 at separation.
+## From positions the player can see; not part of the simulation view.
+func conversation_distance() -> float:
+    var view := conversation_view()
+    var other := str(view.get("with", view.get("invitation", {}).get("from", "")))
+    if other.is_empty(): return 0.0
+    for npc in inhabitants:
+        if npc.contestant == other:
+            return clampf(player.global_position.distance_to(npc.global_position) / SeasonSimulation.REACH, 0.0, 1.0)
+    return 1.0
+
 func _talk_action(kind: String, target: String, topic := "") -> Dictionary:
     return session.submit({"id": GameStateData.new_id(), "actor": session.view(LOCATION).controlled,
         "kind": kind, "target": target, "topic": topic})
@@ -268,15 +346,25 @@ func _apply_talk_result(result: Dictionary) -> void:
             for npc in inhabitants:
                 if npc.contestant == event.with:
                     partner = npc
-                    hud.touch.cancel()
-                    player.locked = true
+                    if not conversation_v9():
+                        # v1-v8 only: dialogue takes the touch and locks the player.
+                        hud.touch.cancel()
+                        player.locked = true
                     partner.interrupt(player)
                     if remote != null:
                         partner.talking_to = null
-                    hud.show_dialog(partner.display_name)
+                    if hud.conversation != null:
+                        hud.conversation.refresh()
+                    else:
+                        hud.show_dialog(partner.display_name)
                     break
         "practical_reply":
             hud.reply.text=event.reply
+        "conversation_beat":
+            player.presentation.select(&"Talk")
+            if hud.conversation != null: hud.conversation.refresh()
+            if event.get("ended", false):
+                _apply_talk_result({"ok":true, "event":{"type":"conversation_closed", "with":event.with}})
         "conversation_reply":
             player.presentation.select(&"Talk")
             hud.reply.text = event.reply
@@ -284,9 +372,12 @@ func _apply_talk_result(result: Dictionary) -> void:
             if is_instance_valid(partner):
                 partner.resume()
             partner = null
-            player.locked = false
             player.presentation.select(&"Idle")
-            hud.hide_dialog()
+            if hud.conversation != null:
+                hud.conversation.refresh()
+            else:
+                player.locked = false
+                hud.hide_dialog()
 
 func set_economy(enabled: bool) -> void:
     economical = enabled
@@ -297,6 +388,9 @@ func _physics_process(delta: float) -> void:
     if not loaded:
         return
     if local_host != null:
+        # SPEC 5.3 anti-intrusion: the scene's swim/dive state reaches the sim
+        # before it ticks, so no NPC approaches a swimming player.
+        local_host.observe_player_unavailable("swimming" if player.swimming() or player.dive_requested else "")
         var activity := local_host.controlled_activity()
         if not activity.is_empty():
             var current_site := str(activity.activity)
@@ -306,9 +400,13 @@ func _physics_process(delta: float) -> void:
                 if not destinations.has(StringName(site)) or player.position.distance_to(destinations[StringName(site)]) > SeasonSimulation.REACH:
                     living_action("camp.stop", site)
         if _standalone:
-            local_host.set_paused(is_instance_valid(partner),is_instance_valid(partner))
+            local_host.set_paused(dialogue_holds(),dialogue_holds())
             local_host.step(delta)
-    if is_instance_valid(partner) and (remote == null or remote.active):
+        # v9: the engine may close the exchange on its own (separation, wrap-up).
+        if is_instance_valid(partner) and conversation_v9() and not local_host.in_conversation():
+            _apply_talk_result({"ok":true, "event":{"type":"conversation_closed", "with":partner.contestant}})
+    # v9 never steers a walking player toward the partner (OD8: no movement lock).
+    if is_instance_valid(partner) and (remote == null or remote.active) and (not conversation_v9() or player.get_real_velocity().length() < .1):
         player.face_point(partner.global_position, delta)
 
 func _process(delta: float) -> void:
@@ -456,7 +554,10 @@ func _dynamics_witness(owner: String, actor: String, location: String, mode: Str
     var subject := _social_avatar(actor)
     if not is_instance_valid(observer) or not is_instance_valid(subject) or not observer.is_inside_tree() or not subject.is_inside_tree() or observer.swimming() or subject.swimming(): return false
     var offset := subject.global_position-observer.global_position
-    if offset.length()>(3.0 if mode=="encounter" else SeasonSimulation.REACH): return false
+    # M3 initiative: "nearby" is the candidate-pool radius, "sight" the range at
+    # which an NPC can see where someone is when it decides to seek them.
+    var limit: float={"encounter":3.0,"nearby":ConversationTuning.NEARBY_METERS,"sight":ConversationTuning.SIGHT_METERS}.get(mode,SeasonSimulation.REACH)
+    if offset.length()>limit: return false
     var locked_talk: bool=is_instance_valid(partner) and ((observer==player and subject==partner) or (subject==player and observer==partner))
     if offset.length()>1.5 and not (mode=="direct" and locked_talk):
         if Vector3(sin(observer.travel_heading),0,cos(observer.travel_heading)).dot(Vector3(offset.x,0,offset.z).normalized())<cos(deg_to_rad(70)): return false

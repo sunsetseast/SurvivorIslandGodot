@@ -1,0 +1,225 @@
+class_name ConversationApproachCard
+extends PanelContainer
+## C5 NPC approach card, inline and non-modal, in the same dock as the panel.
+## Built against the planned M3 shape (UI_CONTRACT 5):
+## conversation_view().invitation = {token, from, label, progress, remaining_ticks};
+## answers are accept, later and brush_off. The card emits `answered`; it never
+## submits anything itself. The controller only uses it when the view carries
+## an invitation, so nothing depends on the M3 fields existing yet.
+
+signal answered(token: String, answer: String)
+signal dismissed
+
+## Exactly three answers (studio decision, UI_CONTRACT 5): accept, later and
+## brush_off. brush_off sits behind a gap and divider with a quieter fill so it
+## is never the nearest-thumb default. There is no overflow and no fourth answer.
+const ACTIONS := [
+    {"answer": "accept", "text": "Talk now"},
+    {"answer": "later", "text": "Give me a minute"},
+    {"answer": "brush_off", "text": "Not right now", "quiet": true},
+]
+var token_value := ""
+var from_id := ""
+var state := "hidden"
+var reduced_motion := false
+var armed_at_msec := 0
+
+var token := ConversationGlyph.new("token", 56)
+var name_label := Label.new()
+var opener := Label.new()
+var action_row := HBoxContainer.new()
+var lapse := ConversationLapseBar.new()
+var chip := ConversationChip.new()
+## Partner distance as a fraction of reach; negative = unknown.
+var distance := -1.0
+var familiarity := ""
+var held := false
+var buttons: Array[Button] = []
+var _note_since := 0
+var _safe := Rect2()
+var _viewport := Vector2.ZERO
+
+func _init() -> void:
+    add_theme_stylebox_override("panel", ConversationStyle.panel(ConversationStyle.CARD_FILL))
+    mouse_filter = MOUSE_FILTER_STOP
+    visible = false
+    set_process(false)
+    var root := VBoxContainer.new()
+    root.add_theme_constant_override("separation", ConversationStyle.GAP)
+    root.mouse_filter = MOUSE_FILTER_IGNORE
+    add_child(root)
+    var header := HBoxContainer.new()
+    header.add_theme_constant_override("separation", 12)
+    header.mouse_filter = MOUSE_FILTER_IGNORE
+    root.add_child(header)
+    header.add_child(token)
+    name_label.add_theme_font_override("font", ConversationStyle.speaker_font())
+    name_label.add_theme_font_size_override("font_size", 30)
+    name_label.add_theme_color_override("font_color", Color.WHITE)
+    name_label.add_theme_constant_override("outline_size", 2)
+    name_label.add_theme_color_override("font_outline_color", Color.BLACK)
+    name_label.size_flags_horizontal = SIZE_EXPAND_FILL
+    name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    name_label.mouse_filter = MOUSE_FILTER_IGNORE
+    header.add_child(name_label)
+    chip.allow_shrink()
+    chip.size_flags_horizontal = SIZE_SHRINK_END
+    header.add_child(chip)
+    ConversationStyle.style_label(opener, ConversationStyle.OPENER, Color.WHITE, 2)
+    opener.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    opener.max_lines_visible = 2
+    opener.custom_minimum_size.y = 72
+    opener.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    root.add_child(opener)
+    action_row.add_theme_constant_override("separation", ConversationStyle.GAP)
+    action_row.mouse_filter = MOUSE_FILTER_IGNORE
+    root.add_child(action_row)
+    root.add_child(lapse)
+    for action: Dictionary in ACTIONS:
+        if action.get("quiet", false):
+            var gap := Control.new()
+            gap.custom_minimum_size.x = 8
+            gap.mouse_filter = MOUSE_FILTER_IGNORE
+            action_row.add_child(gap)
+            var divider := ColorRect.new()
+            divider.color = ConversationStyle.BORDER
+            divider.custom_minimum_size = Vector2(2, ConversationStyle.TOUCH_MIN)
+            divider.mouse_filter = MOUSE_FILTER_IGNORE
+            action_row.add_child(divider)
+        action_row.add_child(_make_button(action))
+
+func _draw() -> void:
+    ConversationStyle.draw_frame(self, Rect2(Vector2.ZERO, size))
+
+func _make_button(action: Dictionary) -> Button:
+    var button := Button.new()
+    var quiet: bool = action.get("quiet", false)
+    ConversationStyle.style_button(button, "quiet" if quiet else "wood", ConversationStyle.OPENER)
+    button.text = str(action.text)
+    button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    button.size_flags_horizontal = SIZE_EXPAND_FILL
+    button.size_flags_stretch_ratio = .8 if quiet else 1.0
+    button.custom_minimum_size = Vector2(150 if quiet else 200, ConversationStyle.TOUCH_MIN)
+    button.set_meta("answer", str(action.answer))
+    button.pressed.connect(_on_answer.bind(button))
+    buttons.append(button)
+    return button
+
+## Shows an invitation of the reserved shape {token, from, label}. `display_name`
+## comes from the public roster; `label` is the engine's opener line.
+func show_invitation(invitation: Dictionary, display_name: String, is_held := false, familiarity_word := "") -> void:
+    if invitation.is_empty():
+        hide_card()
+        return
+    var new_token := str(invitation.get("token", ""))
+    held = is_held
+    familiarity = familiarity_word
+    if state == "waiting" and new_token == token_value:
+        # Same invitation on a later poll: the lapse bar and cues move.
+        lapse.set_ratio(1.0 - clampf(float(invitation.get("progress", 0.0)), 0.0, 1.0), held)
+        _update_chip()
+        return
+    token_value = new_token
+    distance = -1.0
+    from_id = str(invitation.get("from", ""))
+    name_label.text = display_name
+    token.monogram = display_name.left(1).to_upper()
+    token.queue_redraw()
+    opener.text = str(invitation.get("label", ""))
+    action_row.show()
+    lapse.show()
+    lapse.set_ratio(1.0 - clampf(float(invitation.get("progress", 0.0)), 0.0, 1.0), held)
+    for button in buttons:
+        button.disabled = false
+    state = "waiting"
+    _update_chip()
+    visible = true
+    armed_at_msec = Time.get_ticks_msec() + ConversationStyle.ARMING_MS
+    _relayout()
+    if not reduced_motion and is_inside_tree():
+        modulate.a = 0.0
+        create_tween().tween_property(self, "modulate:a", 1.0, .18)
+
+## Partner distance (camp.conversation_distance) while the card is pending.
+func set_distance(value: float) -> void:
+    distance = value
+    _update_chip()
+
+## One chip, most urgent first: "Stay close", then the familiarity read. No numbers.
+func _update_chip() -> void:
+    if state != "waiting":
+        chip.hide()
+    elif distance >= ConversationPanel.STAY_CLOSE_AT:
+        chip.set_cue("winding", "Stay close")
+    elif ConversationStyle.FAMILIARITY.has(familiarity):
+        chip.set_cue("open", str(ConversationStyle.FAMILIARITY[familiarity]))
+    else:
+        chip.set_cue("", "")
+
+## Lapse bar (1 = fresh, 0 = lapsed), from the planned invitation.progress
+## (0 offered .. 1 lapsing). Never converted to seconds. Held shows a static bar.
+func set_lapse(ratio: float, held := false) -> void:
+    lapse.set_ratio(ratio, held)
+
+## "Name moved on" note for four seconds, then the card dismisses.
+func show_lapsed() -> void:
+    if state != "waiting":
+        return
+    state = "note"
+    opener.text = (name_label.text + " moved on") if not name_label.text.is_empty() else "They moved on"
+    chip.hide()
+    action_row.hide()
+    lapse.hide()
+    _note_since = Time.get_ticks_msec()
+    set_process(true)
+    _relayout()
+
+func hide_card() -> void:
+    if state == "hidden":
+        return
+    state = "hidden"
+    token_value = ""
+    set_process(false)
+    visible = false
+    dismissed.emit()
+
+func layout_in(safe: Rect2, viewport_size: Vector2) -> void:
+    _safe = safe
+    _viewport = viewport_size
+    _relayout()
+
+func _relayout() -> void:
+    if _viewport == Vector2.ZERO:
+        return
+    # `safe` arrives already inset by the host, as for the panel.
+    var right := _safe.end.x
+    var left_limit := maxf(_viewport.x * ConversationStyle.CLAIM_SPLIT, _safe.position.x)
+    var width := minf(ConversationStyle.DOCK_WIDTH, right - left_limit)
+    size = Vector2(width, 0)
+    var height := get_combined_minimum_size().y
+    size = Vector2(width, height)
+    position = Vector2(right - width, _safe.end.y - height)
+
+func _on_answer(button: Button) -> void:
+    if state != "waiting" or Time.get_ticks_msec() < armed_at_msec:
+        return
+    state = "answered"
+    chip.hide()
+    for other in buttons:
+        other.disabled = true
+    answered.emit(token_value, str(button.get_meta("answer")))
+    # The answer is out. An answered card leaves quietly; "moved on" is only for
+    # a card that closed without the player's answer.
+    if state == "answered":
+        hide_card()
+
+func press(answer: String) -> bool:
+    for button in buttons:
+        if button.get_meta("answer") == answer and button.is_visible_in_tree():
+            _on_answer(button)
+            return state == "answered"
+    return false
+
+func _process(_delta: float) -> void:
+    if state == "note" and Time.get_ticks_msec() - _note_since >= ConversationStyle.CLOSE_HOLD_MS:
+        hide_card()

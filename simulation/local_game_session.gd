@@ -11,6 +11,10 @@ var last_step_usec := 0
 var paused := false
 var practical_dialogue := false
 var gathering_guard := Callable() # Trusted physical adapter; never serialized.
+var _clock_mode: String = ConversationTuning.DEFAULT_CLOCK_MODE # player preference; never saved
+## True when this session shares its world with other players. Held stops world
+## time for everyone, so it is refused there (TM3).
+var shared_world := false
 
 func _init(simulation: SeasonSimulation, principal: String) -> void:
     _simulation = simulation
@@ -19,8 +23,23 @@ func _init(simulation: SeasonSimulation, principal: String) -> void:
 func submit(request: Dictionary) -> Dictionary:
     if paused and (str(request.get("kind", "")).begins_with("camp.") or str(request.get("kind", "")).begins_with("gather.")): return {"ok":false, "reason":"paused"}
     if paused and not practical_dialogue and request.get("kind")=="talk.practical": return {"ok":false,"reason":"paused"}
+    var before := _simulation.revision
     var result := _simulation.command(_principal, request, _talk_observation)
     _talk_observation = {}
+    # Held charges only a fresh, accepted beat: a replayed receipt leaves the
+    # revision unchanged and an invalid or stale command is not ok.
+    var fresh: bool = result.get("ok", false) and _simulation.revision != before
+    if fresh and request.get("kind") == "talk.request" and _simulation.ruleset_version >= 9 and _clock_mode == "held":
+        # A practical-request answer is one conversational beat (consistent with talk.act).
+        for i in int(ConversationTuning.CLOCK_MODES.held.charge):
+            _simulation.advance(_physical_location)
+    if fresh and request.get("kind") == "talk.act" and _simulation.ruleset_version >= 9 and _clock_mode == "held":
+        # Held (OD1): world time moves only by acts. A beat charges a fixed slice;
+        # an accepted spend_time span runs to completion at once.
+        var ticks: int = int(ConversationTuning.CLOCK_MODES.held.charge)
+        if result.event.get("intent") == "spend_time" and result.event.get("response") == "engage": ticks = maxi(ticks, ConversationTuning.SPEND_TIME_SPAN_TICKS)
+        for i in ticks:
+            _simulation.advance(_physical_location)
     resolved.emit(result.duplicate(true))
     return result
 
@@ -32,6 +51,10 @@ func step(elapsed: float) -> void:
         _accumulator = 0
         _simulation.clear_encounters()
         return
+    # v9 conversation clock (OD1): the world keeps running at the chosen rate.
+    # A pending approach card is a conversation moment too: in Held it holds the
+    # clock (no lapse, CP1/TM3); in Relaxed and Live it lapses in world ticks.
+    if in_conversation() or invitation_pending(): elapsed *= float(ConversationTuning.CLOCK_MODES[_clock_mode].k)
     var interval := SeasonSimulation.TICK_SECONDS
     _accumulator = minf(_accumulator + elapsed, interval * MAX_STEPS)
     if _accumulator < interval:
@@ -98,6 +121,32 @@ func activity(location: String, id: String) -> Dictionary:
 func arrivals(location: String) -> int:
     return _simulation.camps[location].arrivals
 
+func ruleset_version() -> int:
+    return _simulation.ruleset_version
+
+func in_conversation() -> bool:
+    return _simulation.ruleset_version >= 9 and _simulation._live.has(_simulation.contestant_for(_principal))
+
+## UI_CONTRACT §2.1: the only conversation read surface (knowledge excluded, OD10).
+func conversation_view() -> Dictionary:
+    return _simulation.conversation_view(_principal, false)
+
+func invitation_pending() -> bool:
+    return _simulation.ruleset_version >= 9 and _simulation.social_exchange.invitations.has(_simulation.contestant_for(_principal))
+
+func clock_mode() -> String:
+    return _clock_mode
+
+## Modes this session offers, in ConversationTuning.CLOCK_ORDER (no Held when shared).
+func clock_modes() -> Array:
+    return ConversationTuning.CLOCK_ORDER.filter(func(mode: String) -> bool: return mode!="held" or not shared_world)
+
+func set_clock_mode(mode: String) -> bool:
+    if not ConversationTuning.CLOCK_MODES.has(mode): return false
+    if mode == "held" and shared_world: return false
+    _clock_mode = mode
+    return true
+
 func current_tick() -> int:
     return _simulation.tick
 
@@ -116,6 +165,15 @@ func set_paused(value: bool, allow_practical_dialogue := false) -> void:
 
 func observe_site(site: String, distance: float, accessible: bool) -> void:
     _talk_observation = {"location":_physical_location, "site":site, "distance":distance, "accessible":accessible}
+
+## SPEC 5.3: scene-only states the simulation cannot see (swimming, diving)
+## make the controlled contestant unavailable for approaches. Like the dynamics
+## observer it is a host input re-sent every frame, never saved.
+func observe_player_unavailable(reason: String) -> void:
+    var actor := _simulation.contestant_for(_principal)
+    if actor.is_empty(): return
+    if reason.is_empty(): _simulation.unavailable.erase(actor)
+    else: _simulation.unavailable[actor]=reason
 
 func observe_safe_land(safe: bool) -> void:
     _talk_observation = {"location":_physical_location, "safe_land":safe}

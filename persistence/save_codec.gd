@@ -9,6 +9,8 @@ const V5_MAX_BYTES := 1_250_000
 const MAX_BYTES := 1_500_000
 const V7_MAX_BYTES := 2_500_000
 const V8_MAX_BYTES := 2_750_000
+# Phase 5E: v1-v8 caps stay exact; only v9 saves may use the larger cap (OD3).
+const V9_MAX_BYTES := 3_250_000
 const MAX_REVISION := 4_000_000_000
 
 static func encode(state: Dictionary, revision: int, stamp: int) -> String:
@@ -18,7 +20,7 @@ static func encode(state: Dictionary, revision: int, stamp: int) -> String:
 
 static func decode(raw: String) -> Dictionary:
     var bad := {"status": "corrupt"}
-    if raw.is_empty() or raw.length() > V8_MAX_BYTES:
+    if raw.is_empty() or raw.length() > V9_MAX_BYTES:
         return bad
     var wrapper: Variant = _parse(raw)
     if wrapper is not Dictionary or wrapper.get("payload") is not String:
@@ -36,11 +38,14 @@ static func decode(raw: String) -> Dictionary:
             or not GameStateData.integer(envelope.get("timestamp"), 1, 4_102_444_800) \
             or envelope.get("game_version") is not String:
         return bad
-    if state.get("ruleset_version") != 8 and raw.length()>V7_MAX_BYTES: return bad
-    if (state.get("ruleset_version") != 7 and state.get("ruleset_version") != 8) and raw.length() > MAX_BYTES: return bad
-    if state.get("ruleset_version") == 5 and raw.length() > V5_MAX_BYTES: return bad
-    if state.get("ruleset_version") != 5 and state.get("ruleset_version") != 6 and (state.get("ruleset_version") != 7 and state.get("ruleset_version") != 8) and raw.length() > LEGACY_MAX_BYTES: return bad
-    if state.get("ruleset") not in [SeasonSimulation.RULESET, SurvivorSeasonConfiguration.RULESET] or (state.get("ruleset_version") != 1 and (state.get("ruleset") != SurvivorSeasonConfiguration.RULESET or (state.get("ruleset_version") != 2 and state.get("ruleset_version") != 3 and state.get("ruleset_version") != 4 and state.get("ruleset_version") != 5 and state.get("ruleset_version") != 6 and (state.get("ruleset_version") != 7 and state.get("ruleset_version") != 8)))):
+    # JSON numbers decode as float: compare with ==/!= (Array membership is type-strict).
+    var rv: Variant = state.get("ruleset_version")
+    if rv != 9 and raw.length()>V8_MAX_BYTES: return bad
+    if rv != 8 and rv != 9 and raw.length()>V7_MAX_BYTES: return bad
+    if rv != 7 and rv != 8 and rv != 9 and raw.length() > MAX_BYTES: return bad
+    if rv == 5 and raw.length() > V5_MAX_BYTES: return bad
+    if rv != 5 and rv != 6 and rv != 7 and rv != 8 and rv != 9 and raw.length() > LEGACY_MAX_BYTES: return bad
+    if state.get("ruleset") not in [SeasonSimulation.RULESET, SurvivorSeasonConfiguration.RULESET] or (rv != 1 and (state.get("ruleset") != SurvivorSeasonConfiguration.RULESET or (rv != 2 and rv != 3 and rv != 4 and rv != 5 and rv != 6 and rv != 7 and rv != 8 and rv != 9))):
         return {"status": "unsupported"}
     if envelope.schema == 1:
         # V1 stored camera/body pose without the dive flag.
@@ -61,6 +66,7 @@ static func decode(raw: String) -> Dictionary:
 static func _valid_state(state: Dictionary) -> bool:
     if state.get("ruleset_version",1)<7 and state.has("social_state"): return false
     if state.get("ruleset_version",1)<8 and state.has("tribal_dynamics"): return false
+    if state.get("ruleset_version",1)<9 and state.has("social_exchange"): return false
     var tick: Variant = state.get("tick")
     if not GameStateData.identity(state.get("season_id")) or not GameStateData.identity(state.get("player_id")) \
             or not GameStateData.int64_text(state.get("seed")) or not GameStateData.int64_text(state.get("rng_state")) \
@@ -166,7 +172,7 @@ static func _valid_configurable(state: Dictionary) -> bool:
     for location: String in locations.values():
         if not _valid_camp(state.world.get(location), roster, location, int(state.tick), state.ruleset_version >= 3):
             return false
-    if state.ruleset_version in [2, 3, 4, 5, 6, 7, 8]:
+    if state.ruleset_version in [2, 3, 4, 5, 6, 7, 8, 9]:
         if not SurvivorOpeningHandoff.valid(state, config, state.ruleset_version >= 3):
             return false
         for camp: Dictionary in state.world.values():
@@ -203,7 +209,8 @@ static func _valid_configurable(state: Dictionary) -> bool:
         return false
     if state.ruleset_version >= 7:
         var cursors := {"harvest":state.get("gathering_state",{}).get("harvesting",{}).get("sequence",-1),"delivery":state.get("gathering_state",{}).get("sequence",-1),"water":state.get("water_state",{}).get("completion",-1)}
-        if not SocialState.valid(state.get("social_state"),state.get("roster",{}),int(state.tick),int(state.day),cursors,state.get("gathering_state",{}).get("harvesting",{}).get("sources",{})): return false
+        var topics: Dictionary=SocialExchange.topics() if state.ruleset_version>=9 else CampSimulation.TOPICS
+        if not SocialState.valid(state.get("social_state"),state.get("roster",{}),int(state.tick),int(state.day),cursors,state.get("gathering_state",{}).get("harvesting",{}).get("sources",{}),topics): return false
     if state.ruleset_version>=8:
         if not TribalDynamics.valid(state.get("tribal_dynamics"),roster,int(state.tick),int(state.day),state.gathering_state.harvesting.sources): return false
         for record: Dictionary in state.tribal_dynamics.agreements.values():
@@ -220,4 +227,5 @@ static func _valid_configurable(state: Dictionary) -> bool:
             # Older evicted references remain bounded by the durable source cursor.
             # Within the retained range an absent reference is not a real outcome.
             if not found and not events.is_empty() and int(parts[1])>=int(events[0].id): return false
+    if state.ruleset_version>=9 and (not SocialExchange.valid(state.get("social_exchange"),roster,int(state.tick),int(state.day)) or not SocialExchange.valid_topics(state.social_state,roster)): return false
     return true

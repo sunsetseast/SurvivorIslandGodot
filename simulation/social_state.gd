@@ -52,7 +52,9 @@ static func apply(edge: Dictionary, delta: Array, day: int) -> Array:
 
 ## Called only for a newly consumed authoritative source event and legitimate owner.
 ## Source cursors prevent replay even after memory/episode eviction.
-static func remember(s: Dictionary, roster: Dictionary, owner: String, subject: String, kind: int, key: String, tick: int, day: int, location: String, mode: String, amount := 0, episode := "", generation := 0, topic := "", resources := 0) -> bool:
+## v9 callers may pass `delta_override` for kind 5; it replaces the weighted base
+## vector but keeps the same caps, once-per-topic-per-day and receipt rules.
+static func remember(s: Dictionary, roster: Dictionary, owner: String, subject: String, kind: int, key: String, tick: int, day: int, location: String, mode: String, amount := 0, episode := "", generation := 0, topic := "", resources := 0, delta_override: Array = []) -> bool:
     if not s.owners.has(owner) or not roster.has(subject) or kind<0 or kind>=BASE.size() or mode not in MODES or key.length()>96: return false
     var bucket: Dictionary = s.owners[owner]
     for m: Dictionary in bucket.memories:
@@ -61,7 +63,7 @@ static func remember(s: Dictionary, roster: Dictionary, owner: String, subject: 
         var edge: Dictionary = bucket.edges[subject]
         if kind==5 and _receipt_seen(edge,key): return false
         if edge.day!=day: apply(edge,[0,0,0,0],day)
-        var delta := weighted(kind,roster[owner].get("attributes",{}))
+        var delta := weighted(kind,roster[owner].get("attributes",{})) if delta_override.is_empty() or kind!=5 else delta_override.duplicate()
         var family := 0 if kind<=1 else 1 if kind==2 else 2
         if kind<=1:
             var previous: Dictionary = edge.episodes.get(episode,{"generation":generation,"reward":[0,0,0,0]})
@@ -100,7 +102,7 @@ static func recency(memory: Dictionary, day: int) -> int:
     for age in mini(64,maxi(0,day-int(memory.day))): value=value*4/5
     return value
 
-static func valid(s: Variant, roster: Dictionary, tick: int, day: int, cursors: Dictionary, sources: Dictionary) -> bool:
+static func valid(s: Variant, roster: Dictionary, tick: int, day: int, cursors: Dictionary, sources: Dictionary, topics: Dictionary = CampSimulation.TOPICS) -> bool:
     if s is not Dictionary or s.size()!=5 or s.get("version")!=1 or not GameStateData.integer(s.get("initialized_tick"),0,tick) or not GameStateData.integer(s.get("sequence"),0,LIMIT) or s.get("cursors")!=cursors: return false
     if s.get("owners") is not Dictionary or s.owners.size()!=roster.size(): return false
     var total := 0
@@ -117,12 +119,12 @@ static func valid(s: Variant, roster: Dictionary, tick: int, day: int, cursors: 
             if e.get("cooldowns") is not Array or e.cooldowns.size()!=3: return false
             for cooldown: Variant in e.cooldowns:
                 if not GameStateData.integer(cooldown,-120,tick): return false
-            if e.get("episodes") is not Dictionary or e.episodes.size()>sources.size() or e.get("topics") is not Dictionary or e.topics.size()>CampSimulation.TOPICS.size(): return false
+            if e.get("episodes") is not Dictionary or e.episodes.size()>sources.size() or e.get("topics") is not Dictionary or e.topics.size()>topics.size(): return false
             for source: String in e.episodes:
                 var row: Variant=e.episodes[source]
                 if not sources.has(source) or sources[source].tribe!=roster[owner].tribe or sources[source].tribe!=roster[subject].tribe or row is not Dictionary or row.size()!=2 or not GameStateData.integer(row.get("generation"),1,int(sources[source].generation)) or not vector(row.get("reward"),20): return false
             for topic: String in e.topics:
-                if topic not in CampSimulation.TOPICS or e.topics[topic]!=true: return false
+                if topic not in topics or e.topics[topic]!=true: return false
         total+=int(b.sequence)
         var previous := maxi(0,int(b.sequence)-MEMORY_LIMIT)
         var keys := {}
@@ -161,3 +163,13 @@ static func _receipt_seen(edge: Dictionary, key: String) -> bool:
         receipts[index]="0123456789abcdef".substr(value|mask,1)
     edge.receipts=receipts
     return seen
+
+## Non-mutating receipt check: lets an owner's option list skip already-used
+## evidence without touching the filter.
+static func receipt_known(edge: Dictionary, key: String) -> bool:
+    var digest := key.sha256_text()
+    var receipts: String=edge.receipts
+    for i in 3:
+        var bit := digest.substr(i*4,4).hex_to_int()%2048
+        if (receipts.substr(bit/4,1).hex_to_int() & (1<<(bit%4)))==0: return false
+    return true
