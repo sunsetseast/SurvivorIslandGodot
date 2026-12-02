@@ -194,6 +194,8 @@ func _button(value: String, action: Callable) -> Button:
     button.theme_type_variation = "CompactButton"
     button.focus_mode = FOCUS_NONE
     button.custom_minimum_size = Vector2(147, 50)
+    # Branded glyphs can be wider; wrap complete action labels within the dock.
+    button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     button.add_theme_font_size_override("font_size", 16)
     button.add_theme_constant_override("outline_size", 2)
     button.pressed.connect(action)

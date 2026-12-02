@@ -41,6 +41,7 @@ func run() -> void:
     check(app.locations.camp.hud.theme.default_font == app._ui.theme.default_font, "Gameplay HUD inherits the same typography")
     for control: Node in app.locations.camp.hud.get_children():
         if control is Button:
+            check(control.get_combined_minimum_size().y <= 50, "Themed HUD retains accepted touch height: " + control.text)
             check(control.get_combined_minimum_size().x <= 147, "Themed HUD retains accepted touch bounds: " + control.text)
     app._exit_session()
     await process_frame

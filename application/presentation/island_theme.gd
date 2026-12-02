@@ -12,7 +12,11 @@ const HEADING := 30
 static func font() -> Font:
     if ResourceLoader.exists("res://private_brand/Survivant.ttf"):
         var original := load("res://private_brand/Survivant.ttf") as FontFile
-        original.fallbacks = [preload("res://application/presentation/fonts/NotoSans-Regular.ttf")]
+        var fallback := preload("res://application/presentation/fonts/NotoSans-Regular.ttf")
+        # Called from conversation glyph _draw: assigning even identical fallbacks
+        # emits changed and schedules another redraw on Godot 4.7.2.
+        if original.fallbacks != [fallback]:
+            original.fallbacks = [fallback]
         return original
     return preload("res://application/presentation/fonts/NotoSans-Regular.ttf")
 
