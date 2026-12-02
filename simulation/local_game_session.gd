@@ -154,6 +154,15 @@ func set_paused(value: bool, allow_practical_dialogue := false) -> void:
 func observe_site(site: String, distance: float, accessible: bool) -> void:
     _talk_observation = {"location":_physical_location, "site":site, "distance":distance, "accessible":accessible}
 
+## SPEC 5.3: scene-only states the simulation cannot see (swimming, diving)
+## make the controlled contestant unavailable for approaches. Like the dynamics
+## observer it is a host input re-sent every frame, never saved.
+func observe_player_unavailable(reason: String) -> void:
+    var actor := _simulation.contestant_for(_principal)
+    if actor.is_empty(): return
+    if reason.is_empty(): _simulation.unavailable.erase(actor)
+    else: _simulation.unavailable[actor]=reason
+
 func observe_safe_land(safe: bool) -> void:
     _talk_observation = {"location":_physical_location, "safe_land":safe}
 

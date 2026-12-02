@@ -243,6 +243,23 @@ func _initialize() -> void:
     check(held.tick>tick0 and int(held.social_exchange.invitations.get(me(held),{"left":0}).left)<ConversationTuning.INVITATION_LAPSE_TICKS,"in Live the card lapses in world ticks")
     session.shared_world=true
     check(not session.set_clock_mode("held") and session.clock_mode()=="live","TM3: Held is refused in a shared world")
+    # ---- SPEC 5.3 anti-intrusion: a swimming player is never approached.
+    var sw := make()
+    var sw_npc: String=mates(sw)[0]
+    var sw_session := LocalGameSession.new(sw,sw.player_id)
+    var sw_observer: Callable=sw.dynamics_observer
+    sw_session.bind_physical_location(sw.roster[me(sw)].location)
+    sw_session.bind_dynamics_observer(sw_observer)
+    sw_session.observe_player_unavailable("swimming")
+    check(not SocialInitiative.available(sw,me(sw)),"a swimming player is unavailable")
+    intend(sw,sw_npc,me(sw))
+    check(not sw._intention_try(sw_npc) and sw.social_exchange.invitations.is_empty(),"no card reaches a swimming player")
+    sw_session.observe_player_unavailable("")
+    check(sw._intention_try(sw_npc),"the NPC can approach once the player is back on land")
+    sw_session.observe_player_unavailable("swimming")
+    sw.advance(sw.roster[me(sw)].location)
+    check(sw.social_exchange.invitations.is_empty() and sw.conversation_view(sw.player_id).invitation_closed.status=="lapsed","entering the water lapses a pending card")
+    check(not JSON.stringify(sw.snapshot()).contains("swimming"),"the scene signal is never saved")
     var remote := RemoteGameSession.new("",Callable())
     check(not remote.set_clock_mode("held") and remote.clock_mode()=="live" and remote.set_clock_mode("live"),"TM3: the remote session is always Live")
 

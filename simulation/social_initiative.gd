@@ -34,7 +34,7 @@ static func available(sim: SeasonSimulation, id: String) -> bool:
     if camp.conversations.has(id) or camp.conversations.values().has(id) or sim._live.has(id): return false
     for row: Dictionary in sim.social_exchange.invitations.values():
         if row.from==id: return false
-    if sim.social_exchange.invitations.has(id): return false
+    if sim.social_exchange.invitations.has(id) or sim.unavailable.has(id): return false
     return sim._practical_safe(id)
 
 ## Can `a` currently see `b` (own perception only, never hidden coordinates)?

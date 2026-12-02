@@ -378,6 +378,9 @@ func _physics_process(delta: float) -> void:
     if not loaded:
         return
     if local_host != null:
+        # SPEC 5.3 anti-intrusion: the scene's swim/dive state reaches the sim
+        # before it ticks, so no NPC approaches a swimming player.
+        local_host.observe_player_unavailable("swimming" if player.swimming() or player.dive_requested else "")
         var activity := local_host.controlled_activity()
         if not activity.is_empty():
             var current_site := str(activity.activity)

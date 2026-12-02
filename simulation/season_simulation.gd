@@ -24,6 +24,7 @@ var _closed: Dictionary = {} # transient last close {with, status} per actor for
 var _recalled: Dictionary = {} # transient "actor:target" -> day of the last recall opener (never saved)
 var _invite_closed: Dictionary = {} # transient last invitation outcome {from, status} per human for the UI view
 var _talk_keys: Dictionary = {} # transient memo for _talk_key (pure hash); never saved
+var unavailable: Dictionary = {} # transient host input: actor -> scene reason (e.g. swimming); never saved
 var initiative_profile := "" # transient test override of the phase activity profile (NI14); never saved
 var dynamics_observer := Callable() # trusted (owner,subject,location,mode)
 var encounter_samples: Dictionary = {} # transient, cleared at scene/suspend boundaries
@@ -269,7 +270,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
             if invitation.is_empty() or invitation.from!=target or request.get("token")!=_ref(actor,int(invitation.tok)): return _result(id,false,"stale")
             var answer: String=str(request.get("answer",""))
             if answer not in SocialInitiative.ANSWERS: return _result(id,false,"invalid_answer")
-            if answer=="accept" and (not _direct_presence(actor,target) or camp.conversations.has(actor) or camp.conversations.values().has(target)):
+            if answer=="accept" and (unavailable.has(actor) or not _direct_presence(actor,target) or camp.conversations.has(actor) or camp.conversations.values().has(target)):
                 _answer_invitation(actor,"lapse")
                 revision+=1
                 return _result(id,false,"left")
@@ -1425,7 +1426,7 @@ func _invitations_tick() -> void:
     for human: String in social_exchange.invitations.keys():
         var row: Dictionary=social_exchange.invitations[human]
         var camp: CampSimulation=camps[roster[human].location]
-        var busy: bool=camp.conversations.has(human) or camp.conversations.values().has(human) or _live.has(human) or not _practical_safe(human)
+        var busy: bool=camp.conversations.has(human) or camp.conversations.values().has(human) or _live.has(human) or unavailable.has(human) or not _practical_safe(human)
         if int(row.day)!=day() or busy or not _direct_presence(row.from,human):
             _answer_invitation(human,"lapse")
             revision+=1
