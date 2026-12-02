@@ -65,6 +65,7 @@ func _initialize() -> void:
     for subject: String in m: TribalDynamics.first(sim.tribal_dynamics,sim.social_state,player,subject,"encounter",0,1,"physical")
     send(sim,{"kind":"talk.begin","target":npc})
     var view := sim.conversation_view(sim.player_id)
+    check(view.transcript.size()==1 and view.transcript[0].intent=="_greet" and not str(view.transcript[0].text).is_empty(),"a conversation opens with the partner's line, never empty")
     var choices: Array=view.choices
     var intents := choices.map(func(c: Dictionary) -> String: return c.intent)
     check(intents.size()==view.options.size() and intents.all(func(i: String) -> bool: return view.options.has(i)),"choices cover exactly the offered options")
@@ -131,6 +132,14 @@ func _initialize() -> void:
 
     # ---- Separation closes cleanly from the world tick (OD8).
     send(sim,{"kind":"talk.begin","target":npc})
+    # OD8 covers movement only: camp and gathering actions stay refused while
+    # talking, with no cost and no state change (UI_CONTRACT §3.2).
+    var frozen := JSON.stringify(sim.snapshot())
+    var drink := send(sim,{"kind":"camp.drink","expected_revision":sim.revision})
+    var gather := send(sim,{"kind":"gather.start","expected_revision":sim.revision,"site":"materials"})
+    var rest := send(sim,{"kind":"camp.start","expected_revision":sim.revision,"site":"shelter"})
+    check(not drink.ok and not gather.ok and not rest.ok and drink.reason=="unavailable" and gather.reason=="unavailable" and rest.reason=="unavailable","drink, rest and gather are refused during a v9 talk")
+    check(JSON.stringify(sim.snapshot())==frozen,"refused actions cost nothing and change nothing")
     seen_by[npc]=false
     var l0 := edge(sim,npc,player)
     sim.advance(sim.roster[player].location)
@@ -138,6 +147,7 @@ func _initialize() -> void:
     view=sim.conversation_view(sim.player_id)
     check(not view.active and view.closed.status=="left" and edge(sim,npc,player)==l0,"walking away ends as left with no effect")
     check(not sim.camps[sim.roster[player].location].conversations.has(player),"separation releases the participation lock")
+    check(send(sim,{"kind":"camp.stop","expected_revision":sim.revision}).ok,"after walking away, camp actions are accepted again")
 
     # ---- Clock modes (OD1, TM1-TM5): rates follow ConversationTuning.
     var csim := make()
@@ -186,10 +196,11 @@ func _initialize() -> void:
         guard+=1
     check(guard<20000,"tick guard: a new day arrives within 20000 ticks")
     var opened := send(rsim,{"kind":"talk.begin","target":rn})
-    check(opened.ok and str(opened.event.reply).contains(ConversationLines.OPTION_LABELS.get_to_know),"CM10: the partner recalls the last topic on a later day")
+    check(opened.ok and bool(opened.event.recall) and str(opened.event.reply).contains(ConversationLines.OPTION_LABELS.get_to_know),"CM10: the partner recalls the last topic on a later day")
     check(rsim.conversation_view(rsim.player_id).transcript[0].intent=="_recall","recall shown as the partner's opener")
     send(rsim,{"kind":"talk.end","target":rn})
-    check(str(send(rsim,{"kind":"talk.begin","target":rn}).event.reply).is_empty(),"recall happens at most once a day")
+    var again := send(rsim,{"kind":"talk.begin","target":rn})
+    check(not bool(again.event.recall) and rsim.conversation_view(rsim.player_id).transcript[0].intent=="_greet","recall happens at most once a day; otherwise the partner greets")
     send(rsim,{"kind":"talk.end","target":rn})
 
     # ---- CC8 spend_time: a bounded span; effect only if it completes.

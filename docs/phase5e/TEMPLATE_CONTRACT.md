@@ -48,6 +48,7 @@ Reserved rows that need lines but are not offered in 5E: `share_heard`, `play_st
 | Key | Response | When it is used | Status |
 |---|---|---|---|
 | `_wrap` | `leave` | The partner ends the conversation neutrally: beat cap reached or phase change. Lines must not assume an activity (no fire, no water). | Live |
+| `_greet` | `engage` | The partner's opening line when there is nothing to recall, so a conversation never opens empty. Keyed like any family. | Live |
 | `_wrap_need` | `leave` | The partner leaves because of their own urgent need. `{condition}` names it ("thirsty", "worn out"). | Live |
 | `_source_relayed` | `engage` | `ask_source` when the partner heard it from someone. `{source}` is the teller as the asker may know them: a name the asker has met, otherwise "someone". Inert in 5E: every read in 5E rests on firsthand evidence. | Reserved |
 | `_repeat` | `brief` | The same subject-less intent was asked again the same day (no new effect). | Live |

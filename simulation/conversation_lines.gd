@@ -524,6 +524,18 @@ const LINES := {
         },
     },
     # Engine-owned families (contract §2): kept exactly as delivered.
+    # Engine-owned (TEMPLATE_CONTRACT rev 2): the partner's opening line when there
+    # is nothing to recall. Keyed like any family (style+band, band, style, default).
+    "_greet": {
+        "engage": {
+            "default": ["Hey. What's up?", "Oh, hi.", "Hey there."],
+            "stranger": ["Hi. I don't think we've really talked yet.", "Oh, hello."],
+            "close": ["Hey, you. Good to see you.", "There you are."],
+            "friendly": ["Hey! What's up?", "Oh, hey. Good timing."],
+            "guarded": ["Yes?", "Hi."],
+            "tense": ["What is it?", "Yeah?"],
+        },
+    },
     "_wrap": {
         "leave": {
             "default": ["I should get back to it. Talk later.", "Let's pick this up another time."],

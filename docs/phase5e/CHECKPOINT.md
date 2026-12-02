@@ -1,6 +1,6 @@
 # Phase 5E — implementation checkpoint
 
-**Status (resume here):** owner-authorized implementation in progress on `phase5e-spec` (draft PR #27). Step 1 (doc reconciliation with the final owner directive) done. M1 done (CI green on 1d6f099). **M2 in progress: UI_CONTRACT.md and TEMPLATE_CONTRACT.md published (rev 1); dialogue content moved to design-owned `simulation/conversation_lines.gd`; engine work next.** Normal local play stays on v8 (OD4).
+**Status (resume here):** owner-authorized implementation in progress on `phase5e-spec` (draft PR #27). Step 1 (doc reconciliation with the final owner directive) done. M1 done (CI green on 1d6f099). **M2 engine work done (UI_CONTRACT rev 2.1, TEMPLATE_CONTRACT rev 2); evidence in root VALIDATION.md "Phase 5E M2". M3 not started.** Normal local play stays on v8 (OD4).
 
 Base: `main` 8568992c1d1d90ea0c67ddda02530bfac0bb38ef (Phase 5D merged as #25, normal local ruleset v8). One draft PR carries Phase 5E. Not merged, not marked ready, not deployed, no production or service change.
 
@@ -29,7 +29,14 @@ Base: `main` 8568992c1d1d90ea0c67ddda02530bfac0bb38ef (Phase 5D merged as #25, n
 ## Milestones
 
 - **M1** (state, resolver, v9 save, migration, recovery, caps, privacy, test pathway): done; evidence in root VALIDATION.md "Phase 5E M1". Next: M2 (starts with UI_CONTRACT.md and TEMPLATE_CONTRACT.md).
-- **M2** (player conversation engine, sightings, clock modes; UI and template contracts): not started.
+- **M2** (player conversation engine, sightings, clock modes; UI and template contracts): engine done. It covers:
+  - choices and subject labels, and the opening line (`_recall` or `_greet`);
+  - Relaxed, Live and Held clocks, with no v9 dialogue pause or lock;
+  - bystanders and `nearby`, CM10 recall, and the CC8 `spend_time` span;
+  - the six template gaps, and the OD8 action rule;
+  - the camp/HUD hookup for the UI.
+
+  No new saved fields: the v9 bound is unchanged at 3,125,488.
 - **M3** (NPC initiative, NPC↔NPC, distribution reports, full regression): not started.
 
 ## Regression baseline
@@ -49,7 +56,7 @@ Existing suites keep their exact counts (ACCEPTANCE.md §7; root VALIDATION.md "
 - All M3 gates pass, plus explicit owner authorization (OD4).
 - A v9 save in a slot loads as v9 in normal play: decide whether normal play refuses, quarantines or plays such a save.
 - Dedicated-server restore default version: `server/main.gd` calls `SeasonSimulation.restore(saved.season)` with the default target 7; set it explicitly before any v9 server path.
-- The v9 worst case is re-measured at each milestone. It must stay at or below 3,250,000, and records are tightened first if not; the cap is never raised without the owner. Last measured: 3,125,488, after M1. M2 adds no saved fields.
+- The v9 worst case is re-measured at each milestone. It must stay at or below 3,250,000, and records are tightened first if not; the cap is never raised without the owner. Last measured: 3,125,488, after M1 and again after M2. M2 adds no saved fields.
 - iPhone Safari capacity for six v9 generations (OD14).
 
 ## Noted follow-ups

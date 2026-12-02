@@ -244,8 +244,16 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
                     "shared":shared,"seen":{},"span_until":-1,"span_decay":100}
                 _closed.erase(actor)
                 var recall := _recall(actor,target)
+                var opening := recall
                 if not recall.is_empty(): _live[actor].transcript.append({"speaker":target,"intent":"_recall","response":"engage","text":recall})
-                event.merge({"exchange":_ref(actor,int(_live[actor].id)),"step":0,"reply":recall})
+                else:
+                    # The partner's greeting, so a conversation never opens empty (UI_CONTRACT §2.2).
+                    var greet_view := knowledge_view(target,actor,"check_in","",_live[actor])
+                    var greet := ConversationTemplates.pick("_greet","engage",SocialExchange.style(greet_view.ratings),SocialExchange.band(greet_view),SocialExchange.roll(str(rng.seed),actor+":"+target+":"+str(tick)+":greet"))
+                    if not greet.is_empty():
+                        opening=ConversationTemplates.render(greet,{"condition":_condition_word(target)})
+                        _live[actor].transcript.append({"speaker":target,"intent":"_greet","response":"engage","text":opening})
+                event.merge({"exchange":_ref(actor,int(_live[actor].id)),"step":0,"reply":opening,"recall":not recall.is_empty()})
         "talk.practical":
             if ruleset_version<8 or request.get("expected_revision")!=revision or camp.conversations.get(actor)!=target or not _direct_presence(actor,target):
                 return _result(id,false,"unavailable")

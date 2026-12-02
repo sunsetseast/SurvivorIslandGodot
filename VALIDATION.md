@@ -117,3 +117,33 @@ Save evidence (OD3, SP6), from `exchange_storage_test`:
   block; nothing fabricated. v9 with no conversations is objectively identical
   to v8 (including `rng_state`) after 2,880 ticks.
 Desktop/headless only. iPhone Safari capacity for six v9 generations OUTSTANDING (OD14).
+
+## Phase 5E M2 (2026-12-01, branch `phase5e-spec`)
+Player conversation engine on the v9 test pathway; normal play stays v8 (OD4).
+
+Covered:
+- choices and subject labels from the player's own facts;
+- the opening line in `transcript` (`_recall`, once a day per pair, or `_greet`);
+- Relaxed ¼, Live and Held clocks (`ConversationTuning.CLOCK_MODES`), with the player preference `conversation_clock`;
+- no v9 dialogue pause or lock;
+- closes: `ended`, `wrapped`, `left` and `interrupted`;
+- bystanders, with one sighting per watcher per exchange and open beats only (OD2), and `nearby`;
+- CM10 recall and follow-ups;
+- the CC8 `spend_time` span: its effect lands only when the span completes, and Held completes it in the act;
+- camp and gather actions refused while talking (the OD8 rule);
+- the TEMPLATE_CONTRACT rev 2 template gaps: style+band keys, `{source}` and `{condition}`, `_wrap_need` and `_greet`, and per-slot caps with a worst-case filled length of at most 120.
+
+Pinned simulation command exit 0. Every baseline count unchanged: living 186, water 2351, gathering 13055, harvesting 245, social 122, events 66, continuation 84, followup 18, tribal dynamics 44, encounters 20, integration 78, cooperation 29, storage 12; foundation, compatibility and opening 0 failures.
+
+Exchange suites, all 0 failures:
+- state: 159, was 144 at M1;
+- resolver: 66, was 62;
+- privacy: 81, was 78;
+- storage: 54;
+- new: exchange engine 52, and `conversation_ui_test` PASS.
+
+The Tonsai build also runs `conversation_camp_test` (UI-owned).
+
+Save evidence: M2 adds no saved fields. Transcript, spans, `closed`, `shared`, `seen` and the recall memo are transient. The bound is re-measured unchanged: v9 3,125,488 vs cap 3,250,000 (headroom 124,512). v9 after three conversations is 311,228 bytes; the maximum-shape save is 662,406.
+
+Desktop/headless only.

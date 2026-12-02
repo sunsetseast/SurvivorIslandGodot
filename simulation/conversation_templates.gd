@@ -15,9 +15,9 @@ const SLOT_MAX := {"subject":24, "need":24, "role":20, "mood":20, "other":24, "l
 ## Filler when a line uses an optional slot the engine has no value for.
 const SLOT_FALLBACK := {"subject":"them", "other":"someone", "source":"someone", "condition":"busy", "topic":"that", "need":"a few things", "role":"helping out", "mood":"steady", "level":"Not sure yet."}
 ## Engine-owned line families that are not player intents.
-const SPECIAL := ["_wrap", "_wrap_need", "_repeat", "_recall", "_span_end", "_source_relayed"]
+const SPECIAL := ["_greet", "_wrap", "_wrap_need", "_repeat", "_recall", "_span_end", "_source_relayed"]
 ## Slots each special family may use (player intents may use any slot).
-const SPECIAL_SLOTS := {"_wrap":[], "_wrap_need":["{condition}"], "_repeat":[], "_recall":["{topic}"], "_span_end":["{condition}"], "_source_relayed":["{source}", "{subject}"]}
+const SPECIAL_SLOTS := {"_greet":["{condition}"], "_wrap":[], "_wrap_need":["{condition}"], "_repeat":[], "_recall":["{topic}"], "_span_end":["{condition}"], "_source_relayed":["{source}", "{subject}"]}
 ## Slots each player intent may use (TEMPLATE_CONTRACT §3). {condition} is the
 ## speaker's own visible state and is allowed everywhere.
 const INTENT_SLOTS := {"{need}":["what_needs_doing", "practical_request"], "{role}":["read_person:helping"], "{mood}":["camp_mood"], "{other}":["read_person:close_with"], "{level}":["read_person:trust"]}

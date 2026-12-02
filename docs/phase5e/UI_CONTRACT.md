@@ -2,7 +2,7 @@
 
 Status: **binding for M2**, written by engineering early in M2. The UI layer reads and calls **only** what this file lists. Anything not listed is hidden state, even if GDScript lets you reach it. Changes go through engineering and are announced as a new revision of this file.
 
-Revision 2 (Dec 1, 2026). Rev 2 adds: the engineering HUD hookup (§1.1), the clock preference key (§2.3), the 4-row panel cap (§2.2) and the M3 approach-card plan (§5). Ruleset: v9 test pathway only (OD4). Normal play stays v8 and keeps its existing dialogue UI unchanged until the owner authorizes v9.
+Revision 2 (Dec 1, 2026). Rev 2.1 adds: the opening line in `transcript`, the OD8 action rule (§3.2), the frozen hookup call shapes (§1.1) and the M3 card setup (§5). Rev 2 adds: the engineering HUD hookup (§1.1), the clock preference key (§2.3), the 4-row panel cap (§2.2) and the M3 approach-card plan (§5). Ruleset: v9 test pathway only (OD4). Normal play stays v8 and keeps its existing dialogue UI unchanged until the owner authorizes v9.
 
 ## 1. Ownership
 
@@ -29,6 +29,7 @@ UI never edits the simulation, the session, the save code or the line content. I
   - `conversation_panel.layout_in(safe, viewport size)` at the top of `_layout()`;
   - `conversation.refresh()` at the top of the 0.35 s `refresh()`.
 - `camp._apply_talk_result` refreshes the controller on open, beat and close in v9. It never calls `hud.show_dialog`, `hud.touch.cancel()` or `player.locked = true` on v9; v8 is unchanged.
+- **Frozen call shapes:** `hud.refresh()` calls `conversation.refresh()`, and `hud._layout()` calls `conversation_panel.layout_in(safe, viewport size)`. Engineering will not change these shapes. The controller is loaded by its class name `ConversationController`.
 - `camp.dialogue_holds()` is true only for v1–v8 dialogue. `game_app.gd` and `camp.gd` pause and lock only when it is true.
 
 ## 2. What the UI may read
@@ -49,7 +50,7 @@ This is the single read surface. It is a defensive copy, so mutating it has no e
 | `choices` | Array | Presentation-ready options (§2.2). The UI renders these and nothing else. |
 | `options` | Dictionary | `{intent: Array[String] refs}`. Raw form of `choices`; UI should prefer `choices`. |
 | `follow_ups` | Array[String] | Intents that naturally follow the last beat. Already flagged in `choices`. |
-| `transcript` | Array | Up to 12 rows `{speaker, intent, response, text}`. `speaker` is a contestant id; `text` is final rendered text (may be `""` for a silent `leave`). |
+| `transcript` | Array | Up to 12 rows `{speaker, intent, response, text}`. `speaker` is a contestant id; `text` is final rendered text (may be `""` for a silent `leave`). **A conversation never opens empty:** row 0 is the partner's opening line, either `_recall` (CM10, at most once a day per pair) or `_greet`. |
 | `exits` | Array[String] | Always contains `end`. `topic` means "change the subject" (show the choice list again). |
 | `nearby` | bool | **M2.** Someone else is physically close enough to see you talking. It derives from what the player can already see; it is not a list of who. |
 | `closed` | Dictionary | **M2.** Present for one view after a conversation ends: `{with, status}`, where `status` is `ended` (player ended), `wrapped` (partner ended), `left` (separation) or `interrupted` (urgent need or phase change). |
@@ -111,6 +112,11 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
   - Engineering removes the v9 dialogue `set_paused` and `player.locked` calls in `camp.gd` and `game_app.gd` during M2.
   - The world runs at the clock mode's rate: Relaxed ¼, Live ×1, or Held. In Held, world time advances only by a fixed charge per beat.
 - Walking out of reach ends the conversation cleanly (`closed.status == "left"`) with no partial effects. The UI must not prevent movement.
+- **Actions while talking (decision, citing OD8):** OD8 says "No hard movement lock. Presence requirements stay; separation ends the conversation cleanly with no duplicate effects." It removes the movement lock only. It does not make the player able to act while talking.
+  - `camp.*` (drink, rest, start) and `gather.*` commands stay refused with `unavailable` while the player is in a conversation, as in v8. A refused action costs nothing and changes nothing.
+  - To act, the player taps End or walks away. Walking away closes the conversation as `left`, and the actions work again.
+  - UI: hide or disable the gather, rest and drink controls while the panel is open, as with Run, Dive and Talk. Don't offer buttons that will be refused.
+  - `tests/exchange_engine_test.gd` covers this deterministically.
 - v1–v8 keep the existing full pause and lock exactly.
 - Menus and screens other than the session still pause exactly as today. That is not dialogue.
 
@@ -120,7 +126,7 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 
 | `event.type` | Fields | UI response |
 |---|---|---|
-| `conversation_opened` | `with`, `exchange`, `step` | Open the panel. Then read the view. |
+| `conversation_opened` | `with`, `exchange`, `step`, `reply`, `recall` | Open the panel, then read the view. `reply` is the opening line, already in `transcript[0]`. `recall` is true when that line is a recall. |
 | `conversation_beat` | `with`, `exchange`, `step`, `intent`, `response`, `reply`, `ended` | Append `reply`. If `ended`, close after showing it. |
 | `conversation_closed` | `with`, `status` | Close the panel. |
 
@@ -144,6 +150,8 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 | Lapse progress (UI ask) | `progress` is a normalized 0..1 value: 0 when offered, 1 when lapsing. `remaining_ticks` counts simulation ticks left. Both are mode-agnostic: in Held, `remaining_ticks` does not fall with wall time, so the bar stands still. The UI must not convert ticks to seconds itself; ask engineering for a helper if needed. |
 | Distance cue (UI ask) | `camp.conversation_distance() -> float`, the partner's distance divided by `REACH`. It is computed in engineering glue from rendered positions both players can see. It reaches 1.0 at separation. Not part of the simulation view. |
 | Relationship chip (UI ask) | `conversation_view().familiarity`, one of `new`, `met` or `familiar`. It derives **only** from the player's own facts: whether the player has a first impression of the partner, and how many exchanges are in the player's own history with them. It never exposes trust, affinity, bands or the partner's view of the player. |
+
+| Card wiring (M3) | `camp._install_conversation_ui()` creates the `ConversationApproachCard` and passes it as `controller.setup(self, session, panel, card)`. The HUD lays it out with `card.layout_in(safe, viewport size)` in `_layout()`, an engineering hookup line beside the panel's. |
 
 Engineering confirms these in a contract revision at M3. UI may build against this shape now.
 
