@@ -4,10 +4,11 @@ extends RefCounted
 ## Pure data: no functions, no identity keys. Validated by
 ## ConversationTemplates.errors(), which CI runs through exchange_state_test.
 ##
-## Voice guide. Lines are the LISTENER's reply. Lookup is band, then style, then
-## default, so a band list replaces the style list for that band: band lists carry
-## tone changes (stranger, guarded, tense, close, friendly); style lists carry voice
-## (warm, direct, reserved, playful). `steady` and `acquainted` use `default`.
+## Voice guide. Lines are the LISTENER's reply (approach openers use the approaching
+## NPC's own voice). Lookup is style+band, then band, then style, then default: band
+## lists carry tone changes (stranger, guarded, tense, close, friendly); style lists
+## carry voice (warm, direct, reserved, playful); combined keys keep a voice inside a
+## band. `steady` and `acquainted` fall back to `default` unless a combined key exists.
 ## Camp talk stays casual and about work, water, food, weather, home and fatigue.
 ## Strategy talk stays hypothetical: no line treats a proposal as a commitment or vote.
 ## Every line must be true for any speaker the engine can pick it for, so lines state
@@ -16,7 +17,7 @@ extends RefCounted
 const LINES := {
     "check_in": {
         "engage": {
-            "default": ["Holding up. Thanks for asking.", "Hanging in there. The sun's a lot, but I'm okay.", "Doing alright. A little worn out, nothing new.", "I'm okay. Just trying to pace myself out here."],
+            "default": ["Holding up. Thanks for asking.", "Hanging in there. The sun's a lot, but I'm okay.", "Doing alright. A little worn out, nothing new.", "I'm okay. Just trying to pace myself out here.", "Not bad. Taking it one hour at a time.", "I'm alright. Mostly thinking about food, honestly."],
             "warm": ["That's kind of you to ask. I'm okay. How about you?", "Honestly, better for the check-in. How are you doing?", "Hanging in. I think about home, but I'm hanging in."],
             "direct": ["Fine. Tired, but fine.", "Holding up. Don't worry about me.", "Okay. Let's keep moving."],
             "reserved": ["I'm managing.", "Okay. Just taking it slow.", "Fine. Thank you for asking."],
@@ -26,9 +27,17 @@ const LINES := {
             "stranger": ["Oh, thanks. I'm okay. Still getting my bearings.", "Doing fine. It's all a bit new, you know?", "Good, thanks. Still taking it all in."],
             "guarded": ["I'm fine.", "Doing okay. Thanks.", "I'm alright."],
             "tense": ["I'm fine. Did you need something?", "Fine. And you?", "I'm okay. Thanks."],
+            "warm+friendly": ["I'm doing alright, thanks for asking. How about you?", "Better now. How are you holding up?"],
+            "warm+acquainted": ["I'm okay. Thanks for asking. How are you?", "Hanging in there. You?"],
+            "direct+friendly": ["Fine. You?", "Holding up. And you?"],
+            "direct+acquainted": ["Okay. You?", "I'm fine. Let's keep going."],
+            "reserved+friendly": ["I'm okay. Thanks for checking.", "Fine. It helps that you asked."],
+            "reserved+acquainted": ["I'm alright. Thanks.", "Okay. You?"],
+            "playful+friendly": ["Sandy but smiling. You?", "I'm good. Ask me again after lunch, if there's lunch."],
+            "playful+acquainted": ["Alive and a little crispy. You?", "Great. I'm great. The sun and I have an understanding."],
         },
         "brief": {
-            "default": ["I'm fine.", "Okay, I guess.", "Hanging in.", "Can't complain."],
+            "default": ["I'm fine.", "Okay, I guess.", "Hanging in.", "Can't complain.", "Doing alright.", "Same as everyone."],
             "warm": ["I'm okay. Thanks, really.", "Doing fine. Thank you."],
             "direct": ["Fine.", "I'm good. Moving on."],
             "reserved": ["Okay.", "I'm alright."],
@@ -39,7 +48,7 @@ const LINES := {
     },
     "get_to_know": {
         "engage": {
-            "default": ["I came out here to see what I'm made of. What about you?", "I'm better at listening than talking, but ask away.", "I like to keep busy. Sitting still makes me anxious.", "I miss home already, but I wanted this. You?"],
+            "default": ["I came out here to see what I'm made of. What about you?", "I'm better at listening than talking, but ask away.", "I like to keep busy. Sitting still makes me anxious.", "I miss home already, but I wanted this. You?", "I'm still figuring out how I fit in out here. You?", "Honestly, I'm just trying to be useful. What's your story?", "I'd rather learn about you. I've been talking to myself too much."],
             "warm": ["I've got people at home I'm doing this for. What about you?", "I like knowing who I'm out here with. Tell me about you too.", "Ask me anything. I'd rather know you than guess."],
             "direct": ["I'm here to play hard. That's the short version.", "I say what I think. Saves time.", "I'm not big on small talk, but go ahead."],
             "reserved": ["I'm a quiet one. I open up as I get comfortable.", "I watch first and talk second. Ask me anything, though."],
@@ -48,9 +57,17 @@ const LINES := {
             "stranger": ["Nice to finally talk. I'm still figuring out who's who. You?", "We haven't really talked yet. I'm happy to start."],
             "guarded": ["I'll share a little. I'm still deciding who to open up to.", "Ask me something specific and I'll tell you."],
             "tense": ["Fine. I'm here to last. That's all you need.", "Short version: I came to stay. Your turn."],
+            "warm+friendly": ["Honestly, I'm glad we're talking. I like knowing who I'm out here with.", "I'm trying to be a good teammate out here. What about you?", "I get homesick at night, but I'm glad for the company. You?"],
+            "warm+acquainted": ["I'm still learning everyone, but I like what I've seen so far. What about you?", "I'm happy to chat. What's your story?", "I've got people at home I'm doing this for. You?"],
+            "direct+friendly": ["I'm here to win, but I like having people I can be straight with.", "Short version: I work hard and I say what I mean. You?", "I don't waste words. Ask me what you want to know."],
+            "direct+acquainted": ["I'm here to compete. Not much more than that yet.", "I'll tell you straight. I'm still sizing things up. You?", "Ask. I'll answer."],
+            "reserved+friendly": ["I don't say much, but I like our talks. Ask away.", "I take a while to open up. You've made it easier.", "I'm a watcher, mostly. Tell me about you, too."],
+            "reserved+acquainted": ["I'm quiet, mostly. I'm still learning who to talk to.", "There's more to me than I show. It takes time.", "I'll answer, but I'm slow to open up."],
+            "playful+friendly": ["I'm basically a professional snack thinker out here. What about you?", "I'm the funny one. It's a coping mechanism. You?", "Fun fact: I talk more when I'm hungry. So, constantly."],
+            "playful+acquainted": ["Okay, short version: I like games, I like snacks, and I'm bad at sitting still.", "I'm the one who makes everything weirder. You?", "Ask me anything. Warning: answers may be sandy."],
         },
         "brief": {
-            "default": ["Not much to tell yet.", "Maybe another time.", "There's not much to it.", "I'm still figuring that out."],
+            "default": ["Not much to tell yet.", "Maybe another time.", "There's not much to it.", "I'm still figuring that out.", "Ask me again tomorrow.", "Nothing exciting. Yet."],
             "warm": ["Maybe later. I'd like to hear about you first.", "Not much yet. Tell me about you?"],
             "direct": ["Short story: I'm here.", "Not a lot to say."],
             "reserved": ["Not much to say.", "Maybe later."],
@@ -59,7 +76,7 @@ const LINES := {
             "tense": ["Not really.", "Nothing to tell."],
         },
         "deflect": {
-            "default": ["Let's save the life stories for later.", "Ask me again when we've eaten.", "We've got work to do. Tell me about you first.", "Another time. What's your story?"],
+            "default": ["Let's save the life stories for later.", "Ask me again when we've eaten.", "We've got work to do. Tell me about you first.", "Another time. What's your story?", "I'd rather hear about you.", "Later. I'm not warmed up yet."],
             "warm": ["Another time, I promise. How are you?", "Not today, but I'd like to hear about you."],
             "direct": ["We've got better things to talk about.", "Not now. Let's get things done."],
             "reserved": ["I'd rather not get into it.", "I'll tell you when I'm ready."],
@@ -70,7 +87,7 @@ const LINES := {
     },
     "joke": {
         "engage": {
-            "default": ["Ha. Okay, that one got me.", "You're going to keep morale up out here.", "Okay, that was good. I needed that.", "Ha. Don't stop. We need this."],
+            "default": ["Ha. Okay, that one got me.", "You're going to keep morale up out here.", "Okay, that was good. I needed that.", "Ha. Don't stop. We need this.", "Ha! That's going to stick with me all day.", "Okay, okay. You earned that one."],
             "warm": ["You're good for morale. I mean it.", "That made my day a little lighter."],
             "direct": ["Ha. Okay, fair.", "Not bad."],
             "reserved": ["Heh. That's pretty good.", "A smile. Don't tell anyone."],
@@ -80,9 +97,17 @@ const LINES := {
             "stranger": ["Ha, okay. I think I like you.", "Ha! Good to know you're fun."],
             "guarded": ["Ha. Okay.", "Heh. Fair enough."],
             "tense": ["Heh. Fine, that was funny.", "Okay. That one was funny."],
+            "warm+friendly": ["Ha, that's cute. Tell me another?", "You're sweet. I love the effort."],
+            "warm+acquainted": ["Ha! That's sweet. Do another.", "You've got a nice way of lightening things."],
+            "direct+friendly": ["Ha. Fair enough.", "Okay. That one was fine."],
+            "direct+acquainted": ["Ha. Okay, that's decent.", "Hm. Fine, I'll give you that."],
+            "reserved+friendly": ["Heh. Not bad.", "Ha. Okay."],
+            "reserved+acquainted": ["Heh. I'll allow it.", "Ha. You caught me off guard."],
+            "playful+friendly": ["Ha! You've got me. Do another.", "Okay, that's one for the highlight reel."],
+            "playful+acquainted": ["Ha! Okay, you're in. Keep going.", "Oh, I like you. That was good."],
         },
         "flat": {
-            "default": ["...Right.", "Not really the moment.", "Ha. Sure.", "That one got lost in the heat."],
+            "default": ["...Right.", "Not really the moment.", "Ha. Sure.", "That one got lost in the heat.", "Ha... give me a second to get that.", "Mm. I'm too tired for that one."],
             "warm": ["Ha... I think I missed it. Tell me another?", "Sorry, I think my head's elsewhere."],
             "direct": ["Eh. Not for me.", "Didn't land."],
             "reserved": ["Hm.", "Ah."],
@@ -523,35 +548,48 @@ const LINES := {
             "tense": ["I'm not promising that.", "No. Don't tell me."],
         },
     },
-    # Engine-owned families (contract §2): kept exactly as delivered.
-    # Engine-owned (TEMPLATE_CONTRACT rev 2): the partner's opening line when there
-    # is nothing to recall. Keyed like any family (style+band, band, style, default).
+    # Engine-owned families (contract rev 3). Design may reword; keys stay stable.
     "_greet": {
         "engage": {
-            "default": ["Hey. What's up?", "Oh, hi.", "Hey there."],
+            "default": ["Hey. What's up?", "Oh, hi.", "Hey there.", "Hi. What's going on?"],
+            "warm": ["Hey! Good to see you.", "Oh, hi! How's it going?"],
+            "direct": ["Yeah? What's up?", "Hey. What do you need?"],
+            "reserved": ["Oh. Hi.", "Hey. Everything okay?"],
+            "playful": ["Well, hello there.", "Oh, look who it is."],
+            "close": ["Hey, you. Good to see you.", "There you are.", "Hey. I was hoping you'd stop by."],
+            "friendly": ["Hey! What's up?", "Oh, hey. Good timing.", "Hey, you. What's going on?"],
             "stranger": ["Hi. I don't think we've really talked yet.", "Oh, hello."],
-            "close": ["Hey, you. Good to see you.", "There you are."],
-            "friendly": ["Hey! What's up?", "Oh, hey. Good timing."],
-            "guarded": ["Yes?", "Hi."],
-            "tense": ["What is it?", "Yeah?"],
+            "guarded": ["Yes?", "Hi.", "Hey. What's up?"],
+            "tense": ["What is it?", "Yeah?", "Yes?"],
+            "warm+close": ["Hey, you! I'm so glad you came by.", "There you are. I've been hoping we'd talk."],
+            "playful+friendly": ["Well, if it isn't my favorite castaway.", "Look who showed up. What's the gossip?"],
         },
     },
     "_wrap": {
         "leave": {
-            "default": ["I should get back to it. Talk later.", "Let's pick this up another time."],
+            "default": ["I should get back to it. Talk later.", "Let's pick this up another time.", "I've got to move. Catch you later.", "I need to get going. We'll talk again."],
+            "warm": ["I'd better go. It was good talking.", "I should get going. Let's talk more soon."],
+            "direct": ["I've got to go. Later.", "That's it for now. Later."],
+            "reserved": ["I should go. Talk later.", "I'm going to head off. See you."],
+            "playful": ["Duty calls. Or guilt does. Either way, bye.", "Gotta go. Important sand business."],
+            "guarded": ["I have to go.", "I should go."],
+            "tense": ["I'm done here.", "I've got to go."],
         },
     },
-    # Engine-owned (TEMPLATE_CONTRACT rev 2): urgent own need ends the talk.
     "_wrap_need": {
         "leave": {
-            "default": ["I'm {condition}. I need to see to that. Talk later.", "Sorry, I'm {condition}. I have to go deal with it."],
+            "default": ["I'm {condition}. I need to see to that. Talk later.", "Sorry, I'm {condition}. I have to go deal with it.", "I'm {condition}. I can't ignore it. Talk later.", "Sorry, I'm {condition} and I need to sort that out."],
+            "warm": ["I'm sorry, I'm {condition}. I've got to take care of it. Talk soon?", "I'm {condition}. I hate to cut this short."],
+            "direct": ["I'm {condition}. I have to go.", "I'm {condition}. Gotta deal with it."],
+            "reserved": ["I'm {condition}. I need to go. Sorry.", "Sorry. I'm {condition}."],
+            "playful": ["Body says {condition}. I should listen. Bye.", "I'm {condition} and my body's arguing. I'm going."],
+            "guarded": ["I'm {condition}. I have to go.", "I'm {condition}. Talk later."],
+            "tense": ["I'm {condition}. I need to go.", "I'm {condition}. Not now."],
         },
     },
-    # Engine-owned (TEMPLATE_CONTRACT rev 2): ask_source when the speaker heard it
-    # from someone. Inert in 5E (reads use firsthand evidence only).
     "_source_relayed": {
         "engage": {
-            "default": ["I heard it from {source}. Take it with a grain of salt.", "It came from {source}. I haven't seen it myself."],
+            "default": ["I heard it from {source}. Take it with a grain of salt.", "It came from {source}. I haven't seen it myself.", "That came from {source}, not from me. I didn't see it.", "{source} told me. I can't vouch for it myself."],
         },
     },
     "_repeat": {
@@ -567,6 +605,69 @@ const LINES := {
     "_span_end": {
         "engage": {
             "default": ["Good work. I'll take it from here."],
+        },
+    },
+    # Approach openers (rev 3). Voice is the approaching NPC; band is that NPC toward the player.
+    # Lines ask for a talk and never reveal the motive or the news.
+    "_invite_get_acquainted": {
+        "engage": {
+            "default": ["Got a sec?", "Mind if I join you for a minute?", "Hey. Do you have a minute?", "Got a sec? I'm {condition}, but this won't take long."],
+            "warm": ["Hey, you! Got a minute?", "Mind if I steal you for a minute?", "Hi! Got a sec to talk?"],
+            "direct": ["Got a minute?", "You free for a minute?", "Hey. Got a sec?"],
+            "reserved": ["Um. Got a minute?", "Mind if I sit here a minute?", "Hey. Do you have a moment?"],
+            "playful": ["Hey, you! Got a sec for a very important conversation?", "Psst. Got a minute?", "Excuse me. Got a minute? It's riveting, I promise."],
+            "stranger": ["Hi. Mind if I sit with you for a minute?", "Hey, got a minute?", "Hi there. Can I join you for a bit?"],
+            "guarded": ["Got a minute?", "Can I talk to you for a second?"],
+            "tense": ["Got a second?", "Can we talk for a minute?"],
+            "warm+stranger": ["Hi! Sorry to interrupt. Got a minute?", "Hi! Mind if I join you for a minute?"],
+            "direct+stranger": ["Hey. Got a minute?", "Hi. Got a sec? Let's talk."],
+            "playful+stranger": ["Hi, hello. Got a minute for a total stranger?", "Hey. Quick question: got a minute?"],
+        },
+    },
+    "_invite_bond": {
+        "engage": {
+            "default": ["Hey, you. Got a minute?", "Come sit with me a sec?", "Got a sec? I'm {condition}, but I'd like some company.", "Hey! Do you have a minute?"],
+            "warm": ["Hey, you! Got a minute? Sit with me.", "Hi! Want to sit together for a bit?"],
+            "direct": ["Got a minute? Come sit.", "You busy? Come here a sec."],
+            "reserved": ["Hey. Got a minute?", "Mind if I sit with you?"],
+            "playful": ["Hey, you. Got a minute for your favorite castaway?", "I come bearing nothing. Got a minute anyway?"],
+            "close": ["Hey, you. Got a minute for me?", "There you are. Come sit with me?", "Hey. I was hoping to find you."],
+            "friendly": ["Hey! Got a minute?", "Come hang with me a sec?", "Got a minute? Sit with me."],
+            "guarded": ["Got a minute?", "Do you have a second?"],
+            "tense": ["Got a minute?", "Can we talk for a second?"],
+            "warm+close": ["There you are! Got a minute? Sit with me.", "Hey, you. Come sit with me for a bit?"],
+            "direct+friendly": ["Hey. Got a minute? Come sit.", "Got a sec? Come over here."],
+            "playful+close": ["Hey, trouble. Got a minute?", "There's my favorite person. Got a sec?"],
+        },
+    },
+    "_invite_gratitude": {
+        "engage": {
+            "default": ["Got a second? Something I wanted to say.", "Hey, do you have a minute?", "Can I grab you for a second?", "Got a sec? I'm {condition}, but it's worth a minute."],
+            "warm": ["Hey! Got a minute? I've been meaning to find you.", "Can I steal you for a second?", "Hi! Do you have a moment?"],
+            "direct": ["Got a sec? Won't take long.", "Hey. Got a minute? Quick one."],
+            "reserved": ["Um, got a second?", "Hey. Can I talk to you for a moment?"],
+            "playful": ["Got a sec? I come in peace.", "Hey, you. Got a minute? It's not a complaint, I promise."],
+            "close": ["Hey, you. Got a minute?", "There you are. Got a sec?"],
+            "friendly": ["Hey! Got a sec?", "Hey, got a minute? Come here."],
+            "stranger": ["Hi. Sorry to bother you. Got a second?", "Hi. Can I talk to you for a second?"],
+            "guarded": ["Got a second?", "Can I talk to you a minute?"],
+            "tense": ["Can I talk to you for a second?", "Got a minute?"],
+            "warm+close": ["Hey, you! Got a minute? I wanted to find you.", "There you are. Got a second?"],
+        },
+    },
+    "_invite_share_news": {
+        "engage": {
+            "default": ["Got a minute? Just between us.", "Can I talk to you? Not here.", "Come over here a sec?", "Got a minute? It's about {subject}."],
+            "warm": ["Hey, can I talk to you somewhere quieter?", "Got a minute? There's something I'd like you to hear."],
+            "direct": ["Got a minute? Come over here.", "Need a word. Got a sec?"],
+            "reserved": ["Can I talk to you? Quietly?", "Got a moment? Not in front of everyone."],
+            "playful": ["Psst. Over here a sec. Don't make it weird.", "Psst. Got a minute? Come here."],
+            "close": ["Hey. Got a minute? Just us.", "Come here a sec. I'd rather say it to you alone."],
+            "friendly": ["Hey, got a minute? Somewhere quieter?", "Come with me a sec? Just us."],
+            "guarded": ["Got a minute? Not here.", "Can I talk to you quietly?"],
+            "tense": ["Got a minute? Not here.", "Can we talk privately?"],
+            "warm+close": ["Hey, you. Got a minute? Just the two of us.", "Can I talk to you? It's about {subject}."],
+            "direct+friendly": ["Got a minute? It's about {subject}.", "Come over here a sec. Quiet."],
         },
     },
     # Reserved rows: not offered in 5E, present so a later phase only flips enabled_in.
