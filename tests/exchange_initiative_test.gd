@@ -501,6 +501,39 @@ func _initialize() -> void:
     var we := make()
     check(we.command(we.player_id,{"actor":me(we),"id":GameStateData.new_id(),"kind":"talk.end","target":mates(we)[0]},{}).ok==false,"talk.end outside a conversation is refused")
 
+
+    # ---- Abstract camp: an accepted talk keeps its place (share_news root cause).
+    var ab := make()
+    ab.social_physical_locations=[]
+    var abn := ""
+    for id: String in mates(ab):
+        if ab._direct_presence(id,me(ab)):
+            abn=id
+            break
+    if abn.is_empty():
+        for id: String in mates(ab):
+            var spot: Dictionary=ab.camps[ab.roster[id].location].people[id]
+            spot.activity="shore"
+            spot.stage="occupied"
+        var mine: Dictionary=ab.camps[ab.roster[me(ab)].location].people[me(ab)]
+        mine.activity="shore"
+        mine.stage="occupied"
+        for id: String in mates(ab):
+            if ab._direct_presence(id,me(ab)):
+                abn=id
+                break
+    check(not abn.is_empty(),"abstract camp: an NPC within reach of the player")
+    if not abn.is_empty() and not invite(ab,abn).is_empty():
+        answer(ab,abn,"accept")
+        ab._advance_exchanges()
+        var abv := ab.conversation_view(ab.player_id)
+        check(abv.get("active",false),"abstract camp: an accepted talk is not separated on the next tick (anchors held)")
+        if abv.get("active",false):
+            var pick: Dictionary=abv.choices[0]
+            var ar := send(ab,{"kind":"talk.act","target":abn,"exchange":abv.exchange,"step":abv.step,"intent":pick.intent,"subject":"" if pick.subjects.is_empty() else str(pick.subjects[0].ref)})
+            check(ar.ok,"abstract camp: the player can take a beat")
+            send(ab,{"kind":"talk.end","target":abn})
+
     # ---- Determinism with initiative running: continuous vs reloaded.
     var live := make("")
     advance(live,700)

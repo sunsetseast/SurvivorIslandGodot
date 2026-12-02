@@ -21,6 +21,7 @@ var tribal_dynamics: Dictionary = {}
 var social_exchange: Dictionary = {} # v9 conversations (Phase 5E)
 var _live: Dictionary = {} # transient human exchanges by actor; never serialized
 var _closed: Dictionary = {} # transient last close {with, status} per actor for the UI view
+var _talk_anchor: Dictionary = {} # transient: abstract-camp anchor of each side of a live v9 talk
 var _recalled: Dictionary = {} # transient "actor:target" -> day of the last recall opener (never saved)
 var _invite_closed: Dictionary = {} # transient last invitation outcome {from, status} per human for the UI view
 var _talk_keys: Dictionary = {} # transient memo for _talk_key (pure hash); never saved
@@ -246,6 +247,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
                 gathering_state.routes.erase(actor)
                 gathering_state.routes.erase(target)
             if ruleset_version >= 3:
+                if ruleset_version>=9: _hold_talk_anchors(actor,target)
                 camp.interrupt(actor, tick)
                 camp.interrupt(target, tick)
             camp.conversations[actor] = target
@@ -800,6 +802,13 @@ func _social_abstract(owner: String, actor: String, anchor: Array, actor_anchor:
     return facing.length()>.01 and facing.normalized().dot(Vector2(offset.x,offset.z).normalized())>=cos(deg_to_rad(70))
 
 func _social_occupied_anchor(actor: String) -> Array:
+    # v9: a pair talking in an abstract camp stays where the talk began (both were
+    # within reach to open it, and the talk interrupts their activities), instead
+    # of losing its anchor and "separating" on the next tick.
+    if ruleset_version>=9 and _talk_anchor.has(actor) and not gathering_state.routes.has(actor):
+        var camp: CampSimulation=camps[roster[actor].location]
+        if camp.conversations.has(actor) or camp.conversations.values().has(actor): return _talk_anchor[actor]
+        _talk_anchor.erase(actor)
     if gathering_state.routes.has(actor):
         var route: Dictionary=gathering_state.routes[actor]
         if route.stage=="occupied" and gathering_state.actions.has(actor):
@@ -1555,6 +1564,7 @@ func _open_invited(human: String, npc: String, row: Dictionary) -> Dictionary:
         for id: String in [human,npc]:
             CampGathering.cancel(gathering_state,id)
             gathering_state.routes.erase(id)
+    _hold_talk_anchors(human,npc)
     camp.interrupt(human,tick)
     camp.interrupt(npc,tick)
     camp.conversations[human]=npc
@@ -1684,3 +1694,11 @@ func _answer_request(human: String, npc: String, answer: String, live: Dictionar
     var event := {"type":"request_answered","with":npc,"exchange":_ref(human,int(live.id)),"answer":answer,"outcome":outcome,"category":category,"reply":text}
     if outcome=="agreed": event["deadline_ticks"]=int(tribal_dynamics.agreements[human].deadline)-tick
     return event
+
+## Abstract camps only: remember where each side stood when a talk opened (never saved;
+## a reload releases the talk anyway).
+func _hold_talk_anchors(a: String, b: String) -> void:
+    if social_physical_locations.has(roster[a].location): return
+    for actor: String in [a,b]:
+        var anchor := _social_occupied_anchor(actor)
+        if not anchor.is_empty(): _talk_anchor[actor]=anchor

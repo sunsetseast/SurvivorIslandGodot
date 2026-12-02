@@ -55,6 +55,25 @@ func answer_policy(token: String) -> Array:
     # Reading delay 0-39 ticks (up to 10 s Live); one card in ten is left
     # unanswered so the lapse path runs naturally.
     return [answer,(h/10)%40 if (h/400)%10!=0 else 1000]
+## The proxy as a talking player: on an accepted card it answers an open practical
+## request (keyed agree/decline/defer), then takes 1-3 keyed beats from the offered
+## choices and ends. NPC-NPC exchanges run 2-4 beats, so a proxy that ended every
+## talk at once could never build the trust a listener needs (share_news, NEWS_TRUST).
+func converse(sim: SeasonSimulation, human: String, npc: String, token: String, requests: Dictionary) -> void:
+    var h := token.sha256_text().right(8).hex_to_int()
+    var view := sim.conversation_view(sim.player_id,false)
+    if view.has("request"):
+        var choice: String=["agree","decline","defer"][h%3]
+        var answered := sim.command(sim.player_id,{"actor":human,"id":GameStateData.new_id(),"kind":"talk.request","target":npc,"exchange":view.exchange,"answer":choice},{})
+        if answered.ok: requests[answered.event.outcome]=int(requests.get(answered.event.outcome,0))+1
+    for k in 1+(h/3)%3:
+        view=sim.conversation_view(sim.player_id,false)
+        if not view.get("active",false) or view.choices.is_empty(): break
+        var pick: Dictionary=view.choices[(h/9+k)%view.choices.size()]
+        var ref: String="" if pick.subjects.is_empty() else str(pick.subjects[0].ref)
+        sim.command(sim.player_id,{"actor":human,"id":GameStateData.new_id(),"kind":"talk.act","target":npc,"exchange":view.exchange,"step":view.step,"intent":pick.intent,"subject":ref},{})
+    if sim.conversation_view(sim.player_id,false).get("active",false):
+        sim.command(sim.player_id,{"actor":human,"id":GameStateData.new_id(),"kind":"talk.end","target":npc},{})
 func run(catalog: SurvivorContestantCatalog, count_value: int, seed_value: int, idle_human := false) -> Dictionary:
     var v8 := make(catalog,count_value,seed_value,8)
     var sim := make(catalog,count_value,seed_value,9)
@@ -79,6 +98,7 @@ func run(catalog: SurvivorContestantCatalog, count_value: int, seed_value: int, 
     var motives := {}
     var outcomes := {}
     var human_free := 0
+    var requests := {}
     for i in 9000:
         if not idle_human:
             proxy(v8,rng8)
@@ -113,8 +133,7 @@ func run(catalog: SurvivorContestantCatalog, count_value: int, seed_value: int, 
             var policy := answer_policy(token)
             if sim.tick-offered_at>=int(policy[1]):
                 var result := sim.command(sim.player_id,{"actor":human,"id":GameStateData.new_id(),"kind":"talk.answer","target":invitation.from,"token":token,"answer":policy[0]},{})
-                if result.ok and policy[0]=="accept":
-                    sim.command(sim.player_id,{"actor":human,"id":GameStateData.new_id(),"kind":"talk.end","target":invitation.from},{})
+                if result.ok and policy[0]=="accept": converse(sim,human,invitation.from,token,requests)
         for owner: String in sim.social_exchange.recent:
             for row: Dictionary in sim.social_exchange.recent[owner]:
                 if int(row.id)<=int(last_id.get(owner,0)): continue
@@ -164,7 +183,7 @@ func run(catalog: SurvivorContestantCatalog, count_value: int, seed_value: int, 
         if JSON.stringify(objective8[key])!=JSON.stringify(objective9[key]): drift=true
     return {"per_day":per_day,"to_human_mean":0.0,"human_targets":int(targets.get(human,0)),"npc_targets_mean":mean_npc,"motives":motives,"outcomes":outcomes,
         "v8_us":cost8/9000.0,"v9_us":cost9/9000.0,"spikes":[spikes8,spikes9],"worst_us":worst9,"bytes":[SaveCodec.encode(v8.snapshot(),1,100).length(),encoded.length()],
-        "save_usec":save_usec,"edges_changed":edges,"repeats":[repeats,pairs],"objective_drift":drift,"worst8":worst8,"deliveries":[deliveries(v8),deliveries(sim)],"human_free":human_free,"rng_equal":objective8.rng_state==objective9.rng_state}
+        "save_usec":save_usec,"edges_changed":edges,"repeats":[repeats,pairs],"objective_drift":drift,"worst8":worst8,"deliveries":[deliveries(v8),deliveries(sim)],"human_free":human_free,"requests":requests,"rng_equal":objective8.rng_state==objective9.rng_state}
 ## Varied personalities (keyed hash, group totals kept at 25): with every
 ## attribute at 5 all NPCs share one social drive and only default lines fire.
 func varied_catalog() -> SurvivorContestantCatalog:
@@ -199,7 +218,7 @@ func _initialize() -> void:
             totals.pairs+=int(r.repeats[1])
             print("REPORT tribes=%d seed=%d v8_us=%.1f v9_us=%.1f spikes(>5ms)=%s worst_us(v8/v9)=%d/%d deliveries(v8/v9)=%s bytes=%s save_usec=%d edges_changed=%d human_targets=%d npc_target_mean=%.1f objective_drift=%s rng_equal=%s human_available_ticks=%d" % [count_value,seed_value,r.v8_us,r.v9_us,str(r.spikes),r.worst8,r.worst_us,str(r.deliveries),str(r.bytes),r.save_usec,r.edges_changed,r.human_targets,r.npc_targets_mean,str(r.objective_drift),str(r.rng_equal),r.human_free])
             print("REPORT   days ",", ".join(days))
-            print("REPORT   motives ",JSON.stringify(r.motives)," outcomes ",JSON.stringify(r.outcomes)," cm10 repeats ",r.repeats[0],"/",r.repeats[1])
+            print("REPORT   motives ",JSON.stringify(r.motives)," outcomes ",JSON.stringify(r.outcomes)," cm10 repeats ",r.repeats[0],"/",r.repeats[1]," requests ",JSON.stringify(r.requests))
     var quiet := run(catalog,2,42,true)
     var npc_total := 0
     var quiet_total := 0
