@@ -22,6 +22,9 @@ var dialog: PanelContainer
 var talk_scroll: ScrollContainer
 var speaker: Label
 var reply: Label
+## v9 conversation UI (UI-owned components), installed by camp.gd on the v9 test pathway only.
+var conversation: ConversationController
+var conversation_panel: ConversationPanel
 var topics: Array[Button] = []
 var practical_buttons: Dictionary = {}
 var close_button: Button
@@ -142,6 +145,7 @@ func _ready() -> void:
 
 func _layout() -> void:
     var safe := touch.safe.grow(-16.0)
+    if conversation_panel != null: conversation_panel.layout_in(safe, get_viewport_rect().size) # engineering hookup (UI_CONTRACT §1)
     banner.position = safe.position
     stats.position = safe.position + Vector2(1, 39)
     condition_button.position = safe.position + Vector2(0, 72)
@@ -194,6 +198,7 @@ func _button(value: String, action: Callable) -> Button:
     return button
 
 func refresh() -> void:
+    if conversation != null: conversation.refresh() # engineering hookup (UI_CONTRACT §1)
     var view := camp.session.view("tonsai")
     if view.get("marooning_season", false):
         banner.text = "DAY %d — CAMP PHASE" % int(view.day)

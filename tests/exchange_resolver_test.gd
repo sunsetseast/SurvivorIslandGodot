@@ -222,7 +222,7 @@ func _initialize() -> void:
     # Personality variation: same act, different listener styles, different lines.
     var texts := {}
     for ratings: Dictionary in [{"social":.5},{"social":.5,"aggression":.9},{"social":.5,"likeability":.9},{"social":.5,"paratend":.9},{"social":.5,"connections":.9}]:
-        var v := {"edge":[600,600,500,400],"knows":true,"negative_today":false,"ratings":ratings,"privacy":"open","low":false,"urgent":false,"beats":0,"reads":0,"daily_reads":0,"repeat":false,"speaker_social":.5,"needs":[],"today_evidence":0,"about":{"knows":false,"roles":[],"trust":500,"other":""},"relevant":false,"source_withheld":false}
+        var v := {"edge":[500,600,500,100],"knows":true,"negative_today":false,"ratings":ratings,"privacy":"open","low":false,"urgent":false,"beats":0,"reads":0,"daily_reads":0,"repeat":false,"speaker_social":.5,"needs":[],"today_evidence":0,"about":{"knows":false,"roles":[],"trust":500,"other":""},"relevant":false,"source_withheld":false}
         var res := SocialExchange.resolve(v,"check_in",3)
         texts[ConversationTemplates.render(res.line,{})]=true
     check(texts.size()>=3,"listener personality varies the line (OD11)")

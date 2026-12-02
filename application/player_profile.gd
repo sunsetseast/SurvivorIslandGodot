@@ -3,7 +3,7 @@ extends RefCounted
 ## Local guest identity can later be bound to an authenticated account.
 ## Preferences live outside the season and are device-specific in Phase 3A.
 
-const DEFAULTS := {"camera_steering": false, "sensitivity": 1.0, "economy": false, "run": false}
+const DEFAULTS := {"camera_steering": false, "sensitivity": 1.0, "economy": false, "run": false, "conversation_clock": ConversationTuning.DEFAULT_CLOCK_MODE}
 var guest_id := ""
 var preferences := DEFAULTS.duplicate()
 var available := false
@@ -35,6 +35,10 @@ func _init(store: LocalDataStore) -> void:
                     if is_equal_approx(float(value), level):
                         preferences[key] = level
                         break
+        elif key == "conversation_clock":
+            # Player preference only (OD1); never part of the season save.
+            if value is String and value in ConversationTuning.CLOCK_ORDER:
+                preferences[key] = value
         elif value is bool:
             preferences[key] = value
 

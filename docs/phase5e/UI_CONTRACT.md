@@ -2,7 +2,7 @@
 
 Status: **binding for M2**, written by engineering early in M2. The UI layer reads and calls **only** what this file lists. Anything not listed is hidden state, even if GDScript lets you reach it. Changes go through engineering and are announced as a new revision of this file.
 
-Revision 1 (Dec 1, 2026). Ruleset: v9 test pathway only (OD4). Normal play stays v8 and keeps its existing dialogue UI unchanged until the owner authorizes v9.
+Revision 2 (Dec 1, 2026). Rev 2 adds: the engineering HUD hookup (§1.1), the clock preference key (§2.3), the 4-row panel cap (§2.2) and the M3 approach-card plan (§5). Ruleset: v9 test pathway only (OD4). Normal play stays v8 and keeps its existing dialogue UI unchanged until the owner authorizes v9.
 
 ## 1. Ownership
 
@@ -15,6 +15,21 @@ Revision 1 (Dec 1, 2026). Ruleset: v9 test pathway only (OD4). Normal play stays
 | `simulation/conversation_lines.gd` (all player-visible text, including option labels) | Design (see TEMPLATE_CONTRACT.md) |
 
 UI never edits the simulation, the session, the save code or the line content. If the UI needs a field that is not listed here, ask engineering.
+
+### 1.1 Engineering hookup (outside the UI region)
+
+- `tonsai/camp.gd` `_install_conversation_ui()` runs only when the session is v9 (`camp.conversation_v9()`). It does four things:
+  - creates the `ConversationPanel` and `ConversationController` under the HUD;
+  - sets `panel.name_resolver` from the public inhabitant display names;
+  - applies the stored clock preference;
+  - persists clock changes through `camp.remember_preference("conversation_clock", mode)`.
+- v1–v8 never install them.
+- `tonsai/hud.gd` has three engineering lines, each marked "engineering hookup":
+  - the `conversation` and `conversation_panel` variables;
+  - `conversation_panel.layout_in(safe, viewport size)` at the top of `_layout()`;
+  - `conversation.refresh()` at the top of the 0.35 s `refresh()`.
+- `camp._apply_talk_result` refreshes the controller on open, beat and close in v9. It never calls `hud.show_dialog`, `hud.touch.cancel()` or `player.locked = true` on v9; v8 is unchanged.
+- `camp.dialogue_holds()` is true only for v1–v8 dialogue. `game_app.gd` and `camp.gd` pause and lock only when it is true.
 
 ## 2. What the UI may read
 
@@ -53,13 +68,15 @@ This is the single read surface. It is a defensive copy, so mutating it has no e
 - If `subjects` is empty, choosing the entry submits `talk.act` with `subject: ""`.
 - If `subjects` is not empty, show a second picker. Render each subject's `label` into the entry label's `{subject}`, then submit `ref`.
 - Subject labels are produced by the engine **from the player's own facts only**: public names, or descriptions of the player's own memories such as "the water you carried". The UI must not build labels itself.
+- **Panel cap (lead decision):** the panel shows at most **4 rows** at a time. Further entries are reached through the panel's own paging or category mode, never by dropping them.
 - Order: follow-ups first, then `ConversationCatalog.CATEGORIES` order (`connect`, `camp_work`, `read`, `about`, `relationships`; `game` and `idols` hold only reserved rows in 5E), then catalog order. The UI may group by `category`, but must not reorder within a category and must not hide entries. Hiding entries would create false dead ends.
 
 ### 2.3 Clock
 
 - `session.clock_mode() -> String` returns one of `ConversationTuning.CLOCK_ORDER` (`relaxed`, `live`, `held`). The default is `ConversationTuning.DEFAULT_CLOCK_MODE` (`relaxed`, provisional, OD1).
 - `ConversationTuning.CLOCK_ORDER` is the list for a settings toggle. Display labels belong to UI_UX.md.
-- The mode is a **player preference**, stored by the UI with the other HUD preferences (`apply_preferences`). It is never stored in the season save.
+- The mode is a **player preference**, stored under `PlayerProfile.preferences["conversation_clock"]`. Values are in `CLOCK_ORDER`; anything else loads as the default. It is never stored in the season save.
+- Engineering's install code applies the stored value and persists changes, so the UI only emits `clock_preference_changed`.
 
 ### 2.4 Static data the UI may read
 
@@ -117,11 +134,18 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 
 `response` values (`engage`, `brief`, `flat`, `withhold`, `deflect`, `hedge`, `decline`, `busy`, `leave`) may select an animation or tone. They must never be shown as text, scores or icons that reveal a numeric judgement.
 
-## 5. Reserved for M3 (approach card), provisional shape
+## 5. Reserved for M3 (approach card): planned shape
 
-- `conversation_view().invitation` will be `{token, from, label}`, or absent. At most one exists at a time (OD6).
-- Calls will be `camp.answer_invitation(token, answer)` with `answer` in `accept`, `later` or `decline`.
-- The UI may build the card component now against this shape. Engineering confirms it in a contract revision at M3.
+| Item | Plan |
+|---|---|
+| Invitation | `conversation_view().invitation` is `{token, from, label, progress, remaining_ticks}`, or absent. At most one exists at a time (OD6). |
+| Answers | **Exactly three (lead decision):** `accept`, `later` and `brush_off`. No fourth answer. |
+| Call | `camp.answer_invitation(token, answer)`. |
+| Lapse progress (UI ask) | `progress` is a normalized 0..1 value: 0 when offered, 1 when lapsing. `remaining_ticks` counts simulation ticks left. Both are mode-agnostic: in Held, `remaining_ticks` does not fall with wall time, so the bar stands still. The UI must not convert ticks to seconds itself; ask engineering for a helper if needed. |
+| Distance cue (UI ask) | `camp.conversation_distance() -> float`, the partner's distance divided by `REACH`. It is computed in engineering glue from rendered positions both players can see. It reaches 1.0 at separation. Not part of the simulation view. |
+| Relationship chip (UI ask) | `conversation_view().familiarity`, one of `new`, `met` or `familiar`. It derives **only** from the player's own facts: whether the player has a first impression of the partner, and how many exchanges are in the player's own history with them. It never exposes trust, affinity, bands or the partner's view of the player. |
+
+Engineering confirms these in a contract revision at M3. UI may build against this shape now.
 
 ## 6. Never (hidden-state rules, checked in review and by `exchange_privacy_test`)
 

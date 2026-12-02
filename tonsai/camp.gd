@@ -84,6 +84,8 @@ func _ready() -> void:
     layer.add_child(hud)
     if profile != null:
         hud.apply_preferences()
+    if conversation_v9():
+        _install_conversation_ui()
     if OS.has_feature("web"):
         _bridge = JavaScriptBridge.get_interface("window")
         _review = bool(JavaScriptBridge.eval("new URLSearchParams(location.search).has('review')"))
@@ -213,6 +215,24 @@ func _valid_point(point: Vector3) -> bool:
     return Geometry2D.is_point_in_polygon(Vector2(point.x, point.z), _territory) \
         and point.y >= site.height(point.x, point.z) - .35
 
+## v9 test pathway only (OD4): hosts the UI-owned panel and controller under the
+## HUD. v1-v8 never install them and keep the developer dialog unchanged.
+func _install_conversation_ui() -> void:
+    var panel := ConversationPanel.new()
+    panel.name_resolver = func(id: String) -> String:
+        for npc in inhabitants:
+            if npc.contestant == id: return npc.display_name
+        return ""
+    hud.add_child(panel)
+    var controller := ConversationController.new()
+    hud.add_child(controller)
+    controller.setup(self, session, panel)
+    hud.conversation = controller
+    hud.conversation_panel = panel
+    controller.apply_clock_preference(str(profile.preferences.get("conversation_clock", ConversationTuning.DEFAULT_CLOCK_MODE)) if profile != null else ConversationTuning.DEFAULT_CLOCK_MODE)
+    controller.clock_preference_changed.connect(func(mode: String) -> void: remember_preference("conversation_clock", mode))
+    hud._layout()
+
 ## v1-v8 dialogue pauses the world and locks the player. v9 does neither (OD1,
 ## OD8): the world runs at the session's clock mode and walking away ends it.
 func conversation_v9() -> bool:
@@ -291,18 +311,23 @@ func _apply_talk_result(result: Dictionary) -> void:
             for npc in inhabitants:
                 if npc.contestant == event.with:
                     partner = npc
-                    hud.touch.cancel()
-                    player.locked = not conversation_v9()
+                    if not conversation_v9():
+                        # v1-v8 only: dialogue takes the touch and locks the player.
+                        hud.touch.cancel()
+                        player.locked = true
                     partner.interrupt(player)
                     if remote != null:
                         partner.talking_to = null
-                    hud.show_dialog(partner.display_name)
+                    if hud.conversation != null:
+                        hud.conversation.refresh()
+                    else:
+                        hud.show_dialog(partner.display_name)
                     break
         "practical_reply":
             hud.reply.text=event.reply
         "conversation_beat":
             player.presentation.select(&"Talk")
-            hud.reply.text = event.reply
+            if hud.conversation != null: hud.conversation.refresh()
             if event.get("ended", false):
                 _apply_talk_result({"ok":true, "event":{"type":"conversation_closed", "with":event.with}})
         "conversation_reply":
@@ -312,9 +337,12 @@ func _apply_talk_result(result: Dictionary) -> void:
             if is_instance_valid(partner):
                 partner.resume()
             partner = null
-            player.locked = false
             player.presentation.select(&"Idle")
-            hud.hide_dialog()
+            if hud.conversation != null:
+                hud.conversation.refresh()
+            else:
+                player.locked = false
+                hud.hide_dialog()
 
 func set_economy(enabled: bool) -> void:
     economical = enabled

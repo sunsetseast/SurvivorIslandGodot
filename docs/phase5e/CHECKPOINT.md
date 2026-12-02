@@ -44,6 +44,14 @@ Existing suites keep their exact counts (ACCEPTANCE.md §7; root VALIDATION.md "
 - Codec size gates compare `ruleset_version` with `==`/`!=` because JSON numbers decode as floats (Array membership is type-strict); the storage suite pads real saves to each cap to prove the gates.
 - A v9 save in a slot would still load through GameApp's `restore(state, true, 8)` (no downgrade). No normal-play path creates one.
 
+## Activation prerequisites (resolve before the owner authorizes v9)
+
+- All M3 gates pass, plus explicit owner authorization (OD4).
+- A v9 save in a slot loads as v9 in normal play: decide whether normal play refuses, quarantines or plays such a save.
+- Dedicated-server restore default version: `server/main.gd` calls `SeasonSimulation.restore(saved.season)` with the default target 7; set it explicitly before any v9 server path.
+- The v9 worst case is re-measured at each milestone. It must stay at or below 3,250,000, and records are tightened first if not; the cap is never raised without the owner. Last measured: 3,125,488, after M1. M2 adds no saved fields.
+- iPhone Safari capacity for six v9 generations (OD14).
+
 ## Noted follow-ups
 
 - `docs/phase5d/CHECKPOINT.md` and `SPEC.md` cite the v8 extension bound **207,550**; the suite prints **208,846** after the retained-provenance follow-up. Earlier phase documents are left as historical records; root VALIDATION.md now carries the correction notes (5D bound and gathering 13052 → 13055).

@@ -85,6 +85,7 @@ func _initialize() -> void:
     check(flagged==view.follow_ups and not flagged.is_empty() and flagged.all(func(i: String) -> bool: return i in expected),"CM10: follow-ups of the last beat lead the list")
     check(view.choices[0].follow_up,"first choice is a follow-up")
 
+    print("SECTION ",'Bystanders'.replace("'",""))
     # ---- Bystanders and nearby (open beats only, once per exchange).
     check(view.nearby,"nearby when tribemates can see the pair")
     var watchers := m.slice(1)
@@ -120,6 +121,7 @@ func _initialize() -> void:
     check(qm.slice(1).all(func(w: String) -> bool: return quiet.social_exchange.sightings[w].is_empty()),"aside beats are not overheard (OD2)")
     send(quiet,{"kind":"talk.end","target":qm[0]})
 
+    print("SECTION ",'Separation'.replace("'",""))
     # ---- Separation closes cleanly from the world tick (OD8).
     send(sim,{"kind":"talk.begin","target":npc})
     seen_by[npc]=false
@@ -130,6 +132,7 @@ func _initialize() -> void:
     check(not view.active and view.closed.status=="left" and edge(sim,npc,player)==l0,"walking away ends as left with no effect")
     check(not sim.camps[sim.roster[player].location].conversations.has(player),"separation releases the participation lock")
 
+    print("SECTION ",'Clock modes'.replace("'",""))
     # ---- Clock modes (OD1, TM1-TM5): rates follow ConversationTuning.
     var csim := make()
     var cp := me(csim)
@@ -161,6 +164,7 @@ func _initialize() -> void:
     var old := SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
     check(LocalGameSession.new(old,old.player_id).conversation_view().is_empty(),"no conversation view below v9")
 
+    print("SECTION ",'CM10 recall'.replace("'",""))
     # ---- CM10 recall: next day, the partner refers back once.
     var rsim := make()
     var rp := me(rsim)
@@ -182,6 +186,7 @@ func _initialize() -> void:
     check(str(send(rsim,{"kind":"talk.begin","target":rn}).event.reply).is_empty(),"recall happens at most once a day")
     send(rsim,{"kind":"talk.end","target":rn})
 
+    print("SECTION ",'CC8 spend_time'.replace("'",""))
     # ---- CC8 spend_time: a bounded span; effect only if it completes.
     var outcomes := {}
     for attempt in ["complete","separated","held"]:
