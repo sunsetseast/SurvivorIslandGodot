@@ -27,6 +27,7 @@ func setup(camp_value: Object, session_value: Object, panel_value: ConversationP
     panel = panel_value
     card = card_value
     panel.act_requested.connect(act)
+    panel.request_chosen.connect(answer_request)
     panel.end_requested.connect(end)
     panel.clock_mode_requested.connect(request_clock_mode)
     if card != null:
@@ -179,3 +180,23 @@ func answer_invitation(token: String, answer: String) -> void:
             elif str(event.get("type", "")) == "conversation_opened":
                 panel.invited = bool(event.get("invited", false))
     refresh()
+
+## UI_CONTRACT §5.3: answer an open practical request. A stale or missing hookup
+## is re-read quietly; the conversation stays open and step is not advanced here.
+func answer_request(exchange: String, answer: String) -> void:
+    var agreed := ""
+    if camp != null and camp.has_method("answer_request"):
+        var result: Variant = camp.call("answer_request", exchange, answer)
+        if result is Dictionary:
+            var outcome := result as Dictionary
+            var event: Dictionary = outcome.get("event", {}) if outcome.get("event", {}) is Dictionary else {}
+            if not bool(outcome.get("ok", true)):
+                panel.choices.unlock()
+                refresh()
+                return
+            if str(event.get("type", "")) == "request_answered" and str(event.get("outcome", "")) == "agreed":
+                agreed = str(event.get("category", ""))
+    refresh()
+    if not agreed.is_empty():
+        panel.set_agreed(agreed)
+

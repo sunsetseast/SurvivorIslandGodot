@@ -34,6 +34,57 @@ func drag(id: int, point: Vector2, relative: Vector2) -> void:
     root.push_input(event, true)
 
 ## An NPC the engine will let approach the player now (available, in presence).
+
+## Open a practical-request conversation through the approach card (engine fixture
+## plus accept). `skip` are NPCs who already declined today.
+func ensure_practical_needs(sim: SeasonSimulation, me_id: String) -> void:
+    for id: String in sim.roster:
+        if id == me_id or not sim.roster.has(id) or sim.roster[id].tribe != sim.roster[me_id].tribe:
+            continue
+        if sim.water_state.canteens.has(id):
+            sim.water_state.canteens[id] = 0
+    sim._tick_memo.clear()
+    sim._tick_memo_at = -1
+
+func open_practical(sim: SeasonSimulation, me_id: String, skip: Array) -> Dictionary:
+    if sim.social_exchange.invitations.has(me_id):
+        sim.social_exchange.invitations.erase(me_id)
+    sim.social_physical_locations = [sim.roster[me_id].location]
+    sim.dynamics_observer = func(_a: String, _b: String, _l: String, _m: String) -> bool: return true
+    ensure_practical_needs(sim, me_id)
+    for npc: TonsaiNpc in camp.inhabitants:
+        if not sim.roster.has(npc.contestant):
+            continue
+        var need: Dictionary = SocialInitiative.practical_need(sim, npc.contestant, me_id)
+        if need.is_empty() or ("%s:%s" % [npc.contestant, need.category]) in skip:
+            continue
+        sim.camps[sim.roster[npc.contestant].location].interrupt(npc.contestant, sim.tick)
+        npc.delay = 1000
+        npc.position = camp.player.position + Vector3(.8, .1, 0)
+        if not SocialInitiative.available(sim, npc.contestant) or not sim._direct_presence(npc.contestant, me_id):
+            continue
+        sim.social_exchange.intentions.erase(npc.contestant)
+        sim.social_exchange.intentions[npc.contestant] = {"m": "practical", "to": me_id, "st": "seek", "ev": "d" + str(sim.day()), "s": str(need.category), "at": sim.tick, "n": 0, "r": -1, "day": sim.day()}
+        if not sim._intention_try(npc.contestant):
+            sim.social_exchange.intentions.erase(npc.contestant)
+            continue
+        camp.hud.conversation.refresh()
+        await frames(2)
+        var card: ConversationApproachCard = camp.hud.conversation_card
+        if card == null or card.state != "waiting":
+            sim.social_exchange.intentions.erase(npc.contestant)
+            continue
+        card.armed_at_msec = 0
+        card.press("accept")
+        await frames(3)
+        var view := camp.conversation_view()
+        if bool(view.get("active", false)) and not (view.get("request", {}) as Dictionary).is_empty():
+            return {"npc": npc, "category": str(need.category), "exchange": str(view.get("exchange", "")), "step": int(view.get("step", 0))}
+        if camp.hud.conversation_panel.is_open():
+            camp.end_talk()
+            await frames(2)
+    return {}
+
 func approacher(sim: SeasonSimulation, me_id: String, skip: Array) -> TonsaiNpc:
     for npc: TonsaiNpc in camp.inhabitants:
         if npc.contestant in skip or not sim.roster.has(npc.contestant):
@@ -326,6 +377,61 @@ func run() -> void:
     check(not card.visible, "the closed record does not resurrect the card")
     camp.hud.refresh()
     check(camp.hud.run_button.visible or camp.player.swimming(), "HUD buttons return once the card is gone")
+
+    # ---- Rev 4: practical request answers (UI_CONTRACT §5.3).
+    ensure_practical_needs(sim, me_id)
+    var declined_ids: Array = []
+    var expected_labels := {"water": "I'll get water", "materials": "I'll find some"}
+    # Decline, then defer, then agree (agree leaves the player busy). Each one
+    # answers through the panel, stays open, leaves step alone, and drops the rows.
+    for answer in ["defer", "decline", "agree"]:
+        var opened: Dictionary = await open_practical(sim, me_id, declined_ids)
+        if opened.is_empty():
+            var why: Array = []
+            for n: TonsaiNpc in camp.inhabitants:
+                var shortfall: Dictionary = SocialInitiative.practical_need(sim, n.contestant, me_id) if sim.roster.has(n.contestant) else {}
+                why.append("%s need=%s avail=%s present=%s" % [n.contestant, shortfall, SocialInitiative.available(sim, n.contestant) if sim.roster.has(n.contestant) else false, sim._direct_presence(n.contestant, me_id) if sim.roster.has(n.contestant) else false])
+            check(false, "a practical request opened for %s (%s)" % [answer, why])
+        if opened.is_empty():
+            continue
+        var req_npc: TonsaiNpc = opened.npc
+        var category: String = opened.category
+        var labels := panel.choices.visible_labels()
+        var agree_text := str(expected_labels.get(category, "I'll help"))
+        check(labels.size() >= 3 and labels.size() <= 4 and labels[0] == agree_text and labels[1] == "Not this time" and labels[2] == "Maybe later", "request shown for %s (%s): %s" % [answer, category, labels])
+        check(panel.choices.rows[0].custom_minimum_size.y == ConversationStyle.TOUCH_MIN, "request rows keep the 88-unit target")
+        var request_step := int(opened.step)
+        var lines_before := (camp.conversation_view().get("transcript", []) as Array).size()
+        panel.choices.armed_at_msec = 0
+        var index: int = int({"agree": 0, "decline": 1, "defer": 2}[answer])
+        panel.choices.activate(index)
+        panel.choices.activate(index)
+        await frames(3)
+        var answered := camp.conversation_view()
+        check(bool(answered.get("active", false)) and panel.is_open(), "%s keeps the conversation open" % answer)
+        check(int(answered.get("step", -1)) == request_step, "%s does not advance step (%s -> %s)" % [answer, request_step, answered.get("step", -1)])
+        check(not answered.has("request") and agree_text not in panel.choices.visible_labels(), "%s drops the request rows: %s" % [answer, panel.choices.visible_labels()])
+        check((answered.get("transcript", []) as Array).size() == lines_before + 1 and panel.transcript.last_line() == str((answered.transcript as Array).back().text), "%s shows one NPC reply in the transcript" % answer)
+        if answer == "agree":
+            check(panel.agreed_category == category and panel.context_chip.word.text == "Agreed: " + category, "agree shows the Agreed chip: %s" % [panel.context_chip.word.text])
+            check(not PackedStringArray(panel.context_chip.word.text.split(" ")).has("240") and not str(panel.transcript.last_line()).contains("240"), "deadline_ticks is not shown as a number")
+            var stale_result: Dictionary = camp.answer_request(str(opened.exchange), "decline")
+            var stale_lines := (camp.conversation_view().get("transcript", []) as Array).size()
+            controller.refresh()
+            await frames(1)
+            check(not stale_result.get("ok", true) and stale_result.get("reason", "") == "stale" and panel.is_open() and (camp.conversation_view().get("transcript", []) as Array).size() == stale_lines, "a stale request answer is quiet and changes nothing")
+        else:
+            check(panel.agreed_category.is_empty(), "%s does not show an Agreed chip" % answer)
+        if answer == "decline":
+            declined_ids.append("%s:%s" % [req_npc.contestant, category])
+        panel.arm(Time.get_ticks_msec() - 1000)
+        panel.end_button.pressed.emit()
+        await frames(2)
+        if camp.conversation_view().get("active", false):
+            camp.end_talk()
+            await frames(4)
+        check(not panel.is_open() and not camp.conversation_view().get("active", false), "%s can still end the conversation" % answer)
+
 
     camp.queue_free()
     await process_frame

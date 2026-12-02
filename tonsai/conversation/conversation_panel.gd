@@ -6,6 +6,7 @@ extends PanelContainer
 ## (End, partner wrap-up, walking away, interrupt) goes through finish().
 
 signal act_requested(intent: String, ref: String)
+signal request_chosen(exchange: String, answer: String)
 signal end_requested
 signal clock_mode_requested(mode: String)
 signal dismissed(status: String)
@@ -27,6 +28,8 @@ var close_status := ""
 var reduced_motion := false
 ## True when this conversation opened from an accepted approach card.
 var invited := false
+## Category of an agreed practical request in this conversation, or empty.
+var agreed_category := ""
 var armed_at_msec := 0
 ## Resolves a contestant id to a public display name (existing roster projection).
 var name_resolver: Callable
@@ -148,6 +151,7 @@ func _init() -> void:
     pace_button.add_child(pace_glyph)
     chip_row.add_child(pace_button)
     choices.chosen.connect(_on_chosen)
+    choices.request_chosen.connect(_on_request_chosen)
     choices.pace_chosen.connect(_on_pace_chosen)
     choices.depth_changed.connect(func(d: int) -> void: back_button.visible = d > 0 and state == "active")
     body.add_child(choices)
@@ -244,6 +248,7 @@ func dismiss() -> void:
         _tween.tween_callback(hide)
     partner = ""
     invited = false
+    agreed_category = ""
     dismissed.emit(status)
 
 ## Docks bottom-right in `safe` (already inset by the host), right of the CampTouch claim split.
@@ -276,6 +281,7 @@ func _open(with_id: String) -> void:
     partner = with_id
     partner_name = str(name_resolver.call(with_id)) if name_resolver.is_valid() else ""
     close_status = ""
+    agreed_category = ""
     _step = -1
     _exchange = ""
     _signature = ""
@@ -312,10 +318,11 @@ func _update(view: Dictionary) -> void:
     var new_beat := exchange != _exchange or step != _step
     # The HUD polls every 0.35 s: rebuild only when this beat's content changed,
     # so a drilled-in category, subject picker or pace list is not reset.
-    var signature := JSON.stringify([view.get("transcript", []), view.get("choices", []), view.get("privacy", "open")])
+    var signature := JSON.stringify([view.get("transcript", []), view.get("choices", []), view.get("privacy", "open"), view.get("request", {})])
     var before := transcript.last_line()
     if new_beat or signature != _signature:
         transcript.render(view.get("transcript", []), partner)
+        choices.set_request(view.get("request", {}))
         choices.render(view.get("choices", []), new_beat)
     _exchange = exchange
     _step = step
@@ -330,6 +337,8 @@ func _update(view: Dictionary) -> void:
 func _update_context(view: Dictionary) -> void:
     if distance >= STAY_CLOSE_AT:
         context_chip.set_cue("winding", "Stay close")
+    elif not agreed_category.is_empty():
+        context_chip.set_cue("check", "Agreed: " + agreed_category)
     elif int(view.get("beats_left", ConversationTuning.MAX_PLAYER_BEATS)) <= 1:
         context_chip.set_cue("winding", "Wrapping up")
     elif bool(view.get("nearby", false)):
@@ -379,6 +388,15 @@ func _on_pace_chosen(mode: String) -> void:
 
 func _on_chosen(intent: String, ref: String) -> void:
     act_requested.emit(intent, ref)
+
+func _on_request_chosen(answer: String) -> void:
+    request_chosen.emit(_exchange, answer)
+
+func set_agreed(category: String) -> void:
+    agreed_category = category
+    if state in ["active", "collapsed"]:
+        _update_context(_last_view)
+
 
 func _process(_delta: float) -> void:
     if state == "closing" and Time.get_ticks_msec() - _closing_since >= ConversationStyle.CLOSE_HOLD_MS:

@@ -7,6 +7,7 @@ extends PanelContainer
 ## pooled Buttons that act on release.
 
 signal chosen(intent: String, ref: String)
+signal request_chosen(answer: String)
 signal pace_chosen(mode: String)
 signal depth_changed(depth: int)
 
@@ -24,6 +25,8 @@ var entry: Dictionary = {}
 var clock_mode := ConversationTuning.DEFAULT_CLOCK_MODE
 ## Modes the session accepts (shared worlds refuse Held; remote sessions allow only Live).
 var offered_modes: Array = ConversationTuning.CLOCK_ORDER.duplicate()
+## Open practical request from the view (`category`, `answers`), or empty.
+var request: Dictionary = {}
 var armed_at_msec := 0
 var committed := false
 var rows: Array[Button] = []
@@ -46,6 +49,21 @@ func _init() -> void:
 ## Replaces the offered choices. `new_beat` returns to the opening list; a
 ## re-read of the same beat keeps the player's place (category, subject picker,
 ## pace list). Choices are never kept across beats.
+func set_request(value: Variant) -> void:
+    request = value as Dictionary if value is Dictionary else {}
+
+## Short, neutral labels (UI-owned). No penalty language and no numbers.
+func request_label(answer: String, category := "") -> String:
+    match answer:
+        "agree":
+            return "I'll get water" if category == "water" else "I'll find some" if category == "materials" else "I'll help"
+        "decline":
+            return "Not this time"
+        "defer":
+            return "Maybe later"
+        _:
+            return ""
+
 func render(choices: Array, new_beat := true) -> void:
     _choices = choices.duplicate(true)
     committed = false
@@ -127,16 +145,22 @@ func _rebuild() -> void:
     _actions.clear()
     match mode:
         "opening":
-            if _choices.size() <= ConversationStyle.VISIBLE_ROWS:
+            _append_request_actions()
+            var room := ConversationStyle.VISIBLE_ROWS - _actions.size()
+            if room <= 0:
+                pass
+            elif _choices.size() <= room:
                 for choice: Variant in _choices:
                     _actions.append({"kind": "entry", "choice": choice, "text": _entry_label(choice)})
             else:
+                var cap: int = maxi(room - 1, 0)
                 var picks: Array = []
-                for choice: Variant in _choices:
-                    if choice.get("follow_up", false) and picks.size() < MAX_SUGGESTIONS:
-                        picks.append(choice)
-                if picks.is_empty():
-                    picks = _choices.slice(0, MAX_SUGGESTIONS)
+                if cap > 0:
+                    for choice: Variant in _choices:
+                        if choice.get("follow_up", false) and picks.size() < cap:
+                            picks.append(choice)
+                    if picks.is_empty():
+                        picks = _choices.slice(0, cap)
                 for choice: Variant in picks:
                     _actions.append({"kind": "entry", "choice": choice, "text": _entry_label(choice)})
                 _actions.append({"kind": "more", "text": "More topics  ›"})
@@ -208,6 +232,8 @@ func _on_row(index: int) -> void:
                 _commit(index, str(choice.get("intent", "")), "")
         "subject":
             _commit(index, str(entry.get("intent", "")), action.ref)
+        "request":
+            _commit_request(index, str(action.get("answer", "")))
         "pace":
             clock_mode = action.id
             mode = "opening"
@@ -221,3 +247,24 @@ func _commit(index: int, intent: String, ref: String) -> void:
         rows[i].modulate.a = 1.0 if i == index else .55
     rows[index].text = "• " + rows[index].text
     chosen.emit(intent, ref)
+
+func _append_request_actions() -> void:
+    if request.is_empty():
+        return
+    var category := str(request.get("category", ""))
+    var answers: Array = request.get("answers", ["agree", "decline", "defer"])
+    for answer: Variant in answers:
+        var label := request_label(str(answer), category)
+        if not label.is_empty():
+            _actions.append({"kind": "request", "answer": str(answer), "text": label})
+
+func _commit_request(index: int, answer: String) -> void:
+    committed = true
+    for i in rows.size():
+        rows[i].disabled = true
+        rows[i].modulate.a = 1.0 if i == index else .55
+    rows[index].text = "• " + rows[index].text
+    # Re-arm: answer_request refreshes in this same stack and render() clears
+    # committed, so a second tap would otherwise land on a talking-on choice.
+    armed_at_msec = Time.get_ticks_msec() + ConversationStyle.ARMING_MS
+    request_chosen.emit(answer)

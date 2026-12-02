@@ -28,6 +28,11 @@ class FakeCamp:
     func answer_invitation(token: String, answer: String) -> Dictionary:
         answers.append([token, answer])
         return answer_result
+    var request_answers: Array = []
+    var request_result: Dictionary = {"ok": true}
+    func answer_request(exchange: String, answer: String) -> Dictionary:
+        request_answers.append([exchange, answer])
+        return request_result
     func begin_talk() -> bool:
         return true
     func end_talk() -> void:
@@ -488,6 +493,70 @@ func run() -> void:
     check(card3.state == "hidden", "a stale answer hides the card quietly")
     # The pace list shows only offered modes on the real panel too.
     check(card3.lapse.custom_minimum_size.y == 8, "lapse bar stays thin")
+
+
+    # ---- Rev 4: practical request answers (UI_CONTRACT §5.3).
+    # A fresh panel so an earlier clock-mode controller sharing panel3 cannot
+    # refresh an empty view over the request answers.
+    var panel4 := ConversationPanel.new()
+    panel4.reduced_motion = true
+    panel4.name_resolver = func(id: String) -> String: return {"c_mara": "Mara"}.get(id, "")
+    host.add_child(panel4)
+    var ctlr := ConversationController.new()
+    root.add_child(ctlr)
+    ctlr.setup(camp3, sess3, panel4, card3)
+    var req_view := fixture_view()
+    req_view.step = 2
+    req_view.transcript = [{"speaker": "c_mara", "intent": "practical_request", "response": "engage", "text": "Could you fetch some water?"}]
+    req_view.request = {"category": "water", "answers": ["agree", "decline", "defer"]}
+    camp3.views = [req_view]
+    camp3.request_answers.clear()
+    camp3.acts.clear()
+    camp3.distance = 0.0
+    ctlr.refresh()
+    var req_labels := panel4.choices.visible_labels()
+    check(panel4.is_open() and req_labels.size() == 4 and req_labels[0] == "I'll get water" and req_labels[1] == "Not this time" and req_labels[2] == "Maybe later" and req_labels[3].begins_with("More topics"), "request rows take priority in the 4-row cap: %s" % [req_labels])
+    check(panel4.choices.rows[0].custom_minimum_size.y == ConversationStyle.TOUCH_MIN, "request rows keep the 88-unit target")
+    var req_acts: Array = []
+    panel4.request_chosen.connect(func(ex: String, ans: String) -> void: req_acts.append([ex, ans]))
+    panel4.arm(Time.get_ticks_msec() + 10000)
+    panel4.choices.activate(0)
+    check(req_acts.is_empty() and camp3.request_answers.is_empty(), "request taps inside the arming window are ignored")
+    panel4.choices.armed_at_msec = 0
+    var after := fixture_view()
+    after.step = 2
+    after.transcript = [req_view.transcript[0], {"speaker": "c_mara", "intent": "practical_request", "response": "engage", "text": "Thank you, that would help."}]
+    camp3.request_result = {"ok": true, "event": {"type": "request_answered", "with": "c_mara", "exchange": TOKEN, "answer": "agree", "outcome": "agreed", "category": "water", "reply": "Thank you, that would help.", "deadline_ticks": 240}}
+    camp3.views = [after]
+    panel4.arm(Time.get_ticks_msec() - 1000)
+    panel4.choices.activate(0)
+    panel4.choices.activate(1)
+    check(req_acts == [[TOKEN, "agree"]] and camp3.request_answers == [[TOKEN, "agree"]] and camp3.acts.is_empty(), "one request commit; a second tap is ignored: %s acts=%s" % [req_acts, camp3.acts])
+    check(panel4.is_open() and int(after.step) == 2, "the conversation stays open and step is unchanged")
+    check(not panel4.choices.visible_labels().has("I'll get water"), "request rows are gone after answering: %s" % [panel4.choices.visible_labels()])
+    check(panel4.transcript.last_line() == "Thank you, that would help.", "the transcript shows the NPC's reply")
+    check(panel4.agreed_category == "water" and panel4.context_chip.visible and panel4.context_chip.word.text == "Agreed: water", "agreed shows a non-color Agreed: water chip")
+    check(not texts(panel4, PackedStringArray()).has("240"), "deadline_ticks is not shown as a number")
+    panel4.dismiss()
+    check(panel4.agreed_category.is_empty(), "the agreed chip clears when the conversation ends")
+    var mat := fixture_view()
+    mat.request = {"category": "materials", "answers": ["agree", "decline", "defer"]}
+    camp3.views = [mat]
+    camp3.request_result = {"ok": false, "reason": "stale"}
+    camp3.request_answers.clear()
+    ctlr.refresh()
+    var mat_labels := panel4.choices.visible_labels()
+    check(mat_labels[0] == "I'll find some" and mat_labels[1] == "Not this time" and mat_labels[2] == "Maybe later", "materials labels: %s" % [mat_labels])
+    panel4.arm(Time.get_ticks_msec() - 1000)
+    panel4.choices.activate(2)
+    check(camp3.request_answers == [[TOKEN, "defer"]] and panel4.is_open() and panel4.choices.visible_labels()[2] == "Maybe later" and not panel4.choices.committed, "a stale request answer is quiet and the rows unlock: %s" % [panel4.choices.visible_labels()])
+    panel4.dismiss()
+    # Follow-ups reuse the ordinary approach card; nothing extra is added.
+    card3.show_invitation({"token": "tok-thanks", "from": "c_mara", "label": "Thanks for getting the water.", "progress": 0.0, "remaining_ticks": 80}, "Mara", false, "met")
+    check(card3.state == "waiting" and card3.opener.text == "Thanks for getting the water." and card3.buttons.size() == 3 and card3.chip.word.text == "You've met", "thank_for_help already renders on the ordinary card")
+    card3.show_invitation({"token": "tok-check", "from": "c_mara", "label": "Did you get to that water?", "progress": 0.2}, "Mara", false, "met")
+    check(card3.state == "waiting" and card3.opener.text == "Did you get to that water?" and card3.buttons.size() == 3, "check_in already renders on the ordinary card")
+    card3.hide_card()
 
     print("conversation_ui_test: ", "PASS" if failures == 0 else "FAIL (%s)" % failures)
     quit(1 if failures else 0)
