@@ -1,6 +1,6 @@
 # Phase 5E — implementation checkpoint
 
-**Status (resume here):** owner-authorized implementation in progress on `phase5e-spec` (draft PR #27). Step 1 (doc reconciliation with the final owner directive) done. M1 done (CI green on 1d6f099). **M2 engine work done (UI_CONTRACT rev 2.1, TEMPLATE_CONTRACT rev 2); evidence in root VALIDATION.md "Phase 5E M2". M3 not started.** Normal local play stays on v8 (OD4).
+**Status (resume here):** owner-authorized implementation in progress on `phase5e-spec` (draft PR #27). Step 1 (doc reconciliation with the final owner directive) done. M1 done (CI green on 1d6f099). M2 engine work done. **M3 engine work done (UI_CONTRACT rev 3, TEMPLATE_CONTRACT rev 3); evidence in root VALIDATION.md "Phase 5E M3". Waiting on: UI card rendering, design `_invite_*` lines, owner iPhone acceptance (OUTSTANDING) and the owner's v9 activation decision (OD4).** Normal local play stays on v8 (OD4).
 
 Base: `main` 8568992c1d1d90ea0c67ddda02530bfac0bb38ef (Phase 5D merged as #25, normal local ruleset v8). One draft PR carries Phase 5E. Not merged, not marked ready, not deployed, no production or service change.
 
@@ -37,7 +37,13 @@ Base: `main` 8568992c1d1d90ea0c67ddda02530bfac0bb38ef (Phase 5D merged as #25, n
   - the camp/HUD hookup for the UI.
 
   No new saved fields: the v9 bound is unchanged at 3,125,488.
-- **M3** (NPC initiative, NPC↔NPC, distribution reports, full regression): not started.
+- **M3** (NPC initiative, NPC↔NPC, distribution reports, full regression): engine done. It covers:
+  - NPC social initiative (NI1–NI14): four motives (`get_acquainted`, `bond`, `gratitude`, `share_news`) from the NPC's own memories, edges, history and current sight only; a six-candidate pool with two nearby-unfamiliar slots; evaluation only at activity boundaries; individual spacing scaled by social drive and a phase activity profile; per-pair/motive rejection memory with daily recovery; no daily cap and no global cooldown (OD6). Ties use keyed hashes: no season-RNG draws.
+  - Approach card (CP1, CC7, AS6): one saved invitation per human, exactly three answers, 80-tick lapse in world ticks (Held holds it), Later free once then a small cost, Brush off costs more and ends that motive for the day.
+  - NPC↔NPC exchanges (CM5, NI8): 2–4 beats resolved atomically at one tick through the same resolver; nothing open across ticks or dawn; human bystanders see only that it happened (BY6).
+  - CM10 anti-repeat, `familiarity`, `conversation_distance()`, the card hookup, Held refused in shared/remote play (TM3), save mid-invitation/mid-conversation determinism (NI2, CP4, TM4).
+
+  New saved records (`intentions`, `recent`, `invitations`) and two topics (`_rebuff`, `_deferred`) raise the v9 bound to 3,157,696 (headroom 92,304 under 3,250,000).
 
 ## Regression baseline
 
@@ -56,8 +62,9 @@ Existing suites keep their exact counts (ACCEPTANCE.md §7; root VALIDATION.md "
 - All M3 gates pass, plus explicit owner authorization (OD4).
 - A v9 save in a slot loads as v9 in normal play: decide whether normal play refuses, quarantines or plays such a save.
 - Dedicated-server restore default version: `server/main.gd` calls `SeasonSimulation.restore(saved.season)` with the default target 7; set it explicitly before any v9 server path.
-- The v9 worst case is re-measured at each milestone. It must stay at or below 3,250,000, and records are tightened first if not; the cap is never raised without the owner. Last measured: 3,125,488, after M1 and again after M2. M2 adds no saved fields.
+- The v9 worst case is re-measured at each milestone. It must stay at or below 3,250,000, and records are tightened first if not; the cap is never raised without the owner. Measured: 3,125,488 after M1 and M2; **3,157,696 after M3** (adds the initiative records and two topics).
 - iPhone Safari capacity for six v9 generations (OD14).
+- M3 owner/design calls still open: the provisional social-need variant of the `bond` motive, the practical NPC→human approach (not built in M3), and the cadence in physical play (measured only in abstract simulation; see VALIDATION.md).
 
 ## Noted follow-ups
 

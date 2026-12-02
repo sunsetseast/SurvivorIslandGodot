@@ -1,8 +1,8 @@
 # Phase 5E — UI contract (engineering → UI)
 
-Status: **binding for M2**, written by engineering early in M2. The UI layer reads and calls **only** what this file lists. Anything not listed is hidden state, even if GDScript lets you reach it. Changes go through engineering and are announced as a new revision of this file.
+Status: **binding for M2 and M3**, written by engineering early in M2. The UI layer reads and calls **only** what this file lists. Anything not listed is hidden state, even if GDScript lets you reach it. Changes go through engineering and are announced as a new revision of this file.
 
-Revision 2 (Dec 1, 2026). Rev 2.1 adds: the opening line in `transcript`, the OD8 action rule (§3.2), the frozen hookup call shapes (§1.1) and the M3 card setup (§5). Rev 2 adds: the engineering HUD hookup (§1.1), the clock preference key (§2.3), the 4-row panel cap (§2.2) and the M3 approach-card plan (§5). Ruleset: v9 test pathway only (OD4). Normal play stays v8 and keeps its existing dialogue UI unchanged until the owner authorizes v9.
+Revision 3 (Dec 1, 2026). Rev 3 (M3) confirms the approach card (§5): `invitation`, `invitation_closed` and `familiarity` in the view, `camp.answer_invitation()`, `camp.conversation_distance()`, the `invitation_closed` event, `invited` on `conversation_opened`, the `invalid_answer` rejection, and Held being refused in shared/remote play. Rev 2.1 adds: the opening line in `transcript`, the OD8 action rule (§3.2), the frozen hookup call shapes (§1.1) and the M3 card setup (§5). Rev 2 adds: the engineering HUD hookup (§1.1), the clock preference key (§2.3), the 4-row panel cap (§2.2) and the M3 approach-card plan (§5). Ruleset: v9 test pathway only (OD4). Normal play stays v8 and keeps its existing dialogue UI unchanged until the owner authorizes v9.
 
 ## 1. Ownership
 
@@ -22,12 +22,14 @@ UI never edits the simulation, the session, the save code or the line content. I
   - creates the `ConversationPanel` and `ConversationController` under the HUD;
   - sets `panel.name_resolver` from the public inhabitant display names;
   - applies the stored clock preference;
-  - persists clock changes through `camp.remember_preference("conversation_clock", mode)`.
+  - persists clock changes through `camp.remember_preference("conversation_clock", mode)`;
+  - **M3:** creates the `ConversationApproachCard`, passes it as `controller.setup(self, session, panel, card)` and sets `hud.conversation_card`.
 - v1–v8 never install them.
 - `tonsai/hud.gd` has three engineering lines, each marked "engineering hookup":
   - the `conversation` and `conversation_panel` variables;
   - `conversation_panel.layout_in(safe, viewport size)` at the top of `_layout()`;
-  - `conversation.refresh()` at the top of the 0.35 s `refresh()`.
+  - `conversation.refresh()` at the top of the 0.35 s `refresh()`;
+  - **M3:** the `conversation_card` variable and `conversation_card.layout_in(safe, viewport size)` right after the panel's layout line.
 - `camp._apply_talk_result` refreshes the controller on open, beat and close in v9. It never calls `hud.show_dialog`, `hud.touch.cancel()` or `player.locked = true` on v9; v8 is unchanged.
 - **Frozen call shapes:** `hud.refresh()` calls `conversation.refresh()`, and `hud._layout()` calls `conversation_panel.layout_in(safe, viewport size)`. Engineering will not change these shapes. The controller is loaded by its class name `ConversationController`.
 - `camp.dialogue_holds()` is true only for v1–v8 dialogue. `game_app.gd` and `camp.gd` pause and lock only when it is true.
@@ -54,6 +56,9 @@ This is the single read surface. It is a defensive copy, so mutating it has no e
 | `exits` | Array[String] | Always contains `end`. `topic` means "change the subject" (show the choice list again). |
 | `nearby` | bool | **M2.** Someone else is physically close enough to see you talking. It derives from what the player can already see; it is not a list of who. |
 | `closed` | Dictionary | **M2.** Present for one view after a conversation ends: `{with, status}`, where `status` is `ended` (player ended), `wrapped` (partner ended), `left` (separation) or `interrupted` (urgent need or phase change). |
+| `invitation` | Dictionary | **M3.** Present while an NPC is waiting for the player's answer (§5): `{token, from, label, progress, remaining_ticks}`. At most one at a time. |
+| `invitation_closed` | Dictionary | **M3.** Present after a card closes without a conversation, until the next card: `{from, status}`, where `status` is `later`, `brush_off` or `lapsed`. Not present after `accept` (the conversation opens instead). |
+| `familiarity` | String | **M3.** Present whenever there is a partner (open conversation or pending card): `new`, `met` or `familiar` (§5). |
 | `knowledge` | Dictionary | OD10: the knowledge-review UI is **deferred**. The UI must call with knowledge excluded and must not render this key in 5E. |
 
 ### 2.2 `choices` entries (M2)
@@ -85,7 +90,7 @@ This is the single read surface. It is a defensive copy, so mutating it has no e
 |---|---|
 | `ConversationCatalog.INTENTS[intent]` | `category`, `act` (ask, tell, request, offer) and `privacy` (open, aside), for icons and tone only. |
 | `ConversationCatalog.CATEGORIES` | Grouping order. |
-| `ConversationTuning` | `CLOCK_ORDER`, `DEFAULT_CLOCK_MODE`, `MAX_PLAYER_BEATS`. |
+| `ConversationTuning` | `CLOCK_ORDER`, `DEFAULT_CLOCK_MODE`, `MAX_PLAYER_BEATS`, `INVITATION_LAPSE_TICKS` (M3). |
 
 Nothing else in those files is a UI input.
 
@@ -98,7 +103,9 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 | `camp.begin_talk() -> bool` | Opens a conversation with the nearest eligible contestant. This is the existing talk interaction; it reports the observation itself. | `true` if opened. |
 | `camp.conversation_act(intent: String, ref := "") -> Dictionary` | **M2.** Submits `{kind: "talk.act", target, exchange, step, intent, subject: ref}` using the token and step from the latest view. | The command result (§4). |
 | `camp.end_talk() -> void` | Submits `talk.end`. | — |
-| `session.set_clock_mode(mode: String) -> bool` | **M2.** Changes the clock mode. Rejects unknown modes. Takes effect immediately, including mid-conversation. | `true` if accepted. |
+| `session.set_clock_mode(mode: String) -> bool` | **M2.** Changes the clock mode. Rejects unknown modes. Takes effect immediately, including mid-conversation. **M3 (TM3):** `held` is refused (`false`) in a shared world, and a remote session accepts only `live`. | `true` if accepted. |
+| `camp.answer_invitation(token: String, answer: String) -> Dictionary` | **M3.** Submits `{kind: "talk.answer", target: invitation.from, token, answer}`. `answer` is `accept`, `later` or `brush_off`. A token that is not the current card's returns `{ok: false, reason: "stale"}` without submitting. | The command result (§4). |
+| `camp.conversation_distance() -> float` | **M3.** The partner's (or the inviting NPC's) rendered distance from the player divided by `REACH`, clamped to 0..1; 1.0 when separated, 0.0 with no partner. Glue only, not simulation state. | 0..1 |
 
 ### 3.1 Fencing (replaces `expected_revision` for dialogue)
 
@@ -126,7 +133,8 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 
 | `event.type` | Fields | UI response |
 |---|---|---|
-| `conversation_opened` | `with`, `exchange`, `step`, `reply`, `recall` | Open the panel, then read the view. `reply` is the opening line, already in `transcript[0]`. `recall` is true when that line is a recall. |
+| `conversation_opened` | `with`, `exchange`, `step`, `reply`, `recall`, `invited`? | Open the panel, then read the view. `reply` is the opening line, already in `transcript[0]`. `recall` is true when that line is a recall. **M3:** `invited: true` when the player accepted an approach card; `transcript[0]` is then the NPC's opener (its `intent` is the approach intent, e.g. `get_to_know`). |
+| `invitation_closed` | `with`, `status` | **M3.** The card closed without a conversation (`later`, `brush_off`). Hide the card; optional soft "moved on" cue. |
 | `conversation_beat` | `with`, `exchange`, `step`, `intent`, `response`, `reply`, `ended` | Append `reply`. If `ended`, close after showing it. |
 | `conversation_closed` | `with`, `status` | Close the panel. |
 
@@ -137,23 +145,24 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 | `unavailable` | The option is no longer offered. | Re-read the view. |
 | `invalid_conversation_action` | Not in a conversation. | Close the panel. |
 | `unknown_command` | v1–v8. | Not reachable from the v9 panel. |
+| `invalid_answer` | **M3.** Answer not in the three. | Not reachable from the card. |
+| `left` (on `talk.answer`) | **M3.** Accept arrived after the NPC was out of reach or busy; the card lapses. | Hide the card quietly. |
 
 `response` values (`engage`, `brief`, `flat`, `withhold`, `deflect`, `hedge`, `decline`, `busy`, `leave`) may select an animation or tone. They must never be shown as text, scores or icons that reveal a numeric judgement.
 
-## 5. Reserved for M3 (approach card): planned shape
+## 5. Approach card (M3, confirmed)
 
-| Item | Plan |
+| Item | Contract |
 |---|---|
-| Invitation | `conversation_view().invitation` is `{token, from, label, progress, remaining_ticks}`, or absent. At most one exists at a time (OD6). |
-| Answers | **Exactly three (lead decision):** `accept`, `later` and `brush_off`. No fourth answer. |
-| Call | `camp.answer_invitation(token, answer)`. |
-| Lapse progress (UI ask) | `progress` is a normalized 0..1 value: 0 when offered, 1 when lapsing. `remaining_ticks` counts simulation ticks left. Both are mode-agnostic: in Held, `remaining_ticks` does not fall with wall time, so the bar stands still. The UI must not convert ticks to seconds itself; ask engineering for a helper if needed. |
-| Distance cue (UI ask) | `camp.conversation_distance() -> float`, the partner's distance divided by `REACH`. It is computed in engineering glue from rendered positions both players can see. It reaches 1.0 at separation. Not part of the simulation view. |
-| Relationship chip (UI ask) | `conversation_view().familiarity`, one of `new`, `met` or `familiar`. It derives **only** from the player's own facts: whether the player has a first impression of the partner, and how many exchanges are in the player's own history with them. It never exposes trust, affinity, bands or the partner's view of the player. |
-
-| Card wiring (M3) | `camp._install_conversation_ui()` creates the `ConversationApproachCard` and passes it as `controller.setup(self, session, panel, card)`. The HUD lays it out with `card.layout_in(safe, viewport size)` in `_layout()`, an engineering hookup line beside the panel's. |
-
-Engineering confirms these in a contract revision at M3. UI may build against this shape now.
+| Invitation | `conversation_view().invitation` is `{token, from, label, progress, remaining_ticks}`, or absent. At most one exists at a time (OD6, CP1). `token` is opaque: echo it, compare only for equality. `from` is a contestant id (resolve the name through the public roster). `label` is the NPC's rendered opener line; it never names the motive. |
+| Answers | **Exactly three (lead decision):** `accept`, `later` and `brush_off`. No fourth answer. A card that is not answered lapses; a lapse counts as Later and is never worse. |
+| Call | `camp.answer_invitation(token, answer)` (§3). Accept opens the conversation (`conversation_opened` with `invited: true`); the panel then reads the view as usual. |
+| Lapse progress | `progress` is 0..1 (0 when offered, 1 when lapsing). `remaining_ticks` counts simulation ticks left (80 at offer). Both are mode-agnostic: in Relaxed the bar moves at ¼ speed, in Live at full speed, and in **Held it stands still** — a pending card holds the world clock in Held, exactly like an open conversation. The UI must not convert ticks to seconds itself. |
+| Closing | The card disappears when `invitation` is absent. If `invitation_closed` is present, the card closed as `later`, `brush_off` or `lapsed` (separation, the player starting a busy action, dawn, or the window running out). |
+| Distance cue | `camp.conversation_distance() -> float` (§3); also valid while a card is pending (distance to the inviting NPC). |
+| Relationship chip | `conversation_view().familiarity`: `new` (no first impression and no talk history with this person), `met` (a first impression or at least one exchange), `familiar` (three or more distinct exchanges in the player's own history). Only the player's own facts; never trust, affinity, bands or the partner's view of the player. |
+| Card wiring | `camp._install_conversation_ui()` creates the `ConversationApproachCard` and passes it as `controller.setup(self, session, panel, card)`. The HUD lays it out with `card.layout_in(safe, viewport size)` in `_layout()`, an engineering hookup line beside the panel's. Frozen. |
+| Multiplayer | In a shared world or remote session the card works the same, but Held is not offered (TM3). |
 
 ## 6. Never (hidden-state rules, checked in review and by `exchange_privacy_test`)
 

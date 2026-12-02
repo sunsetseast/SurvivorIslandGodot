@@ -56,6 +56,8 @@ IDs refer to [ACCEPTANCE.md](ACCEPTANCE.md). OD5 makes `read_person:trust`, `ask
 
 ## M3 — NPC initiative, NPC↔NPC, evidence
 
+**Status (Dec 1, 2026):** engine done on `phase5e-spec`; evidence and the open items (spike count, physical-play cadence, practical NPC→human approach, Chromium storage pass, iPhone OUTSTANDING) are in root VALIDATION.md "Phase 5E M3". v9 stays off in normal play.
+
 **Scope**
 - NPC intentions at semantic boundaries; multi-beat NPC↔NPC exchanges.
 - NPC→player approach with consent: **Talk now / Later / Brush off**.

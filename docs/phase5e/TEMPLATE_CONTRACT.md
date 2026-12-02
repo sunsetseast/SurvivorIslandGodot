@@ -1,8 +1,8 @@
 # Phase 5E — template contract (engineering → design)
 
-Status: **binding for M2**, written by engineering early in M2. Defines where dialogue content lives, its exact data format, the keys and slots available, how lines are chosen, and the validation every edit must pass. The schema changes only through engineering, announced as a new revision of this file.
+Status: **binding for M2 and M3**, written by engineering early in M2. Defines where dialogue content lives, its exact data format, the keys and slots available, how lines are chosen, and the validation every edit must pass. The schema changes only through engineering, announced as a new revision of this file.
 
-Revision 2 (Dec 1, 2026). Rev 2 adds: combined `style+band` keys, the `{source}` and `{condition}` slots, the `_wrap_need` and `_source_relayed` families, optional `{subject}` in the share and source intents, and per-slot length caps checked after filling (§2, §3, §6). OD11: lines are chosen by personality and context, never by contestant identity. There is room for later data-driven individual flavor (§7).
+Revision 3 (Dec 1, 2026). Rev 3 (M3) adds the four approach-opener families `_invite_get_acquainted`, `_invite_bond`, `_invite_gratitude` and `_invite_share_news` (§2), their slots (§3), the engine fallback for families design has not written yet, and the CM10 anti-repeat rule (§2). Rev 2 adds: combined `style+band` keys, the `{source}` and `{condition}` slots, the `_wrap_need` and `_source_relayed` families, optional `{subject}` in the share and source intents, and per-slot length caps checked after filling (§2, §3, §6). OD11: lines are chosen by personality and context, never by contestant identity. There is room for later data-driven individual flavor (§7).
 
 ## 1. Files and ownership
 
@@ -54,6 +54,14 @@ Reserved rows that need lines but are not offered in 5E: `share_heard`, `play_st
 | `_repeat` | `brief` | The same subject-less intent was asked again the same day (no new effect). | Live |
 | `_recall` | `engage` | The partner refers to an earlier exchange (CM10). `{topic}` is an option label. | M2 |
 | `_span_end` | `engage` | A `spend_time` shared span ends (CC8). | M2 |
+| `_invite_get_acquainted` | `engage` | **M3.** The opener on an approach card when an NPC wants to get to know the player (they have barely talked). Shown on the card, then as transcript row 0 if accepted. Must work as a question the player can answer with Talk now, Later or Brush off. `{condition}` allowed. | M3 (provisional fallback) |
+| `_invite_bond` | `engage` | **M3.** The opener when a friend, or a sociable NPC who already knows the player, wants to check in. `{condition}` allowed. | M3 (provisional fallback) |
+| `_invite_gratitude` | `engage` | **M3.** The opener when the NPC saw the player help them and wants to say thanks. Must not describe what the help was (the NPC's own memory picks the topic once the talk opens). `{condition}` allowed. | M3 (provisional fallback) |
+| `_invite_share_news` | `engage` | **M3.** The opener when the NPC saw something today about a third tribemate and trusts the player enough to share it. `{subject}` is that tribemate's public name. Must not say what happened (that is the conversation's first beat). `{condition}` allowed. | M3 (provisional fallback) |
+
+**M3 provisional fallback.** Engineering ships two neutral `default` lines per `_invite_*` family in `ConversationTemplates.PROVISIONAL` so the card is never empty. As soon as `ConversationLines.LINES` has a key for a family, design's lines replace the fallback entirely for that family (no merging). The validator checks design's lines and the fallback the same way.
+
+**CM10 anti-repeat (M3).** When the engine would give a listener the same line (same `set:variant`) that the same speaker used to them last time for the same intent, it moves to the next variant in the list. A list with one line therefore always repeats; two or more lines per frequent pair avoid it. The six-seed report counts repeats that remain.
 
 **`<response>`** must be one of the intent's `responses` in the catalog:
 
@@ -120,7 +128,9 @@ Write slots literally in braces. Only these exist (`ConversationTemplates.SLOTS`
 | `{level}` | A complete short sentence about trust. | `read_person:trust` `engage`. |
 | `{topic}` | An option label of an earlier intent, `{subject}` filled. | `_recall`. |
 | `{source}` | The teller, as the asker may know them: a public name the asker has met, otherwise "someone". Never the asker's own private knowledge. | `_source_relayed`. |
-| `{condition}` | The speaker's own visible state: `thirsty`, `worn out`, `hungry`; the fallback is "busy". | Any line, and `_wrap_need` and `_span_end`. |
+| `{condition}` | The speaker's own visible state: `thirsty`, `worn out`, `hungry`; the fallback is "busy". | Any line, and `_wrap_need`, `_span_end` and the four `_invite_*` families. |
+
+`{subject}` is also allowed (optional) in `_invite_share_news`, filled with the public name of the tribemate the NPC's news is about.
 
 `{subject}` is optional in `share_observation`, `ask_source` and `share_heard`, as in every intent whose subject is a person, memory or claim. It is filled with the public name of the person the memory or claim is about.
 

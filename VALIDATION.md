@@ -147,3 +147,47 @@ The Tonsai build also runs `conversation_camp_test` (UI-owned).
 Save evidence: M2 adds no saved fields. Transcript, spans, `closed`, `shared`, `seen` and the recall memo are transient. The bound is re-measured unchanged: v9 3,125,488 vs cap 3,250,000 (headroom 124,512). v9 after three conversations is 311,228 bytes; the maximum-shape save is 662,406.
 
 Desktop/headless only.
+
+## Phase 5E M3 (2026-12-01, branch `phase5e-spec`)
+NPC social initiative and NPC↔NPC exchanges on the v9 test pathway; normal play stays v8 (OD4). Owner iPhone acceptance is **OUTSTANDING**.
+
+Covered:
+- NI1–NI14 under OD6: motives `get_acquainted`, `bond`, `gratitude`, `share_news` from the initiator's own memories, edges, history and current sight only (NEG-4); six-candidate pool with two nearby-unfamiliar slots (NI6); evaluation only at activity boundaries; individual spacing from social drive × phase activity profile (`ConversationTuning.ACTIVITY_PROFILES`: `day1_arrival`/`camp_life` 100, `quiet` 0, `scramble_test` 250); urgency bypass once per evidence item; rejection memory per pair and motive with daily recovery (NI11); no daily cap, no global cooldown. Ties use keyed hashes; no season-RNG draws (a default-profile v9 day leaves `rng_state` equal to v8). The scorer never reads `controller` (NEG-10, static scan).
+- Bounded search (NI3): a seeking NPC biases its next activity toward where it can itself see the target (`social_preference`, derived each tick from the saved intention, so reload cannot change it); at most 3 attempts or 240 ticks, never across dawn.
+- Approach card (CP1, CP2, CC7, AS6): one saved invitation per human; exactly three answers; 80-tick lapse in world ticks, held in Held (TM3); separation, a busy action or dawn lapse it; Later is free once, a second put-off costs a little affinity, Brush off costs more and ends that motive for the day. Accept opens through the normal consent path with the NPC's opener as transcript row 0. Stale tokens, wrong targets and invalid answers are refused; replays are idempotent.
+- NPC↔NPC (CM5, NI8): 2–4 beats resolved atomically at one tick through the shared resolver, alternating speakers with natural follow-ups from the replying NPC's own options. Nothing is open across ticks or dawn (`exchanges` stays empty). Human bystanders get at most a sighting, never content (BY6).
+- CM10 anti-repeat; `familiarity` (`new`/`met`/`familiar` from the player's own facts); `camp.answer_invitation()`, `camp.conversation_distance()` and the approach-card hookup; Held refused in shared/remote sessions (TM3).
+- Save/load (NI2, CP4, TM4): a pending invitation survives reload; reload mid-conversation releases the lock without re-resolving beats; continuous vs reloaded runs with initiative on are byte-identical after 1500 ticks.
+
+Pinned simulation command exit 0 (`ci/test-simulation.sh`). Every baseline count unchanged: living 186, water 2351, gathering 13055, harvesting 245, social 122, events 66, continuation 84, followup 18, tribal dynamics 44, encounters 20, integration 78, cooperation 29, storage 12; foundation, compatibility and opening 0 failures.
+
+Exchange suites, all 0 failures: state 159, resolver 66, privacy 81, storage 56 (was 54), engine 52, `conversation_ui_test` PASS; new: exchange initiative 77, initiative report 25. Both new scripts have a watchdog and a `timeout` backstop in CI.
+
+Save evidence: new saved records `intentions` (≤1 per NPC), `recent` (ring of 8 per owner) and `invitations` (≤1 per human), plus topics `_rebuff` and `_deferred`. Re-measured v9 worst case **3,157,696** vs cap 3,250,000 (headroom 92,304; was 3,125,488). The maximum-shape save is 687,324 bytes (3 slots × 2 generations 4,123,986). With the `quiet` profile a v9 day is still objectively identical to v8. Report saves after 9000 ticks: 695,870–747,426 bytes; `save_usec` 36,938–48,494.
+
+Six-seed paired report (`tests/exchange_initiative_report_test.gd`, 9000 abstract ticks, seeds 42/91/177 × 2 and 3 tribes, a human proxy following camp life and answering 70 % accept / 20 % Later / 10 % Brush off with a keyed delay):
+
+| Tribes | Seed | Approaches to the human per full day | NPC↔NPC exchanges | v8 / v9 µs per tick | >5 ms ticks v8 / v9 | Deliveries v8 / v9 |
+|---|---|---|---|---|---|---|
+| 2 | 42 | 4, 2, 3 | 165 | 710.5 / 738.0 | 52 / 63 | 120 / 121 |
+| 2 | 91 | 2, 4, 5 | 152 | 735.5 / 827.4 | 97 / 133 | 119 / 118 |
+| 2 | 177 | 2, 2, 5 | 166 | 675.3 / 785.7 | 63 / 79 | 120 / 117 |
+| 3 | 42 | 1, 3, 4 | 146 | 529.1 / 604.1 | 20 / 26 | 127 / 122 |
+| 3 | 91 | 3, 1, 4 | 151 | 546.3 / 656.8 | 23 / 27 | 125 / 124 |
+| 3 | 177 | 1, 3, 5 | 148 | 574.5 / 622.5 | 29 / 38 | 123 / 120 |
+
+- Approaches per full camp day: mean **3.00** against the 3–4 target band (8 of 18 days inside, 7 below, 3 above). Nothing forces or schedules an approach (NI12). Outcomes across seeds: accept 39, lapse 16, later 4, brush_off 4 (the policy's answers plus real lapses from separation and busy actions).
+- Motives: almost all `get_acquainted` (about 150 NPC↔NPC and 9–12 human approaches per run); `gratitude` 3–6 per run; `share_news` and `bond` did not fire in three days (trust and familiarity thresholds are not reached that early). This is a tuning question for design, not inflated here.
+- NI13: with the human removed from camp life, NPC↔NPC exchanges 172 vs 165 with the human present (seed 42, 2 tribes).
+- CM10: 38 of 301 consecutive same-pair same-intent lines are identical after the anti-repeat rule (single-line lists repeat by construction).
+- Performance: mean tick +12.3 % over v8 in the report runs, which include the proxy's own conversations; an alternating controlled profile of initiative alone measured +7 %. v9 has more >5 ms ticks than v8 on this shared machine (worst ticks 19–33 ms vs 14–24 ms). **The ≤ +10 % and "no new spikes" exit targets are not yet met in the report harness;** see the open items.
+- Objective drift v8 vs v9 is expected (accepted approaches interrupt activities and steering changes choices); deliveries stay within −5..+1 per run.
+
+Open items:
+- Cadence is measured in the abstract simulation only. In physical play, seeking relies on activity steering and the scene observer; it is unverified on device.
+- The practical NPC→human approach (an NPC asking the player for help, and CC7 walking away mid-request at −2) is not built in M3; it needs player response intents.
+- An accepted invitation opens with the motive's opener, not a `_recall` line, so AS15 continuity is carried by rejection memory, edge costs and the NPC's own memories rather than by an opener that names yesterday's topic.
+- The social-need variant of `bond` (social ≥ 0.6 and familiarity ≥ 150) is a provisional engineering default awaiting design.
+- Six-generation desktop Chromium storage evidence and iPhone Safari capacity stay OUTSTANDING.
+
+Desktop/headless only. Not deployed; v9 not activated.
