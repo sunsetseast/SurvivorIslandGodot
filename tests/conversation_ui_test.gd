@@ -487,7 +487,7 @@ func run() -> void:
     card3.press("brush_off")
     check(card3.state == "hidden", "a stale answer hides the card quietly")
     # The pace list shows only offered modes on the real panel too.
-    check(ConversationLapseBar.new().custom_minimum_size.y == 8, "lapse bar stays thin")
+    check(card3.lapse.custom_minimum_size.y == 8, "lapse bar stays thin")
 
     print("conversation_ui_test: ", "PASS" if failures == 0 else "FAIL (%s)" % failures)
     quit(1 if failures else 0)
