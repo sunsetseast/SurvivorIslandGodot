@@ -1,10 +1,10 @@
 # Phase 5E — conversation and NPC-approach UI/UX
 
-Status: UI/UX section of the Phase 5E specification package, docs only. Base: `main` @ `8568992`. Nothing here is implemented, imported, benchmarked on a phone, or owner-approved. Part of [SPEC.md](SPEC.md), [AUDIT.md](AUDIT.md), [ACCEPTANCE.md](ACCEPTANCE.md), [MILESTONES.md](MILESTONES.md), [OWNER_DECISIONS.md](OWNER_DECISIONS.md) and [CHECKPOINT.md](CHECKPOINT.md).
-**Owner iPhone acceptance for 5A–5D and for 5E is OUTSTANDING.** Desktop, headless, software-GL and Chromium evidence (section 8) is never a substitute.
+Status: UI/UX section of the Phase 5E specification package, reconciled with the owner decisions of 1 December 2026 (OD1, OD8, OD10, OD12, OD13, OD14). Base: `main` @ `8568992`. Nothing here is implemented, imported, or benchmarked on a phone. Part of [SPEC.md](SPEC.md), [AUDIT.md](AUDIT.md), [ACCEPTANCE.md](ACCEPTANCE.md), [MILESTONES.md](MILESTONES.md), [OWNER_DECISIONS.md](OWNER_DECISIONS.md) and [CHECKPOINT.md](CHECKPOINT.md).
+**Owner iPhone acceptance for 5A–5D and for 5E is OUTSTANDING.** Desktop, headless, software-GL and Chromium evidence (section 8) is never a substitute. Layout and accessibility defaults in this document are provisional and subject to that device pass (OD12).
 
 Authority: repo docs win. Cited repo files: `AGENTS.md`, `docs/design/UI_UX.md`, `docs/design/GAME_DESIGN_BIBLE.md`, `docs/design/ASSET_REGISTRY.md`, `docs/phase4d3_2/PRESENTATION.md`, `docs/phase2/ASSETS.md`, `marooning/assets/supplies/PROVENANCE.md`, `tonsai/assets/gathering/PROVENANCE.md`, `docs/TECHNICAL_DESIGN.md` (Phase 4A), `application/presentation/island_theme.gd`, `tonsai/hud.gd`, `controllers/camp_touch.gd`, `marooning/hud.gd`, `tonsai/camp.gd`, `simulation/living_camp_rules.gd`, `project.godot`, `export_presets.cfg`.
-This document defines how the Phase 5E design (SPEC.md) results are *presented*. Game rules (what is said, who may know it, lapse windows, clock policy) belong to SPEC.md; where a number below touches a rule it is marked **[rule]** and mirrors SPEC.md. The reconciliation of earlier differences (approach-card actions, lapse, clock mode names, writing limits) is recorded in SPEC.md §13.
+This document defines how the Phase 5E design (SPEC.md) results are *presented*. Game rules (what is said, who may know it, lapse windows, clock policy) belong to SPEC.md; where a number below touches a rule it is marked **[rule]** and mirrors SPEC.md. Clock, movement and asset decisions below supersede earlier recommendations in this file (Live as the default, Relaxed as optional, and a full-rate plus pause-while-reading preference).
 
 Requested topic → section: overlay and approach layout 1–2 · components and states 3 · theme fit 4 · assets and provenance 5 · performance 6 · clock accessibility 7 · no-display preview 8 · open items 9.
 
@@ -18,12 +18,12 @@ Requested topic → section: overlay and approach layout 1–2 · components and
 | F2 | Design units ("dp") per CSS point: 440→0.611, 390→0.542, 375→0.521. A 44 pt target = 72 / 81 / 84.5 dp. `marooning/hud.gd` already encodes this (`max(90, 48*css_factor)`). | **Minimum touch target 88 dp** (≈ 45.8 pt at 375). |
 | F3 | `IslandTheme.TOUCH = 48`, the camp HUD buttons (147×50 dp, 16 dp text, `tonsai/hud.gd`) and `BODY = 21` are **25–30 pt** tall / **8–13 pt** type. | None of these can be reused for conversation UI; new tokens in 4.2. |
 | F4 | The shipped camp HUD (`tonsai/hud.gd`) is still the developer HUD: Run/Walk button, stacked text buttons, a right-docked 445×300 dp dialog with `CampSimulation.TOPICS` buttons. The premium HUD in `UI_UX.md` (status plaque, mm:ss plaque, Bag/Tasks/Menu, no Run button) is design intent, not code. | Components target the *intended* HUD zones (2.1) and are written so they also drop into `TonsaiCampHud` without moving existing nodes. |
-| F5 | `tonsai/camp.gd:309`: standalone play calls `local_host.set_paused(partner valid, …)`, so **conversations currently pause the season clock** (`simulation/local_game_session.gd:107` also clears encounters). SPEC §11 makes running the clock a v9-gated behaviour change (default Live; Held accessible). | The clock is a rules/engine decision (section 7); the UI must work under both policies. |
+| F5 | `tonsai/camp.gd:309`: standalone play calls `local_host.set_paused(partner valid, …)`, so **conversations currently pause the season clock** (`simulation/local_game_session.gd:107` also clears encounters). Running the clock is a v9-gated behaviour change. **OD1 (approved):** all three modes — **Relaxed (¼ rate) is the provisional default**, then Live, then Held (accessible, action-based). Timing parameters are centralised and tunable. v1–v8 saves keep today's pause. | The UI must work under all three modes (section 7). |
 | F6 | Game time is ×120 (`living_camp_rules.gd`: `STEP_SECONDS := 30 # .25 real seconds * 120`): 1 real second ≈ 2 game minutes; a game day is 86,400 / 30 = 2,880 ticks = 12 real minutes in v3+ seasons (`LivingCampRules.calendar`); the `TICKS_PER_DAY := 2400` constant in `season_simulation.gd` applies only to pre-v3 seasons. | Reading time has a concrete game-time cost (7.1). |
 | F7 | Exported `build/tonsai/index.html` has `<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">`: **no `viewport-fit=cover`**. Safari may already inset the canvas and report zero `env(safe-area-inset-*)`. `CampTouch._resize` falls back to the full viewport when the DisplayServer safe area is empty or <60%. | Unknown whether the canvas is edge-to-edge on the owner's phone. Layout must work either way; first device pass logs `innerWidth/innerHeight`, `env()` insets and `CampTouch.safe`. |
 | F8 | `window/handheld/orientation=4` (sensor landscape). | Both landscape directions occur; the notch may be left or right. Use the live, asymmetric safe rect. |
 | F9 | `export_presets.cfg`: `thread_support=false`, `vram_texture_compression/for_mobile=false`. | Single-threaded Web; uncompressed UI textures. Budgets in 6. |
-| F10 | SPEC §2.2/§6.4 revalidate presence at every beat and uses real movement for `aside`/`walk` privacy modes; the acceptance checklist requires that the overlay "doesn't block movement/orbit thumbs". Current code sets `player.locked = true` and hides the stick during talk (`_apply_talk_result`). | The panel must not sit on the stick or orbit zones, so it can coexist with a movable player. **Recommendation (OD8): no hard lock**; the exchange ends if presence breaks. The UI works either way (2.2). |
+| F10 | SPEC §2.2/§6.4 revalidate presence at every beat and uses real movement for `aside`. The acceptance checklist requires that the overlay "doesn't block movement/orbit thumbs". Current code sets `player.locked = true` and hides the stick during talk (`_apply_talk_result`). | **OD8 (approved): no hard movement lock.** The panel must leave the stick and orbit zones clear. Walking out of reach ends the exchange cleanly as `left`, with no duplicate effects or stale lock (2.2, C7). |
 
 ---
 
@@ -90,30 +90,32 @@ Bottom-right dock: x from (safe right − 716) to (safe right − 16), bottom at
 | Choice column | ≈ 340 wide; 3 full rows × 88 + 10 gap, label 27 dp, ≤ 2 lines ≈ 21 characters/line (**choice labels ≤ 40 characters [rule]**); 4th+ rows scroll with a half-row peek |
 | Frame | 20 dp padding, 2 px bronze border |
 
-**Choice-column modes** (one column, breadcrumb in the header; content is SPEC.md's, UI only renders what the projection offers):
+**Choice-column modes** (one column, breadcrumb in the header; content is SPEC.md's, UI only renders what the projection offers). **OD12:** contextual suggestions sit *alongside* expandable categories; they do not replace them, and the list must never become an enormous menu as later strategic depth arrives.
 
 | Mode | Contents (SPEC §2.3, §3.2, §6.2) | Layout |
 |---|---|---|
-| Suggestions | 2–4 contextual suggestions + `More topics ›` | rows |
-| Categories | Connect, Camp & Work, Read the Camp, Talk About Someone, Relationships (Game Talk only if live; Idols hidden entirely) | rows, scroll |
-| Intents | the category's live intents | rows, scroll |
+| Opening | **2–4 contextual suggestions** on the first screen, then a compact `More topics ›` row | rows; this is the default first beat |
+| Categories | Connect, Camp & Work, Read the Camp, Talk About Someone, Relationships (Game Talk only if live; Idols hidden entirely until a backing system exists) | rows, reached only through `More topics`; at most the live categories, never a flattened catalog |
+| Intents | that category's *currently live* intents only | rows; future or disabled rows are not shown |
 | Subject: person | only contestants the player has a first-impression record for | 2-column tiles 88 tall, scroll |
 | Subject: memory | only the player's own records, each with its attribution line ("Saw this", "Heard from X") | rows with 2-line label |
-| Privacy prompt | Open / Aside / Walk (when an intent's `privacy_min` asks) with a one-line risk caption | rows |
+| Privacy prompt | Open / Aside (Walk only if later approved) when an intent's `privacy_min` asks, with a one-line risk caption | rows |
 | Response | when the NPC asked something: accept / decline / defer / withhold / deflect / ask why, as offered | rows |
 | Closing | single `Close` row | |
 
+Keep at most **four visible choice rows** on a beat (SPEC writing limits). Deeper catalogs drill in (`More topics` → category → intent → subject) rather than growing a single scroll. Reserved future systems (alliances, vote plans, idols, Tribal) add a category or intent row later; they do not unlock a second overlay or a long catch-all list.
+
 **Coexistence rules**
-- **Stick and orbit:** the dock is clear of Z4. The panel root is `MOUSE_FILTER_STOP` over its own rect only; the HUD root stays `MOUSE_FILTER_IGNORE` (`TonsaiCampHud._ready`). A new touch that starts on the panel is the panel's; a finger already owning look/move keeps ownership when it crosses the panel (existing `CampTouch` contract). If the engine keeps `motor.locked` during talk, the stick is simply hidden as today.
+- **Stick and orbit (OD8, approved):** no hard movement lock. The dock stays clear of Z4 so the left stick remains usable; the right-half orbit claim is unchanged. The panel root is `MOUSE_FILTER_STOP` over its own rect only; the HUD root stays `MOUSE_FILTER_IGNORE` (`TonsaiCampHud._ready`). A new touch that starts on the panel is the panel's; a finger already owning look/move keeps ownership when it crosses the panel (existing `CampTouch` contract). Do **not** set `player.locked` or hide the stick for v9 conversations. Today's `_apply_talk_result` lock/hide path is a required v9 change, not a fallback.
 - **Arming:** after the panel appears, taps are ignored for 150 ms so a thumb coming off the orbit area cannot select by accident. Choices activate on release inside the button.
-- **Other prompts:** `gather_button`, `rest_button` etc. stay hidden while a panel is open, as `TonsaiCampHud.refresh()` does for `dialog.visible`.
-- **Z1/Z2/Z3 stay visible.** If the clock runs, hiding the plaque hides the cost of reading.
-- **Partner distance:** if the player can walk, the panel shows a one-line "Stay close" hint (icon + word) in the chip row when the partner is beyond ~80% of the conversation reach, because crossing it ends the exchange (SPEC §2.2). Needs a distance value from the projection (AUDIT.md).
+- **Other prompts:** `gather_button`, `rest_button` etc. stay hidden while a panel is open, as `TonsaiCampHud.refresh()` does for `dialog.visible`. Gathering and similar actions are not started from under the panel; the player may walk away instead.
+- **Z1/Z2/Z3 stay visible.** Hiding the time plaque would hide the cost of talking.
+- **Partner distance:** the panel shows a one-line "Stay close" hint (icon + word) in the chip row when the partner is beyond ~80% of the conversation reach. Crossing it ends the exchange as `left` (SPEC §2.2) with a clean, single close (C7): no second `talk.end`, no leftover lock, no duplicate social effect. Needs a distance value from the projection (the interface contract).
 - **Scene framing:** the dock covers the lower-right; the partner should stay left of x ≈ 55% and above y ≈ 300 dp. Today the camera only turns the player toward the partner (`player.face_point`); a small framing nudge is a presentation task to be priced in the engineering audit (AUDIT.md).
-- **Integration with the existing HUD (AUDIT.md: "the talk overlay stays `tonsai/hud.gd` `dialog`, extended"):** C1 replaces the *content* of the existing `dialog` / `talk_scroll` ownership and keeps `show_dialog`/`hide_dialog`, the `practical_buttons` show/hide pattern and `TonsaiCampHud._layout` as the single layout entry; the new dock rect and 88 dp rows replace the 445×300 dp card and 147×50 buttons. No new autoload or second overlay.
-- **Transcript length (audit question):** the panel shows the current NPC line plus one dimmed previous line; scrolling the dialogue column reveals up to **12 recycled `Label` rows** (the audit's pool), never per-message node creation.
-- **Reload mid-talk (audit question):** do not reopen; on restore the exchange closes as `interrupted` (SPEC §6.4) and the panel stays hidden.
-- **Large text (≥ 130%):** dock widens to **≤ 960 dp** (starts to cover part of the stick claim zone; recommended together with the Held (paused while reading) mode, 7.4), height ≤ 460 dp, dialogue column ≈ 520, choice column ≈ 400, rows grow to 100 dp. At 150% long lines scroll. Verify on device; this is the weakest layout.
+- **HUD integration:** C1 extends the existing `dialog` / `talk_scroll` ownership in `tonsai/hud.gd` and keeps `show_dialog` / `hide_dialog`, the `practical_buttons` show/hide pattern and `TonsaiCampHud._layout` as the single layout entry. The new dock rect and 88 dp rows replace the 445×300 dp card and 147×50 buttons. No new autoload or second overlay. Edit `tonsai/hud.gd` only in the regions the interface contract assigns (see 2.4).
+- **Transcript length:** the panel shows the current NPC line plus one dimmed previous line; scrolling the dialogue column reveals up to **12 recycled `Label` rows**, never per-message node creation.
+- **Reload mid-talk:** do not reopen; on restore the exchange closes as `interrupted` (SPEC §6.4) and the panel stays hidden, with no stale lock.
+- **Large text (≥ 130%):** dock widens to **≤ 960 dp** (starts to cover part of the stick claim zone; auto-suggest Held, 7.4), height ≤ 460 dp, dialogue column ≈ 520, choice column ≈ 400, rows grow to 100 dp. At 150% long lines scroll. Verify on device; this is the weakest layout.
 
 ### 2.3 NPC-approach card (inline, non-modal)
 
@@ -138,6 +140,17 @@ SPEC §5.5: the NPC walks up and speaks its actual opener; the player then choos
 - **Off-screen cue:** if the approaching NPC is outside the camera frustum, a small bronze chevron on the screen edge points toward them (one `_draw` triangle + initial). Not drawn when they are in view.
 - **World cue (later):** NPC slows and turns before the opener appears; owned by simulation/animation, not this UI.
 
+### 2.4 Implementation constraints (until the interface contract lands)
+
+Engineering writes `docs/phase5e/UI_CONTRACT.md` early in M2. Conversation UI is implemented against that contract and does not invent a parallel data path or command set. Until it exists, this subsection is the UI-side assumption:
+
+- **Edit surface.** Touch `tonsai/hud.gd` only in the regions the contract assigns. The expected surface is the existing `dialog`, `talk_scroll`, `speaker`, `reply`, `topics`, `practical_buttons`, `close_button`, `show_dialog`, `hide_dialog` and `_layout` path, plus new child scenes for C1–C7 hosted under `dialog`. Do not rearrange unrelated developer-HUD controls (Run/Walk, quality, diagnostics) in the same change. Do not add an autoload or a second conversation `CanvasLayer`.
+- **Input.** Reuse `CampTouch` for stick and orbit. The conversation controls must not steal an in-flight move or look finger, and must not claim the left stick zone (2.2). v9 must drop the current `player.locked = true` / stick-hide in `_apply_talk_result`.
+- **Exits.** `End` is always visible and enabled. Walking out of reach, an NPC leaving, a camp-wide interrupt and a mid-talk reload each close through one path (C7) and leave no duplicate receipt or leftover lock.
+- **Theme.** New styleboxes are additive type variations on `IslandTheme` (4.2). Components are built so a later premium-art pass can swap `StyleBoxFlat` for nine-slice textures without changing state machines or layout (OD13).
+- **Clock.** The pace chip and time plaque only display and request the active mode. The simulation owns the rate. All three modes (Relaxed / Live / Held) must be selectable from the chip and from Settings; Relaxed is the provisional default (7.4).
+- **Timing parameters** (lapse length, beat charge, rates) are centralised in the engine (OD1). The UI reads them and must not hard-code a second set of tick values, except as documented fallbacks for the UI lab. If the invitation lapse stays 80 ticks, Relaxed will stretch it to about 80 real seconds; the contract should state whether lapse is tick-based or real-time so the bar matches the engine.
+
 ## 3. Components and states
 
 All components are scenes/`Control` subclasses built from theme variations (4.2), created once at HUD build and pooled (6). They render projection results and never decide eligibility, knowledge or outcomes.
@@ -154,7 +167,7 @@ State vocabulary: **hidden · appearing · idle/active · focused · pressed · 
 | collapsed | 104-dp strip: token, last line (1 line, ellipsis), `Reply ▴` (88×88); `End`, time plaque stay | speaker plaque tap; auto-expands when a new NPC line arrives |
 | drifting | active + "Stay close" chip | partner beyond ~80% reach |
 | closing | banner (C7) replaces choices, transcript readable; 2 s | spec statuses `ended / left / interrupted / expired` |
-| dismissing | fade 120 ms; existing `partner.resume()` / unlock path | → hidden |
+| dismissing | fade 120 ms; existing `partner.resume()` path, **without** leaving `player.locked` set in v9 | → hidden |
 
 ### C2 DialogueBlock
 
@@ -189,7 +202,7 @@ Chips are **icon + word**, never colour alone, ≤ 2 in the panel (plus the head
 | Relationship read | "Haven't spoken yet", "You worked together" | person / link |
 | Context | place, activity, time of day | pin / dot |
 | Source (inside memory/claim rows) | "You saw this", "Heard from X, this morning" | eye / ear-wave |
-| Pace | "Live" / "Paused while reading" (7.4) | clock / pause bars |
+| Pace | "Relaxed" / "Live" / "Held" (7.4) | ¼ / clock / pause bars |
 
 States: `normal`; `unknown` (dashed outline, "Not yet known"); `changed` (one-shot dot after an exchange changes it); `hidden` (no placeholder). **No numbers, bars, arrows or percentages** for opinion, trust, loyalty or confidence (spec IP6). The mode chip shows the player's own chosen mode; it must **not** show who saw them (SPEC §6.3: participants are not told). Whether to add a "someone is close" hint, derived only from what the player can see, is Q9. Dev-only score feedback from the concept board stays behind a debug flag excluded from the export allowlist.
 
@@ -210,9 +223,9 @@ States: `normal`; `unknown` (dashed outline, "Not yet known"); `changed` (one-sh
 
 ### C6 ClockCue
 
-- **Time plaque (Z2)** keeps the shared silhouette. States `normal · warning · critical · held`, each with **three redundant cues**: colour (`#9fd18b / #f2b84b / #ff7b6b` on `#1f150d`, contrast 10.2 / 10.0 / 7.1), **carved notch count** (0/1/2 rope ticks above the digits), and a short word under the digits from warning up ("LOW", "NOW"). `held` (clock paused between beats) = two bars glyph + the word "PAUSED". No pulsing; one 120 ms flash on entering a state, suppressed by reduced motion. Thresholds are a rule **[rule]**.
-- **Pace chip** (C4) opens a popover (88 dp rows): Live clock / Paused while reading (plus Relaxed ¼ clock only if the owner offers it).
-- **Beat cost note** (Held only): after each resolved beat the plaque shows "+10 min" for 1.5 s (SPEC §11: each beat costs 20 ticks = 10 sim minutes).
+- **Time plaque (Z2)** keeps the shared silhouette. Phase states `normal · warning · critical` each use **three redundant cues**: colour (`#9fd18b / #f2b84b / #ff7b6b` on `#1f150d`, contrast 10.2 / 10.0 / 7.1), **carved notch count** (0/1/2 rope ticks above the digits), and a short word under the digits from warning up ("LOW", "NOW"). Conversation-pace overlays, never colour alone: `relaxed` = a small "¼" glyph + the word "SLOW"; `held` = two bars glyph + the word "HELD". No pulsing; one 120 ms flash on entering a phase state, suppressed by reduced motion. Thresholds are a rule **[rule]**.
+- **Pace chip** (C4) opens a 3-option popover (88 dp rows): **Relaxed** (provisional default), **Live**, **Held**. Labels stay short: "Relaxed", "Live", "Held". A one-line caption under the selected row can spell out the rate ("¼ speed", "normal speed", "time moves when you answer").
+- **Beat cost note** (Held only): after each resolved beat the plaque shows "+10 min" for 1.5 s (each beat costs 20 ticks = 10 sim minutes, SPEC §11; the exact charge is a centralised engine parameter).
 - **Elapsed counter** ("Talked 0:18", count-up): **off by default**, optional in settings, because the spec forbids pressure UI tied to the exchange (SPEC §11.2 item 3).
 - **Phase alert:** if the plaque enters warning/critical, an inline one-line banner appears in the header strip; it does not take focus or move choices.
 
@@ -228,9 +241,9 @@ States: `normal`; `unknown` (dashed outline, "Not yet known"); `changed` (one-sh
 | Player declines an approach | C5 pressed states |
 | NPC declines the player's overture (SPEC §4.2 `decline/defer/busy`) | the NPC's response line in C2; no extra explanation beyond what the player legitimately knows |
 
-### C8 Knowledge review surface (OD10)
+### C8 Knowledge review surface (OD10, deferred)
 
-Recommendation: the "heard / seen" list belongs on the character overlay's **Relationships** tab (`UI_UX.md`: relationship information only as legitimately known). Read-only; rows 88 dp: source icon, attributed line ("Heard from X, this morning: …"), newest first, scrolls; no confidence or score values. **Recommendation: not in 5E scope**; the in-panel source tags suffice. Owner decision OD10.
+**OD10 is approved: defer** the dedicated "heard / seen" list until the character-interface redesign. Keep in-panel source tags (C4) as the 5E surface. The underlying attributed records stay in the simulation so the later list can be built without a schema rewrite. When it is scheduled, it belongs on the character overlay's **Relationships** tab (`docs/design/UI_UX.md`: relationship information only as legitimately known): read-only 88 dp rows, source icon, attributed line ("Heard from X, this morning: …"), newest first, no confidence or score values, and **no hidden NPC information**.
 
 ---
 
@@ -257,6 +270,8 @@ Contrast (WCAG relative-luminance, computed): ink on parchment `#e7c790` 10.4:1 
 
 ### 4.3 Material language
 
+These components follow the approved premium direction (OD12): weathered hardwood, parchment, restrained antique bronze, natural rope, stone where it already exists in the theme, and compact readable typography. They are built as reusable scenes and theme variations so a later art pass can drop in premium nine-slice textures and carved plaques **without rewriting state machines, layout or gameplay** (OD13). 5E ships procedural and existing placeholders only; that is not the final visual quality target.
+
 - **Hardwood frame:** dark `StyleBoxFlat` + 2 px bronze border; with private art staged the same slot becomes the existing nine-slice wood. One stylebox per type, so the swap is a theme change (the `wood()` / `parchment()` pattern).
 - **Parchment** only for the NPC line (the "document" being read); choices stay wood so "what was said" and "what I can do" are visually separate.
 - **Bronze** only as thin trim (border, left rule on choices, notches on the time plaque): `#bd8a4c`, no gradients or highlights. `GOLD #edc574` stays a 2 px *focus* accent, not decoration; owner to confirm this reading of "no glossy gold" on device (Q4).
@@ -270,7 +285,7 @@ Contrast (WCAG relative-luminance, computed): ink on parchment `#e7c790` 10.4:1 
 
 ## 5. Assets (public placeholders only) and provenance
 
-Principle: **ship no new binary in 5E.** Every component renders from `StyleBoxFlat`, `_draw`, and fonts already in the repo. Optional textures are listed so an art pass starts from verified public sources. Nothing is downloaded or imported (docs only).
+**OD13 (approved):** Phase 5E uses existing and procedural placeholder assets only. That is not the final visual quality target. Every component in sections 3–4 renders from `StyleBoxFlat`, `_draw`, and fonts already in the repo, and is structured so premium artwork can be swapped in later (4.3). **Ship no new binary in 5E.** Optional textures below are listed so a later art pass starts from verified public sources. Nothing is downloaded or imported by this document.
 
 | Need | Default (no import) | Optional public source | License (verified Dec 1, 2026) | Status |
 |---|---|---|---|---|
@@ -311,7 +326,7 @@ Targets are for conversation/approach UI *on top of* an already expensive 3D cam
 
 ## 7. Accessibility of a running clock during conversation
 
-The owner leans toward running the clock during conversations. The final call is the owner's (OD1); the policy is defined in SPEC §11 and AUDIT §8. This section covers what the UI must do and the accessibility risks of running the clock.
+**OD1 is approved:** offer all three modes, with **Relaxed (¼ speed) as the provisional default**, then Live, then Held (accessible, action-based). Socialising should keep a meaningful opportunity cost without disproportionately penalising reading speed. Timing parameters are centralised and adjustable after playtesting. Historical rulesets keep today's full pause. This section describes how the UI presents those modes and the remaining accessibility risks.
 
 ### 7.1 Cost of reading
 
@@ -326,43 +341,45 @@ Conversion: 1 real second = 2 game minutes (F6). Reading rates: Brysbaert (2019)
 
 With the stricter writing limits adopted in SPEC §2.3 (18-word NPC line, 8-word choices) the ceiling beat equals the 42-word target beat; the 25-word and 55-word rows are kept as a sensitivity case.
 
-An earlier design estimate put a full 6-beat chat at "20–40 real seconds (≈ 40–80 sim minutes)". Reading alone takes ≈ 11 s per beat for an average reader, so the realistic figure is **≈ 60–100 s (2–3.4 sim hours at Live)**. SPEC §11.2 therefore designs for 60–100 s; the beat cap, line limits and the Held mode below are the levers if that cost is too high.
+An earlier design estimate put a full 6-beat chat at "20–40 real seconds (≈ 40–80 sim minutes)". Reading alone takes ≈ 11 s per beat for an average reader, so the realistic figure is **≈ 60–100 s**. At Live that is 2–3.4 sim hours (up to about 14 % of a game day); at Relaxed, about 30–50 sim minutes; at Held, a fixed 60 sim minutes (6 × 10). Relaxed as the default keeps a visible cost without the full-rate reading penalty. The beat cap, line limits and Held remain available if that cost still feels high.
 
 ### 7.2 Standards used
 
 WCAG 2.2 SC 2.2.1 *Timing Adjustable* (checked at w3.org/WAI/WCAG22/Understanding/timing-adjustable.html): turn off, adjust (≥10×) or extend a time limit; real-time and essential exceptions exist. A survival clock arguably qualifies for the essential exception, but a single-player conversation is not a real-time event with other humans, so 2.2.1 is treated as the target for an *option*, not a legal requirement on the game. Also: Apple HIG 44×44 pt targets; WCAG 2.3.1 (≤ 3 flashes/s; the design has none). Not claimed: any iOS accessibility certification.
 
-### 7.3 Modes (unified names, SPEC §11)
+### 7.3 Modes (unified names)
 
 | Mode (UI label) | Behaviour | For | Against |
 |---|---|---|---|
-| **Live** ("Live clock") | the world keeps running during an exchange | authentic cost, others can see you, matches multiplayer | reading penalty at ×120, hardest on slow readers and low vision |
-| **Held** ("Paused while reading") | world held between beats; each resolved beat costs a fixed 20 ticks (10 sim min) | predictable cost independent of reading speed; per-beat sighting checks kept | world freezes between beats; single-player only |
-| **Relaxed** ("Relaxed ¼ clock", optional) | accumulator scaled to ¼ while the panel is open | softer, bounded cost; clock visibly runs | still reading-speed dependent; the world animates at 1× while game time crawls (rate lives only in `LocalGameSession`, AUDIT §8.3) |
+| **Relaxed** ("Relaxed", provisional default) | accumulator scaled to ¼ while the panel or a pending invitation is open | softer, bounded cost; clock visibly runs; four-fold less reading penalty than Live (table in 7.1) | still somewhat reading-speed dependent; the world animates at 1× while game time crawls (rate lives only in `LocalGameSession`, AUDIT §8.3) |
+| **Live** ("Live") | the world keeps running at full rate during an exchange | authentic cost, others can see you, matches multiplayer | reading penalty at ×120, hardest on slow readers and low vision |
+| **Held** ("Held") | world held between beats; each resolved beat costs a fixed 20 ticks (10 sim min) | predictable cost independent of reading speed; per-beat sighting checks kept | world freezes between beats; single-player only |
 | **Full pause** (v1–v8 only) | clock and NPCs frozen (today, `camp.gd:309`) | fully readable | free talk, farmable, breaks shared presence; not offered in v9 |
-| (not recommended) In-panel "hold time" toggle | player-controlled pause | explicit control | equals full pause if unlimited and breaks the opportunity cost |
 
-### 7.4 Recommended default and settings (for owner decision, OD1)
+### 7.4 Provisional defaults and settings (OD1, OD12)
 
-1. **Default: Live** (the owner's lean), **with a relief setting: Held.** The pace chip and Settings entry show two states, the default running mode and the relief state, labelled "Live clock" and "Paused while reading". If the owner also offers Relaxed, the chip becomes a 3-option popover. Held removes reading speed from the equation while still charging each beat 10 sim minutes, whereas full pause would make talk free and Relaxed leaves a reduced reading penalty (table in 7.1). Offer a one-time, skippable explanation the first time a conversation opens and auto-suggest the relief setting once when text scale ≥ 130 %. Default off; owner's choice.
-2. **No timed choices, no exchange countdown, no auto-answer**; a conversation ends only by `End`, an NPC leaving, or a world event (SPEC §11).
-3. **Invitation lapse** (the only timeout): **20 s (80 ticks)**, and no lapse in Held. An opener of up to ~14 words read at 150 wpm takes ≈ 6 s, plus a decision with a thumb possibly on the orbit area, so 10 s was too short.
+These are approved provisional defaults, subject to playtesting and the outstanding iPhone pass.
+
+1. **Default: Relaxed.** The pace chip and Settings entry offer all three modes, labelled "Relaxed", "Live" and "Held". Relaxed keeps a visible opportunity cost (about 30–50 sim minutes for a realistic 6-beat chat at 150 wpm) without the full-rate reading penalty. Held remains the accessible action-based mode and removes reading speed from the equation while still charging each beat 10 sim minutes. Live is available for players who want the full camp tempo. Offer a one-time, skippable explanation the first time a conversation opens ("Time still passes while you talk, at a quarter of normal speed. You can switch to Live or Held in Settings."). Auto-suggest Held once when text scale ≥ 130 %.
+2. **No timed choices, no exchange countdown, no auto-answer**; a conversation ends only by `End`, an NPC leaving, a presence break, or a world event (SPEC §11).
+3. **Invitation lapse** (the only timeout): **80 ticks**, and no lapse in Held (the bar is static). At Live, 80 ticks is 20 real seconds. At Relaxed, if lapse is tick-based, the same window is about 80 real seconds; the interface contract must say whether the engine keeps a tick window or a real-time window so the bar matches. An opener of up to ~14 words read at 150 wpm takes ≈ 6 s, plus a decision with a thumb possibly on the orbit area, so a 10-second live window was too short.
 4. **Writing limits [rule]** (SPEC §2.3): NPC line ≤ 18 words / 120 characters; choice ≤ 8 words / 40 characters; opener ≤ 14 words / 90 characters; ≤ 4 choices per list; no information that appears only briefly.
 5. **Text size:** 100 / 115 / 130 / 150 % (dp sizes × scale, rounded onto the cached size set). ≥ 130 % switches to the large-text layout (2.2).
-6. **Visible cost without pressure:** the time plaque stays; Held shows "+10 min" per beat; the elapsed counter is optional and off by default.
+6. **Visible cost without pressure:** the time plaque stays, with the Relaxed or Held cue (C6); Held shows "+10 min" per beat; the elapsed counter is optional and off by default.
 7. **Non-colour cues** for every state: plaque notches + word + glyph; chips icon + word; choices lock/check/marker glyphs.
 8. **Reduced motion:** no slides/fades; instant swaps; no flashing.
-9. **Typewriter reveal:** off by default (it burns live-clock time); if on, a tap shows the full text.
+9. **Typewriter reveal:** off by default (it burns running-clock time); if on, a tap shows the full text.
 10. **High contrast variant:** parchment `#f6e6c4` / wood `#1a110a` with 3 px borders, same layout.
 11. **Haptics and audio:** do not depend on either (the Vibration API is not available on iOS Safari to the best of current knowledge, unverified; sound can be muted).
-12. **Screen readers (stretch):** the Godot Web canvas exposes no DOM accessibility tree, so VoiceOver cannot read the overlay. An optional hidden `aria-live` text region updated through `JavaScriptBridge` (new NPC line, pace change, phase alerts) is a low-cost mitigation; it needs an iPhone spike and is **not** claimed as supported (OD12).
+12. **Screen readers (stretch):** the Godot Web canvas exposes no DOM accessibility tree, so VoiceOver cannot read the overlay. An optional hidden `aria-live` text region updated through `JavaScriptBridge` (new NPC line, pace change, phase alerts) is a low-cost mitigation; it needs an iPhone spike and is **not** claimed as supported. Deferred unless requested (OD12).
 
-### 7.5 Trade-offs for the owner
+### 7.5 Trade-offs (now decided, retained for later retuning)
 
-- A running clock without a reading option is not recommended: it is the most authentic and the least accessible. Live + Held keeps the opportunity cost for everyone (each beat still costs 10 sim minutes) while removing reading speed from the equation.
-- Relaxed (if offered) shrinks the cost four-fold (6 target beats ≈ 50 sim min at 150 wpm instead of 3.4 h) but a slow reader still pays proportionally more than a fast one. It is optional and needs no extra engineering.
-- Relief options exist only in single-player; a future online mode would have none.
-- The beat cap, line limits and the 60–100 s realistic chat length (7.1) are the other levers if the owner finds the Live cost too high.
+- Relaxed as the default is the compromise the owner chose: talk still costs time, but a realistic chat is about 30–50 sim minutes rather than 2–3.4 hours.
+- Live remains available and is the harshest on slow readers. It is the closest match to multiplayer tempo.
+- Held is the accessible option: every beat still costs 10 sim minutes, but reading speed does not change the bill. It freezes the world between beats and is single-player only.
+- A full pause (today's v8 behaviour) is not offered in v9, because it makes talk free.
+- Parameters (the ¼ rate, the 20-tick Held charge, the lapse window) are centralised so they can move after playtesting (OD1).
 
 ---
 
@@ -395,13 +412,13 @@ Notes: software-GL timings are not iPhone numbers (`docs/phase4d3_1/VALIDATION.m
 
 ## 9. Open items and risks
 
-Items resolved by the studio recommendation are marked; the rest are open for the owner or for later QA. Owner decisions are numbered in [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
+Owner decisions in [OWNER_DECISIONS.md](OWNER_DECISIONS.md) that affect this document are recorded as approved below. Remaining items are either provisional (subject to the outstanding iPhone pass) or implementation follow-ups.
 
 | # | Item | Status / needs |
 |---|---|---|
-| Q1 | **Clock policy**: Live default, Held accessible, Relaxed optional; the ×120 reading cost is larger than the earlier 20–40 s estimate (7.1). | Recommendation in SPEC §11; **OD1** (owner) |
+| Q1 | **Clock policy** | **OD1 approved:** Relaxed (¼) is the provisional default; Live and Held are the other modes. Earlier Live-default and full-rate-plus-pause-while-reading recommendations are withdrawn (7.4). |
 | Q2 | Is the canvas edge-to-edge on the owner's phone (F7, missing `viewport-fit=cover`)? First device pass must log `innerWidth/innerHeight`, `env()` insets, the DisplayServer safe area and `CampTouch.safe` in both landscape directions. | **OD12**; owner device |
-| Q3 | Is the player locked during talk? **Recommendation: no hard lock**; the exchange ends if presence breaks; "Stay close" hint. Layout works either way. | **OD8** |
+| Q3 | Player movement during talk | **OD8 approved: no hard lock.** Stick and orbit stay usable; leaving reach ends the exchange cleanly as `left` (2.2, C7). |
 | Q4 | Does `IslandTheme.GOLD` as a thin focus ring satisfy "no glossy gold", and is bronze `#bd8a4c` right on device? | **OD12**; owner |
 | Q5 | Is Survivant legible at 14–17 pt for the speaker name; keep dialogue/choices in Noto Sans? | **OD12**; owner |
 | Q6 | Invitation lapse | **Resolved: 20 s (80 ticks)**; none in Held (SPEC §5.5) |
@@ -412,7 +429,7 @@ Items resolved by the studio recommendation are marked; the rest are open for th
 | Q11 | Scroll-then-tap in the choice list, tap-while-orbiting and finger-ownership over the dock are untested on device. | QA; owner device (OUTSTANDING) |
 | Q12 | Screen reader mirror (`aria-live`) wanted? | **OD12** (owner) |
 | Q13 | Where do text scale, high contrast and reduced motion live (no in-game settings screen exists today)? | **OD12**; scheduling |
-| Q14 | Knowledge-review surface (C8) in 5E scope? Recommendation: no; in-panel source tags suffice. | **OD10** |
+| Q14 | Knowledge-review surface (C8) in 5E scope? | **OD10 approved: deferred** until the character-interface redesign; in-panel source tags suffice; keep the data; never expose hidden NPC information. |
 | R1 | Current sizes (`TOUCH 48`, 147×50 dp buttons, 15–17 dp dev-HUD text) fall below 44 pt / legible size; the premium HUD is not scheduled. | Scheduling |
 | R2 | Large-text layout (≥ 130%) is the weakest and may need a rethink after the first device pass. | Owner device |
 | R3 | Budgets are unmeasured proposals. | Device benchmark |
