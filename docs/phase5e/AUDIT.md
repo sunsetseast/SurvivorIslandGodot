@@ -553,3 +553,46 @@ The exact required check counts for every existing simulation, Tonsai and other 
 ### Owner decisions
 
 OD1–OD14 were decided in the final owner directive (Dec 1, 2026); see [OWNER_DECISIONS.md](OWNER_DECISIONS.md). Still open for the owner: explicit authorization to activate v9 for normal play after M3 (OD4), the OD12 device-dependent UI items, and owner iPhone acceptance (OD14, OUTSTANDING).
+
+---
+
+## 14. Implementation defaults for the open SPEC §15 items
+
+These are engineering defaults chosen so M1–M3 can proceed. None blocks the architecture; each is a single centralized value or table that playtesting, the seed-matrix reports or a later phase can change without code changes elsewhere.
+
+**1. Numeric tuning (SPEC §15.1, OD1, OD6).** Every conversation and initiative timing value lives in one file, `simulation/conversation_tuning.gd` (`ConversationTuning`), never in saves. Defaults:
+
+| Parameter | Default | Note |
+| --- | --- | --- |
+| Clock modes | Relaxed `k=0.25` (default), Live `k=1`, Held `k=0` + 20 ticks per beat | OD1 |
+| Player beats per exchange | 6 | then the NPC wraps up |
+| NPC↔NPC beats | 2–4 | M3 |
+| Beat spacing (NPC↔NPC) | 8 ticks | existing encounter cadence |
+| Invitation lapse | 80 ticks (≈ 20 real s); none in Held | SPEC §5.5 |
+| Approach target | 3–4 meaningful NPC→player approaches per ordinary camp day | balancing target, **no maximum** (OD6) |
+| Initiative evaluation | ≤ 1 per NPC per 240 ticks, ≤ 6 candidates | M3 |
+| Individual pair cooldown | 480 ticks, scaled per NPC by social drive (×1.5 low → ×0.6 high) and motive; fresh evidence or urgency bypasses | M3 (NI10) |
+| Rejection dampening | −150 willingness per Later/lapse/Brush off for that NPC→person and motive family, recovering over days, faster for high social drive | M3 (NI11) |
+| Connect same-day decay | 100 / 50 / 25 % | SPEC §3.1 |
+| Prying | ≥ 3 person-reads per exchange or ≥ 5 per pair per day | SPEC §3.1 |
+| Hearsay cap | `[0,0,10,0]` per owner/subject/day at 30 % of the firsthand vector | OD9 |
+| Told confidence | source × trust weight (0.4–1.0) × 0.7; corroboration +100, ≤ 900 | SPEC §7.3 |
+| Record bounds | history 24, claims 24, sightings 24, expectations 8, recent 8, chain 3 | OD3 |
+
+**2. Scramble and Tribal-day clock (SPEC §15.2).** No 5E behaviour: those phases do not exist yet. The clock policy reads the mode from the tuning file through a phase-context lookup, so a later phase adds a per-phase override (the leading candidate is Held-style act-to-advance during the post-immunity scramble) as data. The decision itself is deferred to 5G/6 with the owner.
+
+**3. Retention classes (SPEC §15.3, §7.6, MEM1).** Each v9 record carries a class set at creation. Eviction removes the lowest class first, then the oldest within it, so the newest record of a higher class always outlives lower-class rows.
+
+| Class | Records |
+| --- | --- |
+| 0 routine | `check_in`, `joke`, camp and water topics, `what_needs_doing`, `camp_mood` |
+| 1 social | `get_to_know`, `encourage`, `spend_time`, `compliment_work` |
+| 2 information | person reads and their assessment claims, `share_observation` and work claims, `ask_source`, sightings |
+| 3 grounded help | `thank_for_help`, help claims |
+| 4 refusal / unresolved | declines, withholds and deflections, NPC-ended exchanges, unresolved practical requests |
+| 5 secrecy | `keep_between_us` beats and secrecy expectations |
+| 6 strong negative | prying, a flat joke, brush off and walking away (bounded signed deltas) |
+
+The existing v7 96-memory ring keeps its v7 behaviour for compatibility; durable score and first-impression summaries already survive its eviction.
+
+**4. Staging of the required future privacy features (SPEC §15.4, OD2).** Engineering follows the SPEC Appendix A stages. The 5E hooks that make them additive: claim records keep `chain` (up to 3), `hop`, `origin`, `tellers`, `confidence`, `detail` and an open `kind` enumeration; the exchange keeps a `privacy` mode and an array of participants; expectations reference the exchange; the bystander rule is one function that can return a tier instead of a sighting. No 5E code path assumes one hop, one listener or sincere-only speech beyond today's validation enumerations, which are versioned and extended additively.

@@ -15,9 +15,9 @@ IDs refer to [ACCEPTANCE.md](ACCEPTANCE.md). OD5 makes `read_person:trust`, `ask
 
 | Milestone | Acceptance IDs |
 |---|---|
-| M1 | CM1, CM2, CM4, CM5 (human beat cap), CM6, CM7, CC1–CC5, IP1–IP5, RC1–RC3, PG1–PG2, SP1–SP3, NEG-1/2/3/6/7/8/9/11/12, plus the OD3 storage evidence and the OD5 rows at the resolver level |
-| M2 | CM3, CC6, CC7 (walking away mid-request), CP3, CP4, BY1–BY5, BY7, IP6–IP7, TM1–TM4 (Relaxed default, Live, Held), NEG-5/13, `spend_time` tie-in to shared activity |
-| M3 | CM5 (NPC↔NPC 2–4 beats), CC7 (Later and Brush off), NI1–NI9 under OD6, CP1, CP2, CP2b, BY6, SP3 (re-verified), SP4–SP5, AS1–AS14 end to end, NEG-4/10, multi-seed distribution reports, the full regression |
+| M1 | CM1, CM2, CM4, CM5 (human beat cap), CM6, CM7, **CM8** (catalog walk, no dead ends), **CM9** (opportunity registry), **MEM1** (significance retention), CC1–CC5, **CC8** (resolver level: `read_person:trust`, `ask_source`, `keep_between_us`; `spend_time` response and consequence), **CC9**, IP1–IP5, RC1–RC3, PG1–PG3, SP1–SP3, **SP6** (multi-generation resilience at max shape), **ACT1** (activation guard and test pathway), **EXT1** (schema and registry structural tests), **TM5** (central tuning resource; constants and config test), NEG-1/2/3/6/7/8/9/11/12 |
+| M2 | CM3, **CM10** (follow-ups and previous topics in player conversations), CC6, CC7 (walking away mid-request), **CC8** (`spend_time` bounded shared-presence span), CP3, CP4, BY1–BY5, BY7, IP6–IP7, TM1–TM4 (Relaxed default, Live, Held), **TM5** (behaviour follows the tuning values), NEG-5/13 |
+| M3 | CM5 (NPC↔NPC 2–4 beats), **CM10** (repetition report across the seed matrix), CC7 (Later and Brush off), NI1–NI9 and **NI10–NI14** under OD6 (context cooldowns, rejection dampening, target band, independent NPC motivation, scramble headroom), CP1, CP2, CP2b, BY6, SP3 (re-verified), SP4–SP5, AS1–AS14 and **AS15** (continuity) end to end, NEG-4/10, multi-seed distribution reports, the full regression |
 
 ## M1 — pure state, resolver, v9 persistence, privacy, test pathway
 
