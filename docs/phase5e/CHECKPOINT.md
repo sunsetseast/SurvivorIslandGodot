@@ -95,3 +95,9 @@ Existing suites keep their exact counts (ACCEPTANCE.md §7; root VALIDATION.md "
 - `docs/phase5d/CHECKPOINT.md` and `SPEC.md` cite the v8 extension bound **207,550**; the suite prints **208,846** after the retained-provenance follow-up. Earlier phase documents are left as historical records; root VALIDATION.md now carries the correction notes (5D bound and gathering 13052 → 13055).
 - `docs/design/PHASE_5_ROADMAP.md` still carries an older baseline commit in its header line (design-owned).
 - iPhone Safari localStorage capacity for six v9 generations is unverified; it stays OUTSTANDING until the owner's device pass.
+
+## Private integration correction (2026-12-02)
+- Idempotent branding font fallback setup prevents redraw-triggered resource invalidation in conversation glyphs on Godot 4.7.2; Survivant remains primary.
+- Conversation UI fixtures explicitly release empty-handed gathering routes before positioning an idle requester. Natural routed-worker unavailability remains asserted; production autonomy and memories are unchanged.
+- Compact HUD action labels wrap within their existing touch regions with branded typography.
+- Targeted private conversation, application lifecycle, permanent opening/Day 1/save/reload, selection, title-boundary and credential checks pass. Full corrected-candidate build, exported Web flow and private publication are pending. Owner iPhone acceptance remains outstanding. Existing storage/performance limitations above remain in force.

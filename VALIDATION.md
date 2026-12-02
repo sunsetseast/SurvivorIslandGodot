@@ -327,3 +327,10 @@ Six-seed report after the fixes:
   - the helper's numeric fire, social, work and ability profile, hydration, energy and canteen;
   - agreement `deadline` and `status`;
   - helper position, navigation target and distance to the spring.
+
+## Phase 5E private integration corrections (2026-12-02)
+The private conversation crash was a presentation resource invalidation loop: the glyph draw path fetched the shared branded font, whose fallback setter emitted `changed` on every lookup and scheduled redraw again. Fallback configuration is now idempotent; the integration test asserts repeated speaker-font lookups retain identity without emitting changes. No font bytes or private resources are committed.
+
+The private-cast request UI failures were uncontrolled fixture state: interrupting a camp activity and teleporting a requester left its gathering route active, correctly making it unavailable. The fixture cancels only an empty-handed route before positioning its idle requester, asserting the natural busy-worker exclusion first. Existing request-answer, duplicate/stale answer, approach, memory, close and clock assertions remain intact. No authoritative gameplay rules or timeouts changed.
+
+A separate branded HUD boundary failure is addressed by wrapping full action labels within the existing compact regions; the title regression now checks height as well as width. Targeted private conversation and remaining application/opening/save/selection/title/credential checks pass. Final full build, CI and exported/hosted acceptance will be recorded after execution. Physical iPhone acceptance remains outstanding; prior v9 performance and six-generation storage limitations are not waived.

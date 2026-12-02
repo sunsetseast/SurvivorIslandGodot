@@ -58,7 +58,15 @@ func open_practical(sim: SeasonSimulation, me_id: String, skip: Array) -> Dictio
         var need: Dictionary = SocialInitiative.practical_need(sim, npc.contestant, me_id)
         if need.is_empty() or ("%s:%s" % [npc.contestant, need.category]) in skip:
             continue
+        # This UI fixture teleports an idle speaker. A private-cast worker may
+        # still own a gathering route even after the camp activity is interrupted.
+        # Preserve production unavailability; cancel only the fixture's empty route.
+        if sim.gathering_state.routes.has(npc.contestant):
+            check(not SocialInitiative.available(sim, npc.contestant), "a gathering route keeps a natural worker unavailable")
+        if CampGathering.held(sim.gathering_state, npc.contestant) != "" or sim.gathering_state.actions.has(npc.contestant):
+            continue
         sim.camps[sim.roster[npc.contestant].location].interrupt(npc.contestant, sim.tick)
+        sim.gathering_state.routes.erase(npc.contestant)
         npc.delay = 1000
         npc.position = camp.player.position + Vector3(.8, .1, 0)
         if not SocialInitiative.available(sim, npc.contestant) or not sim._direct_presence(npc.contestant, me_id):
@@ -101,6 +109,14 @@ func _initialize() -> void:
 
 func run() -> void:
     root.size = Vector2i(956, 440)
+    var speaker_font := ConversationStyle.speaker_font()
+    var font_changes := [0]
+    var changed := func() -> void: font_changes[0] += 1
+    speaker_font.changed.connect(changed)
+    for i in 20:
+        check(ConversationStyle.speaker_font() == speaker_font, "speaker font identity stays stable")
+    check(font_changes[0] == 0, "font lookup during drawing never invalidates the font")
+    speaker_font.changed.disconnect(changed)
     var cast := SurvivorContestantCatalog.new()
     if not cast.available:
         if FileAccess.file_exists(SurvivorContestantCatalog.PRIVATE_PATH):
