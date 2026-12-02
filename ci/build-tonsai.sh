@@ -25,6 +25,8 @@ for asset in surface-swimming.res sunflowers-sky.jpg kloofendal-clear.jpg flame0
 done
 mkdir -p "$stage/tonsai/shaders" "$stage/tonsai/generated"
 cp tonsai/*.gd tonsai/*.tscn "$stage/tonsai/"
+mkdir -p "$stage/tonsai/conversation"
+cp tonsai/conversation/*.gd "$stage/tonsai/conversation/"
 mkdir -p "$stage/tonsai/assets"
 cp -R tonsai/assets/gathering "$stage/tonsai/assets/"
 cp tonsai/shaders/*.gdshader "$stage/tonsai/shaders/"
