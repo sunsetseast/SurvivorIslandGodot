@@ -122,7 +122,7 @@ func _initialize() -> void:
     check(str(view.exchange).length()==16 and not str(view.exchange).is_valid_int(),"exchange token is opaque, not a global sequence")
     for list: Array in view.knowledge.values():
         for row: Dictionary in list: check(row.id is String and str(row.id).length()==16,"knowledge ids are opaque owner tokens")
-    var allowed := ["active","phase","exchange","with","step","privacy","beats_left","options","follow_ups","transcript","exits","knowledge","choices","nearby","closed"]
+    var allowed := ["active","phase","exchange","with","step","privacy","beats_left","options","follow_ups","transcript","exits","knowledge","choices","nearby","closed","familiarity","invitation","invitation_closed"]
     check(view.keys().all(func(k: String) -> bool: return k in allowed),"conversation view keys allowlisted")
     var text := JSON.stringify(view)
     for forbidden: String in ["confidence","origin","chain","\"sig\"","\"key\"","receipts","scores","rng","seed","willingness","ratings","attributes","line\""]:

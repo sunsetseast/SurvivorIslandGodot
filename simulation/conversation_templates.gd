@@ -16,8 +16,20 @@ const SLOT_MAX := {"subject":24, "need":24, "role":20, "mood":20, "other":24, "l
 const SLOT_FALLBACK := {"subject":"them", "other":"someone", "source":"someone", "condition":"busy", "topic":"that", "need":"a few things", "role":"helping out", "mood":"steady", "level":"Not sure yet."}
 ## Engine-owned line families that are not player intents.
 const SPECIAL := ["_greet", "_wrap", "_wrap_need", "_repeat", "_recall", "_span_end", "_source_relayed"]
+## M3 approach openers (SPEC §5.1): what an NPC says when it walks up, one
+## family per motive, keyed like any family. The approach card shows this line.
+const INVITE := ["_invite_get_acquainted", "_invite_bond", "_invite_gratitude", "_invite_share_news"]
+## Engine fallbacks for INVITE families until design supplies them in
+## ConversationLines.LINES (which then wins). Provisional, neutral, identity-free.
+const PROVISIONAL := {
+    "_invite_get_acquainted": {"engage": {"default": ["Hey, I don't think we've really talked yet. Got a minute?", "Mind if I join you for a bit? We haven't properly met."]}},
+    "_invite_bond": {"engage": {"default": ["Hey, you. Got a minute to catch up?", "Come sit with me a second?"]}},
+    "_invite_gratitude": {"engage": {"default": ["Hey, got a second? I wanted to thank you for earlier.", "Can I grab you for a moment? I owe you a thank-you."]}},
+    "_invite_share_news": {"engage": {"default": ["Got a minute? I saw something earlier about {subject}.", "Can I tell you something quietly? It's about {subject}."]}},
+}
 ## Slots each special family may use (player intents may use any slot).
-const SPECIAL_SLOTS := {"_greet":["{condition}"], "_wrap":[], "_wrap_need":["{condition}"], "_repeat":[], "_recall":["{topic}"], "_span_end":["{condition}"], "_source_relayed":["{source}", "{subject}"]}
+const SPECIAL_SLOTS := {"_greet":["{condition}"], "_wrap":[], "_wrap_need":["{condition}"], "_repeat":[], "_recall":["{topic}"], "_span_end":["{condition}"], "_source_relayed":["{source}", "{subject}"],
+    "_invite_get_acquainted":["{condition}"], "_invite_bond":["{condition}"], "_invite_gratitude":["{condition}"], "_invite_share_news":["{condition}", "{subject}"]}
 ## Slots each player intent may use (TEMPLATE_CONTRACT §3). {condition} is the
 ## speaker's own visible state and is allowed everywhere.
 const INTENT_SLOTS := {"{need}":["what_needs_doing", "practical_request"], "{role}":["read_person:helping"], "{mood}":["camp_mood"], "{other}":["read_person:close_with"], "{level}":["read_person:trust"]}
@@ -25,7 +37,11 @@ const MAX_LINE := 120
 const MAX_NAME := 24
 
 static func has_line(intent: String, response: String) -> bool:
-    return not ConversationLines.LINES.get(intent, {}).get(response, {}).get("default", []).is_empty()
+    return not _family(intent).get(response, {}).get("default", []).is_empty()
+
+## Design lines win; INVITE families fall back to the engine's provisional set.
+static func _family(intent: String) -> Dictionary:
+    return ConversationLines.LINES.get(intent, PROVISIONAL.get(intent, {}))
 
 ## Key precedence (TEMPLATE_CONTRACT §3): "style+band", band, style, default.
 static func key_for(family: Dictionary, style: String, band: String) -> String:
@@ -36,14 +52,18 @@ static func key_for(family: Dictionary, style: String, band: String) -> String:
 
 ## Deterministic choice by key precedence; variant by hash.
 static func pick(intent: String, response: String, style: String, band: String, roll: int) -> Dictionary:
-    var family: Dictionary = ConversationLines.LINES.get(intent, {}).get(response, {})
+    var family: Dictionary = _family(intent).get(response, {})
     var key := key_for(family, style, band)
     var lines: Array = family.get(key, [])
     if lines.is_empty(): return {}
     return {"intent":intent, "response":response, "set":key, "variant":absi(roll) % lines.size()}
 
+## Number of variants in the picked line's set (for deterministic anti-repeat).
+static func variants(line: Dictionary) -> int:
+    return (_family(line.intent).get(line.response, {}).get(line.set, []) as Array).size()
+
 static func render(line: Dictionary, params: Dictionary) -> String:
-    var text: String = ConversationLines.LINES[line.intent][line.response][line.set][int(line.variant)]
+    var text: String = _family(line.intent)[line.response][line.set][int(line.variant)]
     for token: String in SLOTS:
         if not text.contains(token): continue
         var slot := token.substr(1, token.length() - 2)
@@ -85,17 +105,22 @@ static func errors() -> Array[String]:
         elif label.replace("{subject}", "").contains("{"): result.append(intent + ": label has an unknown slot")
     for special: String in SPECIAL:
         if not ConversationLines.LINES.has(special) or ConversationLines.LINES[special].is_empty(): result.append(special + ": engine line family missing")
+    for family: String in INVITE:
+        if not has_line(family, "engage"): result.append(family + ": approach opener family missing")
     for intent: Variant in ConversationLines.OPTION_LABELS:
         if not ConversationCatalog.INTENTS.has(intent): result.append(str(intent) + ": label for unknown intent")
     for intent: String in ConversationCatalog.INTENTS:
         for response: String in ConversationCatalog.INTENTS[intent].responses:
             if not has_line(intent, response): result.append(intent + "." + response + ": reachable response has no line")
         if ConversationCatalog.INTENTS[intent].subject == "person" and not has_line(intent, "withhold"): result.append(intent + ": prying needs a withhold line")
-    for intent: String in ConversationLines.LINES:
-        if intent not in SPECIAL and not ConversationCatalog.INTENTS.has(intent): result.append(intent + ": unknown intent")
-        for response: String in ConversationLines.LINES[intent]:
+    var sources: Dictionary = ConversationLines.LINES.duplicate()
+    for family: String in PROVISIONAL:
+        if not sources.has(family): sources[family] = PROVISIONAL[family]
+    for intent: String in sources:
+        if intent not in SPECIAL and intent not in INVITE and not ConversationCatalog.INTENTS.has(intent): result.append(intent + ": unknown intent")
+        for response: String in sources[intent]:
             if response not in ConversationCatalog.RESPONSES: result.append(intent + ": unknown response " + response)
-            var family: Dictionary = ConversationLines.LINES[intent][response]
+            var family: Dictionary = sources[intent][response]
             if not family.has("default"): result.append(intent + "." + response + ": no default")
             for key: String in family:
                 if not _key_ok(key): result.append(intent + "." + response + ": key is not default, a style, a band or style+band: " + key)

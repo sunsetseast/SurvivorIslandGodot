@@ -49,11 +49,42 @@ const TOLD_PERMILLE := 700
 const CORROBORATION_BONUS := 100
 const SECONDHAND_MAX_CONFIDENCE := 900
 
-# OD6 NPC initiative (used from M3). A balancing target, never a quota: there is
-# no daily maximum. Cooldowns are individual and context-sensitive.
-const APPROACH_TARGET_PER_DAY := [3, 4]
-const INITIATIVE_EVALUATION_TICKS := 240
+# OD6 NPC initiative (M3). A balancing target, never a quota: there is no daily
+# maximum and no global spacing. Cooldowns are individual and context-sensitive.
+const APPROACH_TARGET_PER_DAY := [3, 4] # reported against; never enforced
+const INITIATIVE_EVALUATION_TICKS := 240 # base of the individual cooldown curve (5D spacing)
 const INITIATIVE_CANDIDATES := 6
-const PAIR_COOLDOWN_TICKS := 480
-const REJECTION_WILLINGNESS_PENALTY := 150
+const INITIATIVE_NEARBY_SLOTS := 2
+const NEARBY_METERS := 8.0
+const PAIR_COOLDOWN_TICKS := 480 # same pair, same motive, no new evidence
+const REJECTION_WILLINGNESS_PENALTY := 150 # per Later/lapse/Brush off, per pair+motive
+const REJECTION_RECOVERY_PER_DAY := [100, 200] # guarded .. high social drive
 const MAX_ACTIVE_PLAYER_INVITATIONS := 1
+const INITIATIVE_THRESHOLD := 400 # motive score needed to act
+const SEEK_TICKS := 240 # an intention waits this long for actual arrival, then lapses
+const SEEK_ATTEMPTS := 3 # bounded search: re-checks of where the target was seen
+const LATER_RETRY_TICKS := 120 # AS6: one retry no sooner than this after Later
+# CC7 costs on the NPC's edge toward the person who put them off.
+const LATER_RETRY_COST := [-1, 0, 0, 0] # only when the single retry is also put off
+const BRUSH_OFF_COST := [-8, -4, 0, 0] # profile-scaled; once per NPC per day
+# Motive table (SPEC 5.1): opener intent, base salience and the periods it may run in.
+const MOTIVES := {
+    "gratitude": {"intent":"thank_for_help", "base":420, "urgent":false, "dusk":false},
+    "share_news": {"intent":"share_observation", "base":380, "urgent":true, "dusk":false},
+    "get_acquainted": {"intent":"get_to_know", "base":300, "urgent":false, "dusk":false},
+    "bond": {"intent":"check_in", "base":260, "urgent":false, "dusk":true},
+}
+# Motive triggers (SPEC 5.1). BOND_AFFINITY and NEWS_TRUST are the spec values.
+# Social need (provisional engineering default, design to confirm): a sociable
+# NPC (social drive >= SOCIAL_NEED_DRIVE) also checks in on an acquainted
+# tribemate (familiarity >= ACQUAINTED_FAMILIARITY) it has not talked to today.
+const BOND_AFFINITY := 600
+const NEWS_TRUST := 550
+const ACQUAINTED_FAMILIARITY := 150
+const SOCIAL_NEED_DRIVE := 0.6
+# NI14 scramble headroom: cadence reads a phase-supplied activity profile
+# (percent). Camp life is 100; later phases (post-immunity scrambles) supply
+# their own profile through the phase provider with no cadence code change.
+const ACTIVITY_PROFILES := {"day1_arrival": 100, "camp_life": 100, "quiet": 0, "scramble_test": 250}
+const SIGHT_METERS := 16.0 # physical "sight" range for seeking a target
+const MAX_TICK_SPACING := 1_000_000_000

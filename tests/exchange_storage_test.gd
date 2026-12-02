@@ -88,6 +88,19 @@ func max_exchange(roster: Dictionary, tick: int, day: int) -> Dictionary:
         for i in ConversationTuning.EXPECTATIONS:
             next+=1
             s.expectations[owner].append({"id":next,"x":SocialExchange.LIMIT,"speaker":other,"tick":tick,"day":day,"sig":6})
+        # M3 initiative records (OD6): one intention per NPC, a full recent ring
+        # per owner, one invitation per human, every field at its widest value.
+        var motive := longest(ConversationTuning.MOTIVES.keys())
+        if roster[owner].controller=="ai":
+            s.intentions[owner]={"m":motive,"to":other,"st":longest(SocialInitiative.STAGES),"ev":"e".repeat(24),"s":"s".repeat(24),"at":tick,"n":ConversationTuning.SEEK_ATTEMPTS+1,"r":SeasonSimulation.MAX_TICK+ConversationTuning.LATER_RETRY_TICKS,"day":day}
+        else:
+            var npc: String=tribe.filter(func(id: String) -> bool: return roster[id].controller=="ai")[0]
+            next+=1
+            s.invitations[owner]={"tok":next,"from":npc,"m":motive,"ev":"e".repeat(24),"s":"s".repeat(24),"at":tick,"left":ConversationTuning.INVITATION_LAPSE_TICKS,"line":"l".repeat(24),"day":day}
+        s.recent[owner]=[]
+        for i in ConversationTuning.RECENT:
+            next+=1
+            s.recent[owner].append({"id":next,"to":other,"m":motive,"a":longest(SocialInitiative.OUTCOMES),"ev":"e".repeat(24),"tick":tick,"day":day,"sig":6})
         for subject: String in tribe:
             var intents := {}
             for id: String in ConversationCatalog.INTENTS:
@@ -257,20 +270,30 @@ func _initialize() -> void:
     check(mp.inspect(1).state==progressed,"refused writes leave the newest save untouched")
 
     # ---- No-act v9 continuation equals v8 objective state (one simulated day).
+    # M3: NPC initiative is part of v9 play, so the strict equivalence is taken
+    # with the "quiet" activity profile (initiative off, no other change).
     var plain := make(8)
     var nine := make(9)
+    var lively := make(9)
+    nine.initiative_profile="quiet"
     var observer := func(_a: String,_b: String,_l: String,_m: String) -> bool: return true
     plain.dynamics_observer=observer
     nine.dynamics_observer=observer
+    lively.dynamics_observer=observer
     for i in 2880:
         plain.advance(plain.roster[me(plain)].location)
         nine.advance(nine.roster[me(nine)].location)
+        lively.advance(lively.roster[me(lively)].location)
     var a := plain.snapshot()
     var b := nine.snapshot()
+    var c := lively.snapshot()
     check(a.rng_state==b.rng_state and a.tick==b.tick,"same rng_state and tick after 2880 ticks")
-    check(JSON.stringify(strip(a))==JSON.stringify(strip(b)),"v9 without conversations is objectively identical to v8")
-    check(b.social_exchange.budgets.is_empty() and b.social_exchange.issued==0,"no conversation state appears without conversations")
-    note("v8/v9 no-act equivalence over 2880 ticks: identical=%s" % str(JSON.stringify(strip(a))==JSON.stringify(strip(b))))
+    check(JSON.stringify(strip(a))==JSON.stringify(strip(b)),"v9 without conversations or initiative is objectively identical to v8")
+    check(b.social_exchange.budgets.is_empty() and b.social_exchange.issued==0 and b.social_exchange.recent.is_empty() and b.social_exchange.intentions.is_empty(),"no conversation state appears without conversations or initiative")
+    note("v8/v9 no-act equivalence over 2880 ticks (quiet profile): identical=%s" % str(JSON.stringify(strip(a))==JSON.stringify(strip(b))))
+    check(SocialExchange.valid(c.social_exchange,c.roster,int(c.tick),int(c.day)),"v9 with NPC initiative keeps a valid exchange block")
+    check(SaveCodec.encode(c,1,100).length()<=SaveCodec.V9_MAX_BYTES,"v9 with NPC initiative stays within the save cap")
+    note("v9 default initiative over 2880 ticks: rng_state equal to v8=%s, issued=%d, recent owners=%d, save bytes=%d" % [str(a.rng_state==c.rng_state),int(c.social_exchange.issued),c.social_exchange.recent.size(),SaveCodec.encode(c,1,100).length()])
     for slot in range(1,4):
         provider.erase(slot)
         mp.erase(slot)

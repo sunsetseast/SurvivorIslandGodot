@@ -224,11 +224,15 @@ func _install_conversation_ui() -> void:
             if npc.contestant == id: return npc.display_name
         return ""
     hud.add_child(panel)
+    # M3 approach card (UI_CONTRACT §5): built here, laid out by the HUD hookup.
+    var card := ConversationApproachCard.new()
+    hud.add_child(card)
     var controller := ConversationController.new()
     hud.add_child(controller)
-    controller.setup(self, session, panel)
+    controller.setup(self, session, panel, card)
     hud.conversation = controller
     hud.conversation_panel = panel
+    hud.conversation_card = card
     controller.apply_clock_preference(str(profile.preferences.get("conversation_clock", ConversationTuning.DEFAULT_CLOCK_MODE)) if profile != null else ConversationTuning.DEFAULT_CLOCK_MODE)
     controller.clock_preference_changed.connect(func(mode: String) -> void: remember_preference("conversation_clock", mode))
     hud._layout()
@@ -255,6 +259,27 @@ func conversation_act(intent: String, ref := "") -> Dictionary:
     if not result.get("ok", false) and result.get("reason") == "left":
         _apply_talk_result({"ok":true, "event":{"type":"conversation_closed", "with":view.with}})
     return result
+
+## UI_CONTRACT §5: answers the pending approach card with accept, later or
+## brush_off. Accept opens the conversation through the normal result path.
+func answer_invitation(token: String, answer: String) -> Dictionary:
+    var invitation: Dictionary = conversation_view().get("invitation", {})
+    if invitation.is_empty() or invitation.get("token") != token:
+        return {"ok":false, "reason":"stale"}
+    return session.submit({"id": GameStateData.new_id(), "actor": session.view(LOCATION).controlled, "kind": "talk.answer",
+        "target": invitation.from, "token": token, "answer": answer})
+
+## UI_CONTRACT §5 distance cue: the conversation partner's (or the inviting
+## NPC's) rendered distance from the player divided by REACH; 1.0 at separation.
+## From positions the player can see; not part of the simulation view.
+func conversation_distance() -> float:
+    var view := conversation_view()
+    var other := str(view.get("with", view.get("invitation", {}).get("from", "")))
+    if other.is_empty(): return 0.0
+    for npc in inhabitants:
+        if npc.contestant == other:
+            return clampf(player.global_position.distance_to(npc.global_position) / SeasonSimulation.REACH, 0.0, 1.0)
+    return 1.0
 
 func _talk_action(kind: String, target: String, topic := "") -> Dictionary:
     return session.submit({"id": GameStateData.new_id(), "actor": session.view(LOCATION).controlled,
@@ -516,7 +541,10 @@ func _dynamics_witness(owner: String, actor: String, location: String, mode: Str
     var subject := _social_avatar(actor)
     if not is_instance_valid(observer) or not is_instance_valid(subject) or not observer.is_inside_tree() or not subject.is_inside_tree() or observer.swimming() or subject.swimming(): return false
     var offset := subject.global_position-observer.global_position
-    if offset.length()>(3.0 if mode=="encounter" else SeasonSimulation.REACH): return false
+    # M3 initiative: "nearby" is the candidate-pool radius, "sight" the range at
+    # which an NPC can see where someone is when it decides to seek them.
+    var limit: float={"encounter":3.0,"nearby":ConversationTuning.NEARBY_METERS,"sight":ConversationTuning.SIGHT_METERS}.get(mode,SeasonSimulation.REACH)
+    if offset.length()>limit: return false
     var locked_talk: bool=is_instance_valid(partner) and ((observer==player and subject==partner) or (subject==player and observer==partner))
     if offset.length()>1.5 and not (mode=="direct" and locked_talk):
         if Vector3(sin(observer.travel_heading),0,cos(observer.travel_heading)).dot(Vector3(offset.x,0,offset.z).normalized())<cos(deg_to_rad(70)): return false

@@ -23,6 +23,9 @@ static func topics() -> Dictionary:
     var result: Dictionary = CampSimulation.TOPICS.duplicate()
     for intent: String in ConversationCatalog.INTENTS: result[intent] = true
     result["_prying"] = true
+    # M3 approach answers on the NPC's edge (CC7): once per pair per day.
+    result["_rebuff"] = true
+    result["_deferred"] = true
     return result
 
 static func initial(roster: Dictionary, tick: int) -> Dictionary:
@@ -45,6 +48,7 @@ static func bound(list: String) -> int:
         "history": return ConversationTuning.HISTORY
         "claims": return ConversationTuning.CLAIMS
         "sightings": return ConversationTuning.SIGHTINGS
+        "recent": return ConversationTuning.RECENT
     return ConversationTuning.EXPECTATIONS
 
 ## Significance-aware retention (SPEC §7.6, MEM1): evict the lowest class, then
@@ -244,9 +248,22 @@ static func valid(s: Variant, roster: Dictionary, tick: int, day: int) -> bool:
     var issued := int(s.issued)
     for key: String in ["exchanges", "intentions", "recent", "invitations", "budgets"] + OWNED:
         if s[key] is not Dictionary: return false
-    # Live human exchanges are transient; NPC↔NPC exchanges, intentions and
-    # invitations are produced from M3 and are not yet valid in schema v1 data.
-    if not s.exchanges.is_empty() or not s.intentions.is_empty() or not s.recent.is_empty() or not s.invitations.is_empty(): return false
+    # Live human exchanges are transient and NPC↔NPC exchanges resolve atomically
+    # at one tick (M3), so `exchanges` stays empty. Intentions (one per NPC),
+    # recent initiations (ring per NPC) and invitations (one per human, OD6) persist.
+    if not s.exchanges.is_empty(): return false
+    if s.intentions.size() > roster.size() or s.recent.size() > roster.size() or s.invitations.size() > roster.size(): return false
+    for owner: Variant in s.intentions:
+        if not SocialInitiative.valid_intention(s.intentions[owner], str(owner), roster, tick, day): return false
+    for owner: Variant in s.invitations:
+        if not SocialInitiative.valid_invitation(s.invitations[owner], str(owner), roster, issued, tick, day): return false
+    for owner: Variant in s.recent:
+        var ring: Variant = s.recent[owner]
+        if not roster.has(owner) or ring is not Array or ring.is_empty() or ring.size() > ConversationTuning.RECENT: return false
+        var last := 0
+        for row: Variant in ring:
+            if not SocialInitiative.valid_recent(row, str(owner), roster, issued, tick, day) or int(row.id) <= last: return false
+            last = int(row.id)
     for key: String in OWNED:
         if s[key].size() != roster.size(): return false
         for owner: String in roster:

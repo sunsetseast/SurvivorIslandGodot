@@ -12,6 +12,9 @@ var paused := false
 var practical_dialogue := false
 var gathering_guard := Callable() # Trusted physical adapter; never serialized.
 var _clock_mode: String = ConversationTuning.DEFAULT_CLOCK_MODE # player preference; never saved
+## True when this session shares its world with other players. Held stops world
+## time for everyone, so it is refused there (TM3).
+var shared_world := false
 
 func _init(simulation: SeasonSimulation, principal: String) -> void:
     _simulation = simulation
@@ -41,7 +44,9 @@ func step(elapsed: float) -> void:
         _simulation.clear_encounters()
         return
     # v9 conversation clock (OD1): the world keeps running at the chosen rate.
-    if in_conversation(): elapsed *= float(ConversationTuning.CLOCK_MODES[_clock_mode].k)
+    # A pending approach card is a conversation moment too: in Held it holds the
+    # clock (no lapse, CP1/TM3); in Relaxed and Live it lapses in world ticks.
+    if in_conversation() or invitation_pending(): elapsed *= float(ConversationTuning.CLOCK_MODES[_clock_mode].k)
     var interval := SeasonSimulation.TICK_SECONDS
     _accumulator = minf(_accumulator + elapsed, interval * MAX_STEPS)
     if _accumulator < interval:
@@ -118,11 +123,15 @@ func in_conversation() -> bool:
 func conversation_view() -> Dictionary:
     return _simulation.conversation_view(_principal, false)
 
+func invitation_pending() -> bool:
+    return _simulation.ruleset_version >= 9 and _simulation.social_exchange.invitations.has(_simulation.contestant_for(_principal))
+
 func clock_mode() -> String:
     return _clock_mode
 
 func set_clock_mode(mode: String) -> bool:
     if not ConversationTuning.CLOCK_MODES.has(mode): return false
+    if mode == "held" and shared_world: return false
     _clock_mode = mode
     return true
 

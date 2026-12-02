@@ -25,6 +25,7 @@ var reply: Label
 ## v9 conversation UI (UI-owned components), installed by camp.gd on the v9 test pathway only.
 var conversation: ConversationController
 var conversation_panel: ConversationPanel
+var conversation_card: ConversationApproachCard # engineering hookup (UI_CONTRACT §5)
 var topics: Array[Button] = []
 var practical_buttons: Dictionary = {}
 var close_button: Button
@@ -146,6 +147,7 @@ func _ready() -> void:
 func _layout() -> void:
     var safe := touch.safe.grow(-16.0)
     if conversation_panel != null: conversation_panel.layout_in(safe, get_viewport_rect().size) # engineering hookup (UI_CONTRACT §1)
+    if conversation_card != null: conversation_card.layout_in(safe, get_viewport_rect().size) # engineering hookup (UI_CONTRACT §5)
     banner.position = safe.position
     stats.position = safe.position + Vector2(1, 39)
     condition_button.position = safe.position + Vector2(0, 72)

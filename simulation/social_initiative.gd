@@ -1,0 +1,205 @@
+class_name SocialInitiative
+extends RefCounted
+## Phase 5E M3 NPC social initiative (SPEC §5, OD6). Pure host-side rules over a
+## SeasonSimulation: no season-RNG draws (ties use keyed hashes), no scene
+## access, and every motive reads only the initiator's own memories, edges,
+## history and what it can currently see. There is no daily approach maximum and
+## no global spacing: cadence emerges from individual, context-sensitive
+## cooldowns, rejection memory and availability. The human is just another
+## candidate (NEG-10); only the consent step differs (an invitation instead of
+## an immediate exchange), and that branch lives in `advance`, not the scorer.
+
+const ANSWERS := ["accept", "later", "brush_off"]
+## Rows kept in `recent[owner]`: what this NPC did with an initiation.
+const OUTCOMES := ["exchange", "accept", "later", "lapse", "retry_later", "brush_off"]
+const REJECTIONS := ["later", "lapse", "retry_later", "brush_off"]
+const STAGES := ["seek", "later", "invited"]
+const INTENTION_FIELDS := 9
+const RECENT_FIELDS := 8
+const INVITATION_FIELDS := 9
+
+## Phase-supplied activity level in percent (NI14). A transient test override
+## may select another profile; it is never saved.
+static func activity(sim: SeasonSimulation) -> int:
+    var key: String=sim.initiative_profile if not sim.initiative_profile.is_empty() else sim.phase_context()
+    return int(ConversationTuning.ACTIVITY_PROFILES.get(key,100))
+
+static func period(sim: SeasonSimulation) -> String:
+    return str(LivingCampRules.calendar(sim.calendar_seconds).period)
+
+## Observable availability (SPEC §5.3). The same rule for every contestant.
+static func available(sim: SeasonSimulation, id: String) -> bool:
+    if not sim.roster.has(id) or sim.roster[id].status!="active": return false
+    var camp: CampSimulation=sim.camps[sim.roster[id].location]
+    if camp.conversations.has(id) or camp.conversations.values().has(id) or sim._live.has(id): return false
+    for row: Dictionary in sim.social_exchange.invitations.values():
+        if row.from==id: return false
+    if sim.social_exchange.invitations.has(id): return false
+    return sim._practical_safe(id)
+
+## Can `a` currently see `b` (own perception only, never hidden coordinates)?
+static func sees(sim: SeasonSimulation, a: String, b: String, near := false) -> bool:
+    if sim.roster[a].location!=sim.roster[b].location: return false
+    var location: String=sim.roster[a].location
+    if sim.social_physical_locations.has(location):
+        return sim.dynamics_observer.is_valid() and sim.dynamics_observer.call(a,b,location,"nearby" if near else "sight")
+    var aa := sim._social_occupied_anchor(a)
+    var bb := sim._social_occupied_anchor(b)
+    if aa.is_empty() or bb.is_empty() or not SocialVisibility.clear(aa,bb): return false
+    return not near or CampGathering.distance(aa,bb)<=ConversationTuning.NEARBY_METERS
+
+## Individual spacing between initiations (SPEC §5.4): social drive and the
+## phase activity profile shape it; there is no shared clock.
+static func spacing(sim: SeasonSimulation, npc: String) -> int:
+    var level := activity(sim)
+    if level<=0: return ConversationTuning.MAX_TICK_SPACING
+    var social := clampf(float(sim._profiles[npc].social),0,1)
+    return maxi(1,roundi(float(ConversationTuning.INITIATIVE_EVALUATION_TICKS)*(1.5-social)*100.0/level))
+
+static func last_initiation(sim: SeasonSimulation, npc: String) -> int:
+    var last := -ConversationTuning.MAX_TICK_SPACING
+    for row: Dictionary in sim.social_exchange.recent.get(npc,[]):
+        last=maxi(last,int(row.tick))
+    return last
+
+## Rejection memory (NI11): each Later, lapse or Brush off for this pair and
+## motive lowers willingness; it recovers per elapsed day, faster for a high
+## social drive, and counts half when the evidence is new (new circumstances).
+static func dampening(sim: SeasonSimulation, npc: String, target: String, motive: String, evidence: String) -> int:
+    var social := clampf(float(sim._profiles[npc].social),0,1)
+    var recovery := roundi(lerpf(ConversationTuning.REJECTION_RECOVERY_PER_DAY[0],ConversationTuning.REJECTION_RECOVERY_PER_DAY[1],social))
+    var total := 0
+    for row: Dictionary in sim.social_exchange.recent.get(npc,[]):
+        if row.to!=target or row.m!=motive or row.a not in REJECTIONS: continue
+        var weight := ConversationTuning.REJECTION_WILLINGNESS_PENALTY*(2 if row.a=="brush_off" else 1)
+        weight=maxi(0,weight-recovery*(sim.day()-int(row.day)))
+        if row.ev!=evidence: weight/=2
+        total+=weight
+    return total
+
+## Hard suppressions that are not counts: Brush off (or a second put-off) ends
+## this motive toward this person for today; the same pair, motive and evidence
+## is not repeated within the pair cooldown.
+static func suppressed(sim: SeasonSimulation, npc: String, target: String, motive: String, evidence: String) -> bool:
+    for row: Dictionary in sim.social_exchange.recent.get(npc,[]):
+        if row.to!=target or row.m!=motive: continue
+        if row.a in ["brush_off","retry_later"] and int(row.day)==sim.day(): return true
+        if row.ev==evidence and sim.tick-int(row.tick)<ConversationTuning.PAIR_COOLDOWN_TICKS: return true
+    return false
+
+static func _talked_today(sim: SeasonSimulation, npc: String, target: String) -> bool:
+    for row: Dictionary in sim.social_exchange.history[npc]:
+        if row.with==target and int(row.day)==sim.day(): return true
+    return false
+
+## Motives `npc` holds toward `target`, from its own projection only (SPEC §5.1).
+static func motives(sim: SeasonSimulation, npc: String, target: String, near: bool) -> Array:
+    var result := []
+    var edge: Dictionary=sim.social_state.owners[npc].edges[target]
+    var scores: Array=edge.scores
+    var social := clampf(float(sim._profiles[npc].social),0,1)
+    var stamp := "d"+str(sim.day())
+    if int(scores[3])<ConversationTuning.ACQUAINTED_FAMILIARITY and (near or not sim.tribal_dynamics.pairs[npc].get(target,{}).get("first",{}).is_empty()):
+        result.append({"m":"get_acquainted","ev":stamp,"s":"","score":int(ConversationTuning.MOTIVES.get_acquainted.base)+(150-int(scores[3]))+roundi(social*100)+(100 if near else 0)})
+    var friend: bool=int(scores[0])>=ConversationTuning.BOND_AFFINITY
+    var need: bool=social>=ConversationTuning.SOCIAL_NEED_DRIVE and int(scores[3])>=ConversationTuning.ACQUAINTED_FAMILIARITY
+    if (friend or need) and not _talked_today(sim,npc,target):
+        result.append({"m":"bond","ev":stamp,"s":"","score":int(ConversationTuning.MOTIVES.bond.base)+maxi(0,int(scores[0])-ConversationTuning.BOND_AFFINITY)/2+roundi(social*100)+(100 if friend else 0)})
+    var help := {}
+    var news := {}
+    var honesty := LivingCampRules.rating(sim.roster[npc].get("attributes",{}),"honesty")
+    for memory: Dictionary in sim.social_state.owners[npc].memories:
+        if int(memory.kind)>4 or memory.mode=="participant": continue
+        if memory.subject==target and int(memory.kind)>=2:
+            if not SocialState.receipt_known(edge,sim._talk_key("thank_for_help:"+str(memory.key))): help=memory
+        elif memory.subject!=npc and memory.subject!=target and sim.roster[memory.subject].tribe==sim.roster[npc].tribe and int(memory.day)==sim.day() and int(scores[1])>=ConversationTuning.NEWS_TRUST:
+            news=memory
+    if not help.is_empty():
+        result.append({"m":"gratitude","ev":str(help.id),"s":str(help.id),"score":int(ConversationTuning.MOTIVES.gratitude.base)+SocialState.recency(help,sim.day())/10})
+    if not news.is_empty():
+        result.append({"m":"share_news","ev":str(news.id),"s":str(news.id),"score":int(ConversationTuning.MOTIVES.share_news.base)+SocialState.recency(news,sim.day())/10+roundi(honesty*100)})
+    return result
+
+## Candidate pool (SPEC §5.1, NI6): four relationship-relevant tribemates plus
+## up to two nearby unfamiliar ones, at most six. Deterministic order.
+static func pool(sim: SeasonSimulation, npc: String) -> Array:
+    var rows := []
+    for other: String in sim.roster:
+        if other==npc or sim.roster[other].tribe!=sim.roster[npc].tribe or not available(sim,other): continue
+        var scores: Array=sim.social_state.owners[npc].edges[other].scores
+        rows.append({"id":other,"rel":int(scores[0])+int(scores[3]),"near":sees(sim,npc,other,true),"fam":int(scores[3])})
+    rows.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.rel>y.rel if x.rel!=y.rel else x.id<y.id)
+    var picked := []
+    for row: Dictionary in rows:
+        if picked.size()>=ConversationTuning.INITIATIVE_CANDIDATES-ConversationTuning.INITIATIVE_NEARBY_SLOTS: break
+        picked.append(row)
+    var nearby := 0
+    for row: Dictionary in rows:
+        if nearby>=ConversationTuning.INITIATIVE_NEARBY_SLOTS: break
+        if row in picked or not row.near or row.fam>=ConversationTuning.ACQUAINTED_FAMILIARITY: continue
+        picked.append(row)
+        nearby+=1
+    for row: Dictionary in rows:
+        if picked.size()>=ConversationTuning.INITIATIVE_CANDIDATES: break
+        if row not in picked: picked.append(row)
+    return picked
+
+## Evaluate at a semantic boundary (activity completion). Returns the chosen
+## intention or {} (a legitimate quiet result; nothing is forced).
+static func evaluate(sim: SeasonSimulation, npc: String) -> Dictionary:
+    if activity(sim)<=0 or not available(sim,npc): return {}
+    var now := period(sim)
+    if now=="night": return {}
+    var rested: bool=sim.tick-last_initiation(sim,npc)>=spacing(sim,npc)
+    var social := clampf(float(sim._profiles[npc].social),0,1)
+    var best := {}
+    for candidate: Dictionary in pool(sim,npc):
+        var target: String=candidate.id
+        for motive: Dictionary in motives(sim,npc,target,candidate.near):
+            var row: Dictionary=ConversationTuning.MOTIVES[motive.m]
+            if now=="dusk" and not row.dusk: continue
+            if suppressed(sim,npc,target,motive.m,motive.ev): continue
+            # Urgency bypass (once per evidence item, enforced by `suppressed`).
+            if not rested and not row.urgent: continue
+            var score: int=int(motive.score)-dampening(sim,npc,target,motive.m,motive.ev)
+            score=score*activity(sim)/100
+            if score<ConversationTuning.INITIATIVE_THRESHOLD: continue
+            var tie := SocialExchange.roll(str(sim.rng.seed),npc+":"+target+":"+str(motive.m)+":"+str(sim.tick))
+            if best.is_empty() or score>int(best.score) or score==int(best.score) and tie<int(best.tie):
+                best={"m":motive.m,"to":target,"ev":motive.ev,"s":motive.s,"score":score,"tie":tie}
+    if best.is_empty(): return {}
+    return {"m":best.m,"to":best.to,"st":"seek","ev":best.ev,"s":best.s,"at":sim.tick,"n":0,"r":-1,"day":sim.day()}
+
+## Bounded search (NI3): steer the next activity toward where the target was
+## last seen by this NPC itself; never toward hidden coordinates.
+static func steer(sim: SeasonSimulation, npc: String, target: String) -> void:
+    sim._profiles[npc].erase("social_preference")
+    if not sees(sim,npc,target): return
+    var theirs: Dictionary=sim.camps[sim.roster[target].location].people[target]
+    if theirs.stage=="occupied" and not str(theirs.activity).is_empty(): sim._profiles[npc]["social_preference"]=str(theirs.activity)
+
+## Records what happened to an initiation (bounded, significance-aware ring).
+static func note(sim: SeasonSimulation, npc: String, target: String, motive: String, outcome: String, evidence: String) -> void:
+    if not sim.social_exchange.recent.has(npc): sim.social_exchange.recent[npc]=[]
+    var sig: int={"brush_off":4,"retry_later":4,"later":3,"lapse":3}.get(outcome,1)
+    SocialExchange.keep(sim.social_exchange,"recent",npc,{"id":SocialExchange.issue(sim.social_exchange),"to":target,"m":motive,"a":outcome,"ev":evidence,"tick":sim.tick,"day":sim.day(),"sig":sig})
+
+static func valid_intention(row: Variant, owner: String, roster: Dictionary, tick: int, day: int) -> bool:
+    if row is not Dictionary or row.size()!=INTENTION_FIELDS or roster.get(owner,{}).get("controller")!="ai": return false
+    if not ConversationTuning.MOTIVES.has(row.get("m")) or row.get("st") not in STAGES: return false
+    if not SocialExchange._same_tribe(roster,owner,row.get("to")): return false
+    if row.get("ev") is not String or row.ev.length()>24 or row.get("s") is not String or row.s.length()>24: return false
+    return GameStateData.integer(row.get("at"),0,tick) and GameStateData.integer(row.get("n"),0,ConversationTuning.SEEK_ATTEMPTS+1) \
+        and GameStateData.integer(row.get("r"),-1,SeasonSimulation.MAX_TICK+ConversationTuning.LATER_RETRY_TICKS) and GameStateData.integer(row.get("day"),1,day)
+
+static func valid_recent(row: Variant, owner: String, roster: Dictionary, issued: int, tick: int, day: int) -> bool:
+    if row is not Dictionary or row.size()!=RECENT_FIELDS or not SocialExchange._same_tribe(roster,owner,row.get("to")): return false
+    if not ConversationTuning.MOTIVES.has(row.get("m")) or row.get("a") not in OUTCOMES or row.get("ev") is not String or row.ev.length()>24: return false
+    return GameStateData.integer(row.get("id"),1,issued) and GameStateData.integer(row.get("tick"),0,tick) and GameStateData.integer(row.get("day"),1,day) and GameStateData.integer(row.get("sig"),0,6)
+
+static func valid_invitation(row: Variant, owner: String, roster: Dictionary, issued: int, tick: int, day: int) -> bool:
+    if row is not Dictionary or row.size()!=INVITATION_FIELDS or roster.get(owner,{}).get("controller")!="human": return false
+    if not SocialExchange._same_tribe(roster,owner,row.get("from")) or roster[row.from].controller!="ai": return false
+    if not ConversationTuning.MOTIVES.has(row.get("m")) or row.get("ev") is not String or row.ev.length()>24 or row.get("s") is not String or row.s.length()>24: return false
+    if row.get("line") is not String or row.line.length()>24: return false
+    return GameStateData.integer(row.get("tok"),1,issued) and GameStateData.integer(row.get("at"),0,tick) and GameStateData.integer(row.get("left"),0,ConversationTuning.INVITATION_LAPSE_TICKS) and GameStateData.integer(row.get("day"),1,day)
