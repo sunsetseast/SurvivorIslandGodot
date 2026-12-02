@@ -362,6 +362,7 @@ func _initialize() -> void:
         var rn: String=ro[0]
         var rv2: Dictionary=ra.conversation_view(ra.player_id)
         check(rv2.get("request",{}).get("category","")==ro[1] and rv2.request.answers==["agree","decline","defer"],"the view carries the open request with exactly three answers")
+        check(rv2.request.get("exchange","")==rv2.exchange and not rv2.has("agreement"),"the request carries the exchange token; no agreement before an answer")
         check(not ra.tribal_dynamics.agreements.has(rp) and not ra.tribal_dynamics.attempts.has(rn+":"+rp+":"+ro[1]),"no auto-commitment: nothing in 5D before the player answers")
         check(not reply_to(ra,rn,"maybe").ok,"an unknown answer is refused")
         var e_before := edge(ra,rn,rp)
@@ -376,6 +377,7 @@ func _initialize() -> void:
         check(int(e_after[0])-int(e_before[0])==2 and int(p_after[0])-int(p_before[0])==2 and e_after[1]==e_before[1],"agree's only consequence is TribalDynamics.accept's (no second path)")
         check(reply_to(ra,rn,"agree",rid).event==agreed.event and not reply_to(ra,rn,"decline").ok,"replays are idempotent; a closed request refuses another answer")
         check(not ra.conversation_view(ra.player_id).has("request") and ra.conversation_view(ra.player_id).transcript.back().speaker==rn,"the request closes and the NPC replies")
+        check(ra.conversation_view(ra.player_id).get("agreement",{})=={"with":rn,"category":ro[1],"status":"accepted"},"the view shows the agreed request's status mid-talk")
         check((ra.project(ra.player_id,ra.roster[rp].location).get("practical_memory",[]) as Array).any(func(r: Dictionary) -> bool: return r.with==rn and r.status=="accepted"),"the player sees the agreement in their own practical memory")
         send(ra,{"kind":"talk.end","target":rn})
         check(edge(ra,rn,rp)==e_after,"no walk-out cost once the request was answered")

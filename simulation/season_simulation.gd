@@ -1392,7 +1392,12 @@ func conversation_view(principal: String, include_knowledge := true) -> Dictiona
             "transcript":live.transcript.duplicate(true),"exits":ConversationCatalog.EXITS,"choices":_choices(actor,options,follow),
             "nearby":not _audience(actor,live.partner).is_empty()},true)
         if not str(live.get("request","")).is_empty():
-            result["request"]={"category":str(live.request),"answers":ConversationTuning.REQUEST_ANSWERS.duplicate()}
+            result["request"]={"category":str(live.request),"answers":ConversationTuning.REQUEST_ANSWERS.duplicate(),"exchange":_ref(actor,int(live.id))}
+        # Rev 4.1: the player's own agreement as helper with this partner (5D
+        # record, helper's view), so a chip can update mid-talk.
+        var deal: Dictionary=tribal_dynamics.agreements.get(actor,{})
+        if not deal.is_empty() and deal.requester==live.partner:
+            result["agreement"]={"with":live.partner,"category":str(deal.category),"status":str(deal.status)}
     elif _closed.has(actor):
         result["closed"]=_closed[actor].duplicate()
     var invitation: Dictionary=social_exchange.invitations.get(actor,{})
