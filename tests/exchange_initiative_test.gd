@@ -57,6 +57,19 @@ func edge(sim: SeasonSimulation, owner: String, subject: String) -> Array:
 func advance(sim: SeasonSimulation, ticks: int) -> void:
     for i in ticks: sim.advance(sim.roster[me(sim)].location)
 func state(sim: SeasonSimulation) -> String: return JSON.stringify(sim.snapshot())
+## Opens an accepted NPC practical request to the player; returns [asker, category] or [].
+func open_request(sim: SeasonSimulation) -> Array:
+    for id: String in mates(sim):
+        var shortfall := SocialInitiative.practical_need(sim,id,me(sim))
+        if shortfall.is_empty(): continue
+        intend(sim,id,me(sim),"practical")
+        sim.social_exchange.intentions[id].s=str(shortfall.category)
+        sim._intention_try(id)
+        answer(sim,id,"accept")
+        return [id,str(shortfall.category)] if sim.conversation_view(sim.player_id).get("active",false) else []
+    return []
+func reply_to(sim: SeasonSimulation, npc: String, choice: String, id := "") -> Dictionary:
+    return send(sim,{"kind":"talk.request","target":npc,"exchange":sim.conversation_view(sim.player_id).get("exchange",""),"answer":choice},id)
 func reload(sim: SeasonSimulation) -> SeasonSimulation:
     var decoded := SaveCodec.decode(SaveCodec.encode(sim.snapshot(),1,100))
     check(decoded.status=="valid","the save decodes as valid")
@@ -338,6 +351,115 @@ func _initialize() -> void:
         check(int(after_edge[0])<int(before_edge[0]) and int(before_edge[0])-int(after_edge[0])<=4 and after_edge[1]==before_edge[1],"CC7: walking out on an unanswered request costs a little affinity only")
         check(not pr.tribal_dynamics.attempts.has(asker+":"+pp+":"+str(need.category)),"CC7: the need stays unresolved, no phantom refusal")
         check(SocialExchange.valid(pr.social_exchange,pr.roster,pr.tick,pr.day()) and SaveCodec.decode(SaveCodec.encode(pr.snapshot(),1,100)).status=="valid","the save stays valid after a practical approach")
+
+
+    # ---- Practical request answers and follow-up (UI_CONTRACT §5.3, 5D reuse).
+    var ra := make()
+    var rp := me(ra)
+    var ro := open_request(ra)
+    check(ro.size()==2,"a practical request conversation opens")
+    if ro.size()==2:
+        var rn: String=ro[0]
+        var rv2: Dictionary=ra.conversation_view(ra.player_id)
+        check(rv2.get("request",{}).get("category","")==ro[1] and rv2.request.answers==["agree","decline","defer"],"the view carries the open request with exactly three answers")
+        check(not ra.tribal_dynamics.agreements.has(rp) and not ra.tribal_dynamics.attempts.has(rn+":"+rp+":"+ro[1]),"no auto-commitment: nothing in 5D before the player answers")
+        check(not reply_to(ra,rn,"maybe").ok,"an unknown answer is refused")
+        var e_before := edge(ra,rn,rp)
+        var p_before := edge(ra,rp,rn)
+        var rid := GameStateData.new_id()
+        var agreed := reply_to(ra,rn,"agree",rid)
+        var record: Dictionary=ra.tribal_dynamics.agreements.get(rp,{})
+        check(agreed.ok and agreed.event.type=="request_answered" and agreed.event.outcome=="agreed" and int(agreed.event.deadline_ticks)==240,"agree answers with the 5D deadline")
+        check(record.get("requester")==rn and record.get("status")=="accepted" and record.get("category")==ro[1] and ra.tribal_dynamics.attempts[rn+":"+rp+":"+ro[1]].response=="accepted","agree is an ordinary 5D agreement with the player as helper")
+        var e_after := edge(ra,rn,rp)
+        var p_after := edge(ra,rp,rn)
+        check(int(e_after[0])-int(e_before[0])==2 and int(p_after[0])-int(p_before[0])==2 and e_after[1]==e_before[1],"agree's only consequence is TribalDynamics.accept's (no second path)")
+        check(reply_to(ra,rn,"agree",rid).event==agreed.event and not reply_to(ra,rn,"decline").ok,"replays are idempotent; a closed request refuses another answer")
+        check(not ra.conversation_view(ra.player_id).has("request") and ra.conversation_view(ra.player_id).transcript.back().speaker==rn,"the request closes and the NPC replies")
+        check((ra.project(ra.player_id,ra.roster[rp].location).get("practical_memory",[]) as Array).any(func(r: Dictionary) -> bool: return r.with==rn and r.status=="accepted"),"the player sees the agreement in their own practical memory")
+        send(ra,{"kind":"talk.end","target":rn})
+        check(edge(ra,rn,rp)==e_after,"no walk-out cost once the request was answered")
+        check(TribalDynamics.agreements_valid(ra.tribal_dynamics,ra.roster,ra.tick,ra.day()) and SaveCodec.decode(SaveCodec.encode(ra.snapshot(),1,100)).status=="valid","a human-helper agreement saves and validates")
+        var npc_helper := ra.tribal_dynamics.duplicate(true)
+        npc_helper.agreements[rp].requester=rp
+        npc_helper.agreements[rn]=npc_helper.agreements[rp]
+        npc_helper.agreements.erase(rp)
+        npc_helper.agreements[rn].helper=rn
+        check(TribalDynamics.agreements_valid(npc_helper,ra.roster,ra.tick,ra.day()),"AI helpers still validate")
+        var bad := ra.tribal_dynamics.duplicate(true)
+        bad.agreements[rp].requester=rp
+        check(not TribalDynamics.agreements_valid(bad,ra.roster,ra.tick,ra.day()),"a human can never be requester and helper")
+        # Follow-up: check back after the deadline when the NPC saw nothing.
+        check(not motive_ids(ra,rn,rp).has("check_request") and not motive_ids(ra,rn,rp).has("thank_request"),"no follow-up while the agreement is still running")
+        var deadline: int=int(record.deadline)
+        while ra.tick<=deadline: ra.advance(ra.roster[rp].location)
+        check(ra.tribal_dynamics.agreements[rp].status=="expired" and motive_ids(ra,rn,rp).has("check_request"),"after the deadline, an unseen outcome makes the NPC check back")
+        intend(ra,rn,rp,"check_request","a"+str(record.id))
+        ra.social_exchange.intentions[rn].s=str(record.id)
+        var cb := {}
+        if ra._intention_try(rn): cb=ra.conversation_view(ra.player_id).get("invitation",{})
+        check(not cb.is_empty() and str(cb.label).contains(ro[1]),"the check-back card names the need")
+        if not cb.is_empty():
+            answer(ra,rn,"accept")
+            check(ra.conversation_view(ra.player_id).transcript[0].intent=="check_in","check-back opens as an ordinary check_in")
+            send(ra,{"kind":"talk.end","target":rn})
+            check(not motive_ids(ra,rn,rp).has("check_request"),"check-back happens once per agreement")
+        # Thanks: only when the NPC itself saw the help.
+        var th := make()
+        var tp := me(th)
+        var to := open_request(th)
+        if to.size()==2:
+            var tn: String=to[0]
+            reply_to(th,tn,"agree")
+            send(th,{"kind":"talk.end","target":tn})
+            var key: String="delivery:1" if to[1]=="materials" else "water:1"
+            var rec: Dictionary=th.tribal_dynamics.agreements[tp]
+            rec.status="fulfilled"
+            rec.outcome=key
+            rec.outcome_tick=th.tick
+            check(motive_ids(th,tn,tp).has("check_request")==false and not motive_ids(th,tn,tp).has("thank_request"),"an unseen fulfilment is not thanked (the NPC doesn't know)")
+            rec.observed=true
+            th._remember(tn,tp,2 if to[1]=="materials" else 3,key,th.tick,th.day(),th.roster[tn].location,"physical")
+            var ids := motive_ids(th,tn,tp)
+            check(ids.has("thank_request") and not ids.has("gratitude"),"a witnessed fulfilment brings one thanks, not a second gratitude for the same help")
+            intend(th,tn,tp,"thank_request","a"+str(rec.id))
+            var mem: Array=th.social_state.owners[tn].memories.filter(func(m: Dictionary) -> bool: return str(m.key)==key and m.subject==tp)
+            th.social_exchange.intentions[tn].s=str(mem[0].id) if not mem.is_empty() else ""
+            var tc := {}
+            if th._intention_try(tn): tc=th.conversation_view(th.player_id).get("invitation",{})
+            check(not tc.is_empty() and str(tc.label).contains(to[1]),"the thanks card names the need")
+            if not tc.is_empty():
+                answer(th,tn,"accept")
+                check(th.conversation_view(th.player_id).transcript[0].intent=="thank_for_help","thanks opens as an ordinary thank_for_help")
+                send(th,{"kind":"talk.end","target":tn})
+                var after_ids := motive_ids(th,tn,tp)
+                check(not after_ids.has("thank_request") and not after_ids.has("gratitude"),"thanks happens once (gratitude receipt retires both)")
+        else:
+            check(false,"a second practical request opens for the thanks case")
+    # Decline and defer: no cost, decline is the 5D declined attempt, defer records nothing.
+    for choice: String in ["decline","defer"]:
+        var dc := make()
+        var dp := me(dc)
+        var dco := open_request(dc)
+        if dco.size()!=2:
+            check(false,choice+": a request opens")
+            continue
+        var d_before := edge(dc,dco[0],dp)
+        var pbefore := edge(dc,dp,dco[0])
+        var res := reply_to(dc,dco[0],choice)
+        send(dc,{"kind":"talk.end","target":dco[0]})
+        var attempt: Dictionary=dc.tribal_dynamics.attempts.get(dco[0]+":"+dp+":"+dco[1],{})
+        check(res.ok and res.event.outcome==("declined" if choice=="decline" else "deferred") and not dc.tribal_dynamics.agreements.has(dp),choice+": answered, no agreement")
+        check(edge(dc,dco[0],dp)==d_before and edge(dc,dp,dco[0])==pbefore,choice+": no affinity or trust cost, no walk-out")
+        check(attempt.get("response","")==("declined" if choice=="decline" else ""),choice+": 5D attempt record matches the answer")
+    # Agree when 5D refuses (daily accepted cap): nothing is created, no cost.
+    var capsim := make()
+    var capme := me(capsim)
+    var capopen := open_request(capsim)
+    if capopen.size()==2:
+        capsim.tribal_dynamics.accepted[capme]=[capsim.day(),2]
+        var capres := reply_to(capsim,capopen[0],"agree")
+        check(capres.ok and capres.event.outcome=="unable" and not capsim.tribal_dynamics.agreements.has(capme),"agree respects the 5D daily cap (unable, nothing created)")
 
     # ---- Determinism with initiative running: continuous vs reloaded.
     var live := make("")

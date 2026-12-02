@@ -207,7 +207,7 @@ static func agreements_valid(state: Dictionary, roster: Dictionary, tick: int, d
     var active := {}
     for helper: String in state.agreements:
         var r: Variant=state.agreements[helper]
-        if not roster.has(helper) or r is not Dictionary or r.size()!=11 or r.get("helper")!=helper or not roster.has(r.get("requester")) or r.requester==helper or roster[helper].tribe!=roster[r.requester].tribe or roster[helper].controller!="ai": return false
+        if not roster.has(helper) or r is not Dictionary or r.size()!=11 or r.get("helper")!=helper or not roster.has(r.get("requester")) or r.requester==helper or roster[helper].tribe!=roster[r.requester].tribe or roster[helper].controller!="ai" and roster[r.requester].controller!="ai": return false
         if not GameStateData.integer(r.get("id"),1,int(state.issued)) or ids.has(r.id) or r.get("category") not in CATEGORIES or not GameStateData.integer(r.get("tick"),int(state.initialized_tick),tick) or not GameStateData.integer(r.get("day"),1,day) or r.get("deadline")!=r.tick+240 or r.get("status") not in ["accepted","expired","fulfilled"] or r.get("observed") is not bool or r.get("outcome") is not String: return false
         ids[r.id]=true
         if r.status=="fulfilled":

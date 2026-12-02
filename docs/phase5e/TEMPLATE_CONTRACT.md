@@ -2,7 +2,7 @@
 
 Status: **binding for M2 and M3**, written by engineering early in M2. Defines where dialogue content lives, its exact data format, the keys and slots available, how lines are chosen, and the validation every edit must pass. The schema changes only through engineering, announced as a new revision of this file.
 
-Revision 3 (Dec 1, 2026). Rev 3 (M3) adds the four approach-opener families `_invite_get_acquainted`, `_invite_bond`, `_invite_gratitude` and `_invite_share_news` (§2), their slots (§3), the engine fallback for families design has not written yet, and the CM10 anti-repeat rule (§2). Rev 2 adds: combined `style+band` keys, the `{source}` and `{condition}` slots, the `_wrap_need` and `_source_relayed` families, optional `{subject}` in the share and source intents, and per-slot length caps checked after filling (§2, §3, §6). OD11: lines are chosen by personality and context, never by contestant identity. There is room for later data-driven individual flavor (§7).
+Revision 4 (Dec 2, 2026). Rev 4 (close-out) adds the practical-request families `_invite_thank_request`, `_invite_check_request` and `_request_agreed`/`_declined`/`_deferred`/`_unable` (PROVISIONAL) and their rules; design's `_invite_callback` and `_invite_practical` lines are final (686d6b9). Revision 3 (Dec 1, 2026). Rev 3 (M3) adds the four approach-opener families `_invite_get_acquainted`, `_invite_bond`, `_invite_gratitude` and `_invite_share_news` (§2), their slots (§3), the engine fallback for families design has not written yet, and the CM10 anti-repeat rule (§2). Rev 2 adds: combined `style+band` keys, the `{source}` and `{condition}` slots, the `_wrap_need` and `_source_relayed` families, optional `{subject}` in the share and source intents, and per-slot length caps checked after filling (§2, §3, §6). OD11: lines are chosen by personality and context, never by contestant identity. There is room for later data-driven individual flavor (§7).
 
 ## 1. Files and ownership
 
@@ -59,10 +59,18 @@ Reserved rows that need lines but are not offered in 5E: `share_heard`, `play_st
 | `_invite_gratitude` | `engage` | **M3.** The opener when the NPC saw the player help them and wants to say thanks. Must not describe what the help was (the NPC's own memory picks the topic once the talk opens). `{condition}` allowed. | M3 (provisional fallback) |
 | `_invite_share_news` | `engage` | **M3.** The opener when the NPC saw something today about a third tribemate and trusts the player enough to share it. `{subject}` is that tribemate's public name. Must not say what happened (that is the conversation's first beat). `{condition}` allowed. | M3 (provisional fallback) |
 
-| `_invite_callback` | `engage` | **Close-out (AS15).** The opener when the NPC remembers something the player asked it on an earlier day. `{topic}` is that option label (as in `_recall`). Used instead of the motive family. | Close-out (provisional fallback) |
-| `_invite_practical` | `engage` | **Close-out.** The opener when the NPC asks the player for practical help. `{need}` is `water` or `materials`. Must ask, not order. | Close-out (provisional fallback) |
+| `_invite_callback` | `engage` | **Close-out (AS15).** The opener when the NPC remembers something the player asked it on an earlier day. `{topic}` is that option label (as in `_recall`). Used instead of the motive family. | Close-out (design lines, 686d6b9) |
+| `_invite_practical` | `engage` | **Close-out.** The opener when the NPC asks the player for practical help. `{need}` is `water` or `materials`. Must ask, not order. | Close-out (design lines, 686d6b9) |
+| `_invite_thank_request` | `engage` | **Rev 4 (request follow-up).** The opener when the NPC saw the player do the help it asked for and comes back to thank them. `{need}` = the category asked for. Must not claim more than "you helped with {need}". | Rev 4 (PROVISIONAL fallback) |
+| `_invite_check_request` | `engage` | **Rev 4 (request follow-up).** The opener when the agreement window has passed and the NPC did not see how it went; it checks back, without accusing. `{need}` = the category asked for. | Rev 4 (PROVISIONAL fallback) |
+| `_request_agreed` | `engage` | **Rev 4.** The NPC's reply when the player agrees to help. Grateful, not presumptuous; must not set a time or a quantity. `{need}` allowed. | Rev 4 (PROVISIONAL fallback) |
+| `_request_declined` | `engage` | **Rev 4.** The reply when the player declines. Gracious; never guilt-tripping (declining has no cost). `{need}` allowed. | Rev 4 (PROVISIONAL fallback) |
+| `_request_deferred` | `engage` | **Rev 4.** The reply when the player says "not now". Neutral; no promise implied. `{need}` allowed. | Rev 4 (PROVISIONAL fallback) |
+| `_request_unable` | `engage` | **Rev 4.** The reply when the player agrees but the 5D rules can't take it on now (someone already has a running task, or two today). The NPC withdraws the ask politely; nothing was committed. `{need}` allowed. | Rev 4 (PROVISIONAL fallback) |
 
-**M3 provisional fallback.** Engineering ships two neutral `default` lines per `_invite_*` family in `ConversationTemplates.PROVISIONAL` so the card is never empty. As soon as `ConversationLines.LINES` has a key for a family, design's lines replace the fallback entirely for that family (no merging). The validator checks design's lines and the fallback the same way.
+**Rev 4 rules for the request families.** `_invite_*` and `_request_*` are engine-owned families selected by the engine, never player intents and never shown as choices. Each takes `{condition}` and `{need}` only (`SPECIAL_SLOTS`), uses `engage` only, and is keyed like any family (`style+band`, band, style, `default`). A `_request_*` reply is appended to the transcript with `intent: practical_request`. Lines must keep the player's agency: no line may assume the player will do it, set a deadline, or blame.
+
+**M3 provisional fallback.** Engineering ships two neutral `default` lines per `_invite_*` and `_request_*` family in `ConversationTemplates.PROVISIONAL` so the card is never empty. As soon as `ConversationLines.LINES` has a key for a family, design's lines replace the fallback entirely for that family (no merging). The validator checks design's lines and the fallback the same way.
 
 **CM10 anti-repeat (M3).** When the engine would give a listener the same line (same `set:variant`) that the same speaker used to them last time for the same intent, it moves to the next variant in the list. A list with one line therefore always repeats; two or more lines per frequent pair avoid it. The six-seed report counts repeats that remain.
 
@@ -124,14 +132,14 @@ Write slots literally in braces. Only these exist (`ConversationTemplates.SLOTS`
 | Slot | Filled with | Allowed in |
 |---|---|---|
 | `{subject}` | The public name of the person being discussed. | Person-subject intents and their responses. |
-| `{need}` | A public camp need (`water`, `materials`, …). | `what_needs_doing`, `practical_request`. |
+| `{need}` | A public camp need (`water`, `materials`, …). | `what_needs_doing`, `practical_request`, `_invite_practical`, `_invite_thank_request`, `_invite_check_request` and the four `_request_*` families. |
 | `{role}` | A short role phrase, e.g. "bringing water". | `read_person:helping` `engage`. |
 | `{mood}` | `busy and productive` / `steady` / `quiet`. | `camp_mood` `engage`. |
 | `{other}` | The public name of a third person. | `read_person:close_with` `engage`. |
 | `{level}` | A complete short sentence about trust. | `read_person:trust` `engage`. |
 | `{topic}` | An option label of an earlier intent, `{subject}` filled. | `_recall`. |
 | `{source}` | The teller, as the asker may know them: a public name the asker has met, otherwise "someone". Never the asker's own private knowledge. | `_source_relayed`. |
-| `{condition}` | The speaker's own visible state: `thirsty`, `worn out`, `hungry`; the fallback is "busy". | Any line, and `_wrap_need`, `_span_end` and the four `_invite_*` families. |
+| `{condition}` | The speaker's own visible state: `thirsty`, `worn out`, `hungry`; the fallback is "busy". | Any line, and `_wrap_need`, `_span_end`, every `_invite_*` and `_request_*` family. |
 
 `{subject}` is also allowed (optional) in `_invite_share_news`, filled with the public name of the tribemate the NPC's news is about.
 

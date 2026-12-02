@@ -18,7 +18,9 @@ const SLOT_FALLBACK := {"subject":"them", "other":"someone", "source":"someone",
 const SPECIAL := ["_greet", "_wrap", "_wrap_need", "_repeat", "_recall", "_span_end", "_source_relayed"]
 ## M3 approach openers (SPEC §5.1): what an NPC says when it walks up, one
 ## family per motive, keyed like any family. The approach card shows this line.
-const INVITE := ["_invite_get_acquainted", "_invite_bond", "_invite_gratitude", "_invite_share_news", "_invite_callback", "_invite_practical"]
+const INVITE := ["_invite_get_acquainted", "_invite_bond", "_invite_gratitude", "_invite_share_news", "_invite_callback", "_invite_practical", "_invite_thank_request", "_invite_check_request"]
+## NPC replies to the player's answer to its practical request (engine-owned).
+const REQUEST := ["_request_agreed", "_request_declined", "_request_deferred", "_request_unable"]
 ## Engine fallbacks for INVITE families until design supplies them in
 ## ConversationLines.LINES (which then wins). Provisional, neutral, identity-free.
 const PROVISIONAL := {
@@ -28,10 +30,18 @@ const PROVISIONAL := {
     "_invite_share_news": {"engage": {"default": ["Got a minute? I saw something earlier about {subject}.", "Can I tell you something quietly? It's about {subject}."]}},
     "_invite_practical": {"engage": {"default": ["Got a minute? I could use a hand with {need}.", "Can I ask you something? We're short on {need}."]}},
     "_invite_callback": {"engage": {"default": ["You asked me: {topic} I've thought it over. Got a minute?", "Remember asking me: {topic} I have more to say now."]}},
+    "_invite_thank_request": {"engage": {"default": ["Hey, I saw you sorted the {need}. Thank you, really.", "Got a second? Thanks for helping with the {need}."]}},
+    "_invite_check_request": {"engage": {"default": ["Hey, about the {need} earlier. Did it work out?", "Got a minute? Just checking how the {need} went."]}},
+    "_request_agreed": {"engage": {"default": ["Thank you. The {need} would really help.", "Great, thanks. I owe you one."]}},
+    "_request_declined": {"engage": {"default": ["No worries. I'll sort it another way.", "That's fine. Thanks for hearing me out."]}},
+    "_request_deferred": {"engage": {"default": ["Sure, another time then.", "Okay. Maybe later."]}},
+    "_request_unable": {"engage": {"default": ["Actually, you've got enough on. Never mind.", "Hm, not right now after all. Forget it."]}},
 }
 ## Slots each special family may use (player intents may use any slot).
 const SPECIAL_SLOTS := {"_greet":["{condition}"], "_wrap":[], "_wrap_need":["{condition}"], "_repeat":[], "_recall":["{topic}"], "_span_end":["{condition}"], "_source_relayed":["{source}", "{subject}"],
-    "_invite_get_acquainted":["{condition}"], "_invite_bond":["{condition}"], "_invite_gratitude":["{condition}"], "_invite_share_news":["{condition}", "{subject}"], "_invite_callback":["{condition}", "{topic}"], "_invite_practical":["{condition}", "{need}"]}
+    "_invite_get_acquainted":["{condition}"], "_invite_bond":["{condition}"], "_invite_gratitude":["{condition}"], "_invite_share_news":["{condition}", "{subject}"], "_invite_callback":["{condition}", "{topic}"], "_invite_practical":["{condition}", "{need}"],
+    "_invite_thank_request":["{condition}", "{need}"], "_invite_check_request":["{condition}", "{need}"],
+    "_request_agreed":["{condition}", "{need}"], "_request_declined":["{condition}", "{need}"], "_request_deferred":["{condition}", "{need}"], "_request_unable":["{condition}", "{need}"]}
 ## Slots each player intent may use (TEMPLATE_CONTRACT §3). {condition} is the
 ## speaker's own visible state and is allowed everywhere.
 const INTENT_SLOTS := {"{need}":["what_needs_doing", "practical_request"], "{role}":["read_person:helping"], "{mood}":["camp_mood"], "{other}":["read_person:close_with"], "{level}":["read_person:trust"]}
@@ -107,7 +117,7 @@ static func errors() -> Array[String]:
         elif label.replace("{subject}", "").contains("{"): result.append(intent + ": label has an unknown slot")
     for special: String in SPECIAL:
         if not ConversationLines.LINES.has(special) or ConversationLines.LINES[special].is_empty(): result.append(special + ": engine line family missing")
-    for family: String in INVITE:
+    for family: String in INVITE + REQUEST:
         if not has_line(family, "engage"): result.append(family + ": approach opener family missing")
     for intent: Variant in ConversationLines.OPTION_LABELS:
         if not ConversationCatalog.INTENTS.has(intent): result.append(str(intent) + ": label for unknown intent")
@@ -119,7 +129,7 @@ static func errors() -> Array[String]:
     for family: String in PROVISIONAL:
         if not sources.has(family): sources[family] = PROVISIONAL[family]
     for intent: String in sources:
-        if intent not in SPECIAL and intent not in INVITE and not ConversationCatalog.INTENTS.has(intent): result.append(intent + ": unknown intent")
+        if intent not in SPECIAL and intent not in INVITE and intent not in REQUEST and not ConversationCatalog.INTENTS.has(intent): result.append(intent + ": unknown intent")
         for response: String in sources[intent]:
             if response not in ConversationCatalog.RESPONSES: result.append(intent + ": unknown response " + response)
             var family: Dictionary = sources[intent][response]

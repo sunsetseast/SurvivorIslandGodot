@@ -2,7 +2,7 @@
 
 Status: **binding for M2 and M3**, written by engineering early in M2. The UI layer reads and calls **only** what this file lists. Anything not listed is hidden state, even if GDScript lets you reach it. Changes go through engineering and are announced as a new revision of this file.
 
-Revision 3 (Dec 1, 2026). Rev 3 (M3) confirms the approach card (§5): `invitation`, `invitation_closed` and `familiarity` in the view, `camp.answer_invitation()`, `camp.conversation_distance()`, the `invitation_closed` event, `invited` on `conversation_opened`, the `invalid_answer` rejection, and Held being refused in shared/remote play. Rev 2.1 adds: the opening line in `transcript`, the OD8 action rule (§3.2), the frozen hookup call shapes (§1.1) and the M3 card setup (§5). Rev 2 adds: the engineering HUD hookup (§1.1), the clock preference key (§2.3), the 4-row panel cap (§2.2) and the M3 approach-card plan (§5). Ruleset: v9 test pathway only (OD4). Normal play stays v8 and keeps its existing dialogue UI unchanged until the owner authorizes v9.
+Revision 4 (Dec 2, 2026). Rev 4 (close-out) adds the practical-request answers (§5.3): `request` in the view, `camp.answer_request()`, the `request_answered` event and the request follow-ups. Revision 3 (Dec 1, 2026). Rev 3 (M3) confirms the approach card (§5): `invitation`, `invitation_closed` and `familiarity` in the view, `camp.answer_invitation()`, `camp.conversation_distance()`, the `invitation_closed` event, `invited` on `conversation_opened`, the `invalid_answer` rejection, and Held being refused in shared/remote play. Rev 2.1 adds: the opening line in `transcript`, the OD8 action rule (§3.2), the frozen hookup call shapes (§1.1) and the M3 card setup (§5). Rev 2 adds: the engineering HUD hookup (§1.1), the clock preference key (§2.3), the 4-row panel cap (§2.2) and the M3 approach-card plan (§5). Ruleset: v9 test pathway only (OD4). Normal play stays v8 and keeps its existing dialogue UI unchanged until the owner authorizes v9.
 
 ## 1. Ownership
 
@@ -58,6 +58,7 @@ This is the single read surface. It is a defensive copy, so mutating it has no e
 | `closed` | Dictionary | **M2.** Present for one view after a conversation ends: `{with, status}`, where `status` is `ended` (player ended), `wrapped` (partner ended), `left` (separation) or `interrupted` (urgent need or phase change). |
 | `invitation` | Dictionary | **M3.** Present while an NPC is waiting for the player's answer (§5): `{token, from, label, progress, remaining_ticks}`. At most one at a time. |
 | `invitation_closed` | Dictionary | **M3.** Present after a card closes without a conversation, until the next card: `{from, status, reason}`, where `status` is `later`, `brush_off` or `lapsed`, and `reason` is `answered`, `timeout`, `separated`, `busy` (the player started something, or entered the water) or `dawn`. Not present after `accept` (the conversation opens instead). |
+| `request` | Dictionary | **Rev 4.** Present while the partner's practical request in this conversation is unanswered (§5.3): `{category, answers}`, where `category` is `water` or `materials` and `answers` is always `["agree", "decline", "defer"]`. It disappears once answered or when the conversation ends. |
 | `familiarity` | String | **M3.** Present whenever there is a partner (open conversation or pending card): `new`, `met` or `familiar` (§5). |
 | `knowledge` | Dictionary | OD10: the knowledge-review UI is **deferred**. The UI must call with knowledge excluded and must not render this key in 5E. |
 
@@ -106,6 +107,7 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 | `session.set_clock_mode(mode: String) -> bool` | **M2.** Changes the clock mode. Rejects unknown modes. Takes effect immediately, including mid-conversation. **M3 (TM3):** `held` is refused (`false`) in a shared world, and a remote session accepts only `live`. | `true` if accepted. |
 | `session.clock_modes() -> Array` | **Close-out.** The modes this session offers, in `CLOCK_ORDER` (no `held` in a shared world; remote: `["live"]`). | Array of mode ids. |
 | `camp.answer_invitation(token: String, answer: String) -> Dictionary` | **M3.** Submits `{kind: "talk.answer", target: invitation.from, token, answer}`. `answer` is `accept`, `later` or `brush_off`. A token that is not the current card's returns `{ok: false, reason: "stale"}` without submitting. | The command result (§4). |
+| `camp.answer_request(exchange: String, answer: String) -> Dictionary` | **Rev 4.** Submits `{kind: "talk.request", target: with, exchange, answer}`. `answer` is `agree`, `decline` or `defer`. Returns `{ok: false, reason: "stale"}` without submitting when no request is open or the token is not current. Does not use or advance `step`. | The command result (§4). |
 | `camp.conversation_distance() -> float` | **M3.** The partner's (or the inviting NPC's) rendered distance from the player divided by `REACH`, clamped to 0..1; 1.0 when separated, 0.0 with no partner. Glue only, not simulation state. | 0..1 |
 
 ### 3.1 Fencing (replaces `expected_revision` for dialogue)
@@ -136,6 +138,7 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 |---|---|---|
 | `conversation_opened` | `with`, `exchange`, `step`, `reply`, `recall`, `invited`? | Open the panel, then read the view. `reply` is the opening line, already in `transcript[0]`. `recall` is true when that line is a recall. **M3:** `invited: true` when the player accepted an approach card; `transcript[0]` is then the NPC's opener (its `intent` is the approach intent, e.g. `get_to_know`). |
 | `invitation_closed` | `with`, `status` | **M3.** The card closed without a conversation (`later`, `brush_off`). Hide the card; optional soft "moved on" cue. |
+| `request_answered` | `with`, `exchange`, `answer`, `outcome`, `category`, `reply`, `deadline_ticks`? | **Rev 4.** The NPC's reply to the player's answer; `reply` is already appended to `transcript` (speaker = partner). `outcome` is `agreed`, `declined`, `deferred` or `unable` (agree could not be taken on now: the player or the NPC already has a running task or two today; nothing was committed). `deadline_ticks` (only on `agreed`) is the agreement window in simulation ticks (240). The conversation stays open. |
 | `conversation_beat` | `with`, `exchange`, `step`, `intent`, `response`, `reply`, `ended` | Append `reply`. If `ended`, close after showing it. |
 | `conversation_closed` | `with`, `status` | Close the panel. |
 
@@ -146,7 +149,7 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 | `unavailable` | The option is no longer offered. | Re-read the view. |
 | `invalid_conversation_action` | Not in a conversation. | Close the panel. |
 | `unknown_command` | v1–v8. | Not reachable from the v9 panel. |
-| `invalid_answer` | **M3.** Answer not in the three. | Not reachable from the card. |
+| `invalid_answer` | **M3.** Answer not in the three (card or request). | Not reachable from the card or request buttons. |
 | `left` (on `talk.answer`) | **M3.** Accept arrived after the NPC was out of reach or busy; the card lapses. | Hide the card quietly. |
 
 `response` values (`engage`, `brief`, `flat`, `withhold`, `deflect`, `hedge`, `decline`, `busy`, `leave`) may select an animation or tone. They must never be shown as text, scores or icons that reveal a numeric judgement.
@@ -164,8 +167,19 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 | Distance cue | `camp.conversation_distance() -> float` (§3); also valid while a card is pending (distance to the inviting NPC). |
 | Relationship chip | `conversation_view().familiarity`: `new` (no first impression and no talk history with this person), `met` (a first impression or at least one exchange), `familiar` (three or more distinct exchanges in the player's own history). Only the player's own facts; never trust, affinity, bands or the partner's view of the player. |
 | Card wiring | `camp._install_conversation_ui()` creates the `ConversationApproachCard` and passes it as `controller.setup(self, session, panel, card)`. The HUD lays it out with `card.layout_in(safe, viewport size)` in `_layout()`, an engineering hookup line beside the panel's. Frozen. |
-| Callback and requests (close-out) | An accepted card may open on an earlier topic (AS15): `transcript[0].intent` is then that earlier intent and its follow-ups are offered. A `practical` approach opens with `transcript[0].intent == "practical_request"` (the NPC asks for help). There are no special answer buttons: the player answers by talking on or ending; ending or walking away before taking a beat costs the NPC's affinity a little (CC7). No UI change is required. |
+| Callback and requests (close-out) | An accepted card may open on an earlier topic (AS15): `transcript[0].intent` is then that earlier intent and its follow-ups are offered. A `practical` approach opens with `transcript[0].intent == "practical_request"` (the NPC asks for help) and `request` present; the player answers with the three request buttons (§5.3). |
 | Multiplayer | In a shared world or remote session the card works the same, but Held is not offered (TM3). |
+
+### 5.3 Practical request answers (Rev 4)
+
+| Item | Contract |
+|---|---|
+| When | `conversation_view().request` is present: the partner asked the player for help (`transcript[0].intent == "practical_request"`). Show three buttons beside the normal choices; the player may also just talk on or end. |
+| Answers | **Exactly three:** `agree` ("I'll help"), `decline` ("Can't, sorry"), `defer` ("Not now"). Button text is UI-owned; the NPC's reply line is engine-owned (`reply`). Never auto-answer, pre-select or time out a request. |
+| Agree | Creates the ordinary 5D practical agreement with the player as helper (240-tick window). It then shows in the existing practical memory (`practical_memory`: `{with, category, tick, status}`; `status` `accepted`, then `fulfilled` or `expired`). The player is not moved, steered or locked: doing the work (deliver materials, refill tribal water) is up to them. |
+| Decline / defer | No relationship cost. Decline is remembered like any 5D refusal (the NPC won't ask for that same thing again today); defer records nothing. |
+| Unanswered | Ending or walking away before taking any beat and without answering costs the NPC's affinity a little (CC7, unchanged). After any answer there is no walk-away cost. |
+| Follow-ups | The NPC may later come back with an ordinary approach card: thanks when **it saw** the help itself (opens as `thank_for_help`), or a check-back after the window when it didn't see an outcome (opens as `check_in`). At most one of each per agreement, within a day. No UI change beyond the normal card. |
 
 ## 6. Never (hidden-state rules, checked in review and by `exchange_privacy_test`)
 

@@ -74,7 +74,16 @@ const MOTIVES := {
     "get_acquainted": {"intent":"get_to_know", "base":300, "urgent":false, "dusk":false},
     "bond": {"intent":"check_in", "base":300, "urgent":false, "dusk":true},
     "practical": {"intent":"practical_request", "base":380, "urgent":true, "dusk":true},
+    # Request follow-ups (5D agreement with the player as helper; requester's own view).
+    "thank_request": {"intent":"thank_for_help", "base":460, "urgent":false, "dusk":true},
+    "check_request": {"intent":"check_in", "base":420, "urgent":false, "dusk":true},
 }
+## The player's explicit answers to an NPC's practical request (UI_CONTRACT §5.3).
+## agree makes a normal 5D agreement (player = helper); decline records the 5D
+## declined attempt; defer records nothing. None costs affinity.
+const REQUEST_ANSWERS := ["agree", "decline", "defer"]
+## A follow-up (thanks or check-back) is considered only this many days after the agreement day.
+const FOLLOW_UP_DAYS := 1
 # practical (SPEC 5.1): the requester's own 5D urgency for a category (0..1) must
 # reach PRACTICAL_URGENCY and the work must be feasible for the target; score adds
 # urgency * PRACTICAL_URGENCY_WEIGHT. CC7: walking away mid-request costs WALKOUT_COST.

@@ -280,6 +280,16 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
                 revision+=1
                 return _result(id,false,"left")
             event=_answer_invitation(actor,answer)
+        "talk.request":
+            # NPC-initiated practical request (UI_CONTRACT §5.3): explicit player
+            # consent only; agree goes through the 5D agreement path, nothing else.
+            if ruleset_version<9: return _result(id,false,"unknown_command")
+            var live: Dictionary=_live.get(actor,{})
+            if live.is_empty() or live.partner!=target or camp.conversations.get(actor)!=target: return _result(id,false,"invalid_conversation_action")
+            if request.get("exchange")!=_ref(actor,int(live.id)) or str(live.get("request","")).is_empty(): return _result(id,false,"stale")
+            var answer: String=str(request.get("answer",""))
+            if answer not in ConversationTuning.REQUEST_ANSWERS: return _result(id,false,"invalid_answer")
+            event=_answer_request(actor,target,answer,live)
         "talk.practical":
             if ruleset_version<8 or request.get("expected_revision")!=revision or camp.conversations.get(actor)!=target or not _direct_presence(actor,target):
                 return _result(id,false,"unavailable")
@@ -1315,6 +1325,8 @@ func conversation_view(principal: String, include_knowledge := true) -> Dictiona
             "beats_left":maxi(0,ConversationTuning.MAX_PLAYER_BEATS-int(live.beats)),"options":options,"follow_ups":follow,
             "transcript":live.transcript.duplicate(true),"exits":ConversationCatalog.EXITS,"choices":_choices(actor,options,follow),
             "nearby":not _audience(actor,live.partner).is_empty()},true)
+        if not str(live.get("request","")).is_empty():
+            result["request"]={"category":str(live.request),"answers":ConversationTuning.REQUEST_ANSWERS.duplicate()}
     elif _closed.has(actor):
         result["closed"]=_closed[actor].duplicate()
     var invitation: Dictionary=social_exchange.invitations.get(actor,{})
@@ -1370,7 +1382,7 @@ func _intention_try(npc: String) -> bool:
     var target: String=row.to
     if not SocialInitiative.available(self,npc) or not SocialInitiative.available(self,target) or not _direct_presence(npc,target): return false
     if roster[target].controller=="human":
-        var recalled := 0 if row.m=="practical" else SocialInitiative.callback(self,npc,target)
+        var recalled := 0 if row.m in ["practical","thank_request","check_request"] else SocialInitiative.callback(self,npc,target)
         var family: String="_invite_callback" if recalled>0 else "_invite_"+str(row.m)
         var view := knowledge_view(npc,target,"check_in","",{"privacy":"open","beats":0,"reads":0,"source_withheld":false})
         var line := ConversationTemplates.pick(family,"engage",SocialExchange.style(view.ratings),SocialExchange.band(view),SocialExchange.roll(str(rng.seed),npc+":"+target+":"+str(tick)+":invite"))
@@ -1407,6 +1419,10 @@ func _npc_exchange(a: String, b: String, intention: Dictionary) -> int:
     var speaker := a
     var listener := b
     var subject: String=intention.s
+    if intention.m=="check_request":
+        # Same once-per-agreement receipt as the player path (_open_invited).
+        SocialState._receipt_seen(social_state.owners[a].edges[b],_talk_key("check_request:"+subject))
+        subject=""
     var offered := {}
     for k in total:
         live.partner=listener
@@ -1508,9 +1524,9 @@ func _open_invited(human: String, npc: String, row: Dictionary) -> Dictionary:
     var pair: Array=catalog_row.effects.get("engage",[ConversationCatalog.Z,ConversationCatalog.Z])
     var memory := {}
     for m: Dictionary in social_state.owners[npc].memories:
-        if str(m.id)==str(row.s): memory=m
+        if row.m!="check_request" and str(m.id)==str(row.s): memory=m
     var about: String=str(memory.get("subject",""))
-    var key := _talk_key(intent+":"+str(memory.key)) if catalog_row.resolver=="grounded" and not memory.is_empty() else _talk_key(str(live.id)+":open")
+    var key := _talk_key(intent+":"+str(memory.key)) if catalog_row.resolver=="grounded" and not memory.is_empty() else _talk_key("check_request:"+str(row.s)) if row.m=="check_request" else _talk_key(str(live.id)+":open")
     var location: String=roster[human].location
     _remember(human,npc,5,key,tick,day(),location,"participant",0,"",0,intent,0,_weighted_delta(human,pair[0],100))
     _remember(npc,human,5,key,tick,day(),location,"participant",0,"",0,intent,0,_weighted_delta(npc,pair[1],100))
@@ -1530,7 +1546,7 @@ func _open_invited(human: String, npc: String, row: Dictionary) -> Dictionary:
 func _invite_text(_human: String, row: Dictionary) -> String:
     var parts: PackedStringArray=str(row.line).split(":")
     if parts.size()!=2: return ""
-    var params := {"condition":_condition_word(row.from),"need":str(row.s) if row.m=="practical" else ""}
+    var params := {"condition":_condition_word(row.from),"need":_request_need(row)}
     for m: Dictionary in social_state.owners[row.from].memories:
         if str(m.id)==str(row.s) and roster.has(m.subject): params["subject"]=roster[m.subject].name
     var earlier := _callback_row(row)
@@ -1575,3 +1591,48 @@ func offer_invitation_for_test(npc: String, motive := "get_acquainted") -> bool:
     if _intention_try(npc): return true
     social_exchange.intentions.erase(npc)
     return false
+
+## {need} for request-related lines: the category word, from the requester's own
+## request or its own agreement / witnessed memory.
+func _request_need(row: Dictionary) -> String:
+    match str(row.get("m","")):
+        "practical": return str(row.s)
+        "check_request":
+            for record: Dictionary in tribal_dynamics.agreements.values():
+                if str(record.id)==str(row.s) and record.requester==row.from: return str(record.category)
+        "thank_request":
+            for m: Dictionary in social_state.owners[row.from].memories:
+                if str(m.id)==str(row.s): return "materials" if int(m.kind)==2 else "water"
+    return ""
+
+## The player's answer to an open NPC practical request. agree: the same gates as
+## 5D practical_request (busy, daily accepted cap, issue limit, safe) minus the AI
+## willingness roll, because the player has consented; then TribalDynamics.accept
+## (its effects are the only consequence). decline: the 5D declined attempt, no
+## cost. defer: nothing recorded, no cost. The request closes either way, so
+## CC7 walk-out no longer applies.
+func _answer_request(human: String, npc: String, answer: String, live: Dictionary) -> Dictionary:
+    var category: String=str(live.request)
+    var key := npc+":"+human+":"+category
+    var outcome: String={"agree":"agreed","decline":"declined","defer":"deferred"}[answer]
+    if answer=="agree":
+        var capped := false
+        for actor: String in [npc,human]:
+            var accepted: Array=tribal_dynamics.accepted.get(actor,[day(),0])
+            if accepted[0]==day() and accepted[1]>=2: capped=true
+        if capped or int(tribal_dynamics.issued)>=SocialState.LIMIT or TribalDynamics.busy(tribal_dynamics,npc,tick) or TribalDynamics.busy(tribal_dynamics,human,tick) or not _practical_safe(npc) or not _practical_safe(human) or int(tribal_dynamics.attempts.get(key,{}).get("day",0))==day():
+            outcome="unable"
+        else:
+            tribal_dynamics.attempts[key]={"tick":tick,"day":day(),"response":"accepted"}
+            TribalDynamics.accept(tribal_dynamics,social_state,npc,human,category,tick,day())
+    elif answer=="decline" and int(tribal_dynamics.attempts.get(key,{}).get("day",0))!=day():
+        tribal_dynamics.attempts[key]={"tick":tick,"day":day(),"response":"declined"}
+    live.erase("request")
+    var family: String="_request_"+outcome
+    var view := knowledge_view(npc,human,"check_in","",live)
+    var line := ConversationTemplates.pick(family,"engage",SocialExchange.style(view.ratings),SocialExchange.band(view),SocialExchange.roll(str(rng.seed),npc+":"+human+":"+str(live.opened)+":request"))
+    var text := "" if line.is_empty() else ConversationTemplates.render(line,{"condition":_condition_word(npc),"need":category})
+    live.transcript.append({"speaker":npc,"intent":"practical_request","response":"engage" if outcome=="agreed" else "decline" if outcome=="declined" else "busy","text":text})
+    var event := {"type":"request_answered","with":npc,"exchange":_ref(human,int(live.id)),"answer":answer,"outcome":outcome,"category":category,"reply":text}
+    if outcome=="agreed": event["deadline_ticks"]=int(tribal_dynamics.agreements[human].deadline)-tick
+    return event

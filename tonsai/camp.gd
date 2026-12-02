@@ -269,6 +269,16 @@ func answer_invitation(token: String, answer: String) -> Dictionary:
     return session.submit({"id": GameStateData.new_id(), "actor": session.view(LOCATION).controlled, "kind": "talk.answer",
         "target": invitation.from, "token": token, "answer": answer})
 
+## UI_CONTRACT §5.3: the player's answer to the NPC's open practical request in
+## the current conversation (`agree`, `decline` or `defer`). Refused as stale when
+## no request is open or the exchange token is not the current one.
+func answer_request(exchange: String, answer: String) -> Dictionary:
+    var view := conversation_view()
+    if view.get("request", {}).is_empty() or view.get("exchange") != exchange:
+        return {"ok":false, "reason":"stale"}
+    return session.submit({"id": GameStateData.new_id(), "actor": session.view(LOCATION).controlled, "kind": "talk.request",
+        "target": view.with, "exchange": exchange, "answer": answer})
+
 ## UI_CONTRACT §5 distance cue: the conversation partner's (or the inviting
 ## NPC's) rendered distance from the player divided by REACH; 1.0 at separation.
 ## From positions the player can see; not part of the simulation view.

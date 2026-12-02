@@ -138,6 +138,21 @@ static func motives(sim: SeasonSimulation, npc: String, target: String, near: bo
     var shortfall := practical_need(sim,npc,target)
     if not shortfall.is_empty():
         result.append({"m":"practical","ev":"p"+str(shortfall.category)+str(sim.day()),"s":str(shortfall.category),"score":int(ConversationTuning.MOTIVES.practical.base)+roundi(float(shortfall.urgency)*ConversationTuning.PRACTICAL_URGENCY_WEIGHT)})
+    # Request follow-ups: only the requester's own 5D agreement with the target and
+    # its own witnessed memory. Thanks needs the NPC to have seen the help itself
+    # (the gratitude receipt then retires both); otherwise, once the deadline passes,
+    # it checks back. Each fires at most once (receipt keyed by agreement id).
+    if true:
+        var record: Dictionary=sim.tribal_dynamics.agreements.get(target,{})
+        if not record.is_empty() and record.requester==npc and sim.day()-int(record.day)<=ConversationTuning.FOLLOW_UP_DAYS:
+            var ev := "a"+str(record.id)
+            if record.status=="fulfilled" and record.observed:
+                for memory: Dictionary in mine.helps.get(target,[]):
+                    if str(memory.key)==str(record.outcome) and not SocialState.receipt_known(edge,sim._talk_key("thank_for_help:"+str(memory.key))):
+                        result.append({"m":"thank_request","ev":ev,"s":str(memory.id),"score":int(ConversationTuning.MOTIVES.thank_request.base)})
+                        if help.get("id")==memory.id: help={}
+            elif sim.tick>int(record.deadline) and not SocialState.receipt_known(edge,sim._talk_key("check_request:"+str(record.id))):
+                result.append({"m":"check_request","ev":ev,"s":str(record.id),"score":int(ConversationTuning.MOTIVES.check_request.base)})
     if not help.is_empty():
         result.append({"m":"gratitude","ev":str(help.id),"s":str(help.id),"score":int(ConversationTuning.MOTIVES.gratitude.base)+SocialState.recency(help,sim.day())/10})
     if not news.is_empty():
