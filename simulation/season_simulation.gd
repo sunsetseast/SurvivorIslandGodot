@@ -276,7 +276,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
             var answer: String=str(request.get("answer",""))
             if answer not in SocialInitiative.ANSWERS: return _result(id,false,"invalid_answer")
             if answer=="accept" and (unavailable.has(actor) or not _direct_presence(actor,target) or camp.conversations.has(actor) or camp.conversations.values().has(target)):
-                _answer_invitation(actor,"lapse")
+                _answer_invitation(actor,"lapse","separated")
                 revision+=1
                 return _result(id,false,"left")
             event=_answer_invitation(actor,answer)
@@ -1438,23 +1438,23 @@ func _invitations_tick() -> void:
         var camp: CampSimulation=camps[roster[human].location]
         var busy: bool=camp.conversations.has(human) or camp.conversations.values().has(human) or _live.has(human) or unavailable.has(human) or not _practical_safe(human)
         if int(row.day)!=day() or busy or not _direct_presence(row.from,human):
-            _answer_invitation(human,"lapse")
+            _answer_invitation(human,"lapse","dawn" if int(row.day)!=day() else "busy" if busy else "separated")
             revision+=1
             continue
         row.left=int(row.left)-1
         if int(row.left)<=0:
-            _answer_invitation(human,"lapse")
+            _answer_invitation(human,"lapse","timeout")
             revision+=1
 
 ## Applies one answer (accept, later, brush_off) or a lapse. CC7 costs land on
 ## the NPC's edge toward the human; Later/lapse are free the first time per NPC
 ## per day; Brush off costs more and ends that motive for the day.
-func _answer_invitation(human: String, answer: String) -> Dictionary:
+func _answer_invitation(human: String, answer: String, reason := "answered") -> Dictionary:
     var row: Dictionary=social_exchange.invitations[human]
     var npc: String=row.from
     var motive: String=row.m
     social_exchange.invitations.erase(human)
-    _invite_closed[human]={"from":npc,"status":"lapsed" if answer=="lapse" else answer}
+    _invite_closed[human]={"from":npc,"status":"lapsed" if answer=="lapse" else answer,"reason":reason}
     var key := _talk_key(str(row.tok)+":"+answer)
     var location: String=roster[npc].location
     match answer:
@@ -1481,7 +1481,7 @@ func _answer_invitation(human: String, answer: String) -> Dictionary:
                 if not intention.is_empty():
                     intention.st="later"
                     intention.r=tick+ConversationTuning.LATER_RETRY_TICKS
-    return {"type":"invitation_closed","with":npc,"status":"lapsed" if answer=="lapse" else answer}
+    return {"type":"invitation_closed","with":npc,"status":"lapsed" if answer=="lapse" else answer,"reason":reason}
 
 ## Talk now: opens through the normal consent path (same interrupts as
 ## talk.begin). The opener lands as an explicit, consented beat.
@@ -1563,3 +1563,15 @@ func _walkout(human: String) -> void:
     if str(live.get("request","")).is_empty() or int(live.beats)>0: return
     var npc: String=live.partner
     _remember(npc,human,5,_talk_key(str(live.id)+":walkout"),tick,day(),roster[npc].location,"participant",0,"",0,"_walkout",0,_weighted_delta(npc,ConversationTuning.WALKOUT_COST,100))
+
+## Public test seam (UI_CONTRACT §7): an NPC that can see the player offers an
+## approach card now, through the same rules as natural initiative. Tests only;
+## never called by game code. Returns false when the rules refuse (busy, swimming,
+## another card pending, not present).
+func offer_invitation_for_test(npc: String, motive := "get_acquainted") -> bool:
+    var human := contestant_for(player_id)
+    if ruleset_version<9 or human.is_empty() or not roster.has(npc) or roster[npc].controller!="ai" or not ConversationTuning.MOTIVES.has(motive) or social_exchange.intentions.has(npc): return false
+    social_exchange.intentions[npc]={"m":motive,"to":human,"st":"seek","ev":"t"+str(tick),"s":"","at":tick,"n":0,"r":-1,"day":day()}
+    if _intention_try(npc): return true
+    social_exchange.intentions.erase(npc)
+    return false

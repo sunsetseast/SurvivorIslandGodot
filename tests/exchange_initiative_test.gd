@@ -260,8 +260,15 @@ func _initialize() -> void:
     sw.advance(sw.roster[me(sw)].location)
     check(sw.social_exchange.invitations.is_empty() and sw.conversation_view(sw.player_id).invitation_closed.status=="lapsed","entering the water lapses a pending card")
     check(not JSON.stringify(sw.snapshot()).contains("swimming"),"the scene signal is never saved")
+    var seam := make()
+    check(seam.offer_invitation_for_test(mates(seam)[0]) and not seam.offer_invitation_for_test(mates(seam)[1]),"test seam offers one card through the normal rules")
+    var seam_session := LocalGameSession.new(seam,seam.player_id)
+    check(seam_session.clock_modes()==ConversationTuning.CLOCK_ORDER,"single-player offers every clock mode")
+    seam_session.shared_world=true
+    check("held" not in seam_session.clock_modes(),"a shared world does not offer Held")
+    check(sw.conversation_view(sw.player_id).invitation_closed.reason=="busy","a lapse says why it closed")
     var remote := RemoteGameSession.new("",Callable())
-    check(not remote.set_clock_mode("held") and remote.clock_mode()=="live" and remote.set_clock_mode("live"),"TM3: the remote session is always Live")
+    check(not remote.set_clock_mode("held") and remote.clock_mode()=="live" and remote.set_clock_mode("live") and remote.clock_modes()==["live"],"TM3: the remote session is always Live")
 
     # ---- NI8 / CM5 / BY6: NPC-NPC exchange, 2-4 beats, player sees only that it happened.
     var npcs := make()

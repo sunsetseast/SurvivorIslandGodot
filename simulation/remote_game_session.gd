@@ -280,5 +280,8 @@ func interpolated(id: String) -> Dictionary:
 func clock_mode() -> String:
     return "live"
 
+func clock_modes() -> Array:
+    return ["live"]
+
 func set_clock_mode(mode: String) -> bool:
     return mode == "live"

@@ -57,7 +57,7 @@ This is the single read surface. It is a defensive copy, so mutating it has no e
 | `nearby` | bool | **M2.** Someone else is physically close enough to see you talking. It derives from what the player can already see; it is not a list of who. |
 | `closed` | Dictionary | **M2.** Present for one view after a conversation ends: `{with, status}`, where `status` is `ended` (player ended), `wrapped` (partner ended), `left` (separation) or `interrupted` (urgent need or phase change). |
 | `invitation` | Dictionary | **M3.** Present while an NPC is waiting for the player's answer (§5): `{token, from, label, progress, remaining_ticks}`. At most one at a time. |
-| `invitation_closed` | Dictionary | **M3.** Present after a card closes without a conversation, until the next card: `{from, status}`, where `status` is `later`, `brush_off` or `lapsed`. Not present after `accept` (the conversation opens instead). |
+| `invitation_closed` | Dictionary | **M3.** Present after a card closes without a conversation, until the next card: `{from, status, reason}`, where `status` is `later`, `brush_off` or `lapsed`, and `reason` is `answered`, `timeout`, `separated`, `busy` (the player started something, or entered the water) or `dawn`. Not present after `accept` (the conversation opens instead). |
 | `familiarity` | String | **M3.** Present whenever there is a partner (open conversation or pending card): `new`, `met` or `familiar` (§5). |
 | `knowledge` | Dictionary | OD10: the knowledge-review UI is **deferred**. The UI must call with knowledge excluded and must not render this key in 5E. |
 
@@ -104,6 +104,7 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 | `camp.conversation_act(intent: String, ref := "") -> Dictionary` | **M2.** Submits `{kind: "talk.act", target, exchange, step, intent, subject: ref}` using the token and step from the latest view. | The command result (§4). |
 | `camp.end_talk() -> void` | Submits `talk.end`. | — |
 | `session.set_clock_mode(mode: String) -> bool` | **M2.** Changes the clock mode. Rejects unknown modes. Takes effect immediately, including mid-conversation. **M3 (TM3):** `held` is refused (`false`) in a shared world, and a remote session accepts only `live`. | `true` if accepted. |
+| `session.clock_modes() -> Array` | **Close-out.** The modes this session offers, in `CLOCK_ORDER` (no `held` in a shared world; remote: `["live"]`). | Array of mode ids. |
 | `camp.answer_invitation(token: String, answer: String) -> Dictionary` | **M3.** Submits `{kind: "talk.answer", target: invitation.from, token, answer}`. `answer` is `accept`, `later` or `brush_off`. A token that is not the current card's returns `{ok: false, reason: "stale"}` without submitting. | The command result (§4). |
 | `camp.conversation_distance() -> float` | **M3.** The partner's (or the inviting NPC's) rendered distance from the player divided by `REACH`, clamped to 0..1; 1.0 when separated, 0.0 with no partner. Glue only, not simulation state. | 0..1 |
 
@@ -157,6 +158,7 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 | Invitation | `conversation_view().invitation` is `{token, from, label, progress, remaining_ticks}`, or absent. At most one exists at a time (OD6, CP1). `token` is opaque: echo it, compare only for equality. `from` is a contestant id (resolve the name through the public roster). `label` is the NPC's rendered opener line; it never names the motive. |
 | Answers | **Exactly three (lead decision):** `accept`, `later` and `brush_off`. No fourth answer. A card that is not answered lapses; a lapse counts as Later and is never worse. |
 | Call | `camp.answer_invitation(token, answer)` (§3). Accept opens the conversation (`conversation_opened` with `invited: true`); the panel then reads the view as usual. |
+| Held is host-side | Held freezes the clock in the **host's ticking** (`LocalGameSession.step` scales elapsed time to zero while a card or conversation is open). `SeasonSimulation.advance()` itself does not know about Held: a test that calls `advance()` directly will see the card lapse. |
 | Lapse progress | `progress` is 0..1 (0 when offered, 1 when lapsing). `remaining_ticks` counts simulation ticks left (80 at offer). Both are mode-agnostic: in Relaxed the bar moves at ¼ speed, in Live at full speed, and in **Held it stands still** — a pending card holds the world clock in Held, exactly like an open conversation. The UI must not convert ticks to seconds itself. |
 | Closing | The card disappears when `invitation` is absent. If `invitation_closed` is present, the card closed as `later`, `brush_off` or `lapsed` (separation, the player starting a busy action, dawn, or the window running out). |
 | Distance cue | `camp.conversation_distance() -> float` (§3); also valid while a card is pending (distance to the inviting NPC). |
@@ -178,5 +180,7 @@ The UI must never:
 - Write line text. All text comes from `transcript[].text`, `choices[].label` and `subjects[].label`.
 
 ## 7. Test hooks for UI tests
+
+`sim.offer_invitation_for_test(npc, motive := "get_acquainted") -> bool` puts a real card in front of the player through the normal rules (it refuses when they would). Tests only.
 
 UI tests may construct a v9 sim with `initialize_opening(packet, ConversationTuning.RULESET_VERSION)` (the OD4 test pathway) and drive it only through the calls above. Engineering-owned fixtures live in `tests/exchange_*_test.gd`. UI tests go in UI-owned files.

@@ -129,6 +129,10 @@ func invitation_pending() -> bool:
 func clock_mode() -> String:
     return _clock_mode
 
+## Modes this session offers, in ConversationTuning.CLOCK_ORDER (no Held when shared).
+func clock_modes() -> Array:
+    return ConversationTuning.CLOCK_ORDER.filter(func(mode: String) -> bool: return mode!="held" or not shared_world)
+
 func set_clock_mode(mode: String) -> bool:
     if not ConversationTuning.CLOCK_MODES.has(mode): return false
     if mode == "held" and shared_world: return false
