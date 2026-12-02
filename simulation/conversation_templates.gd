@@ -30,12 +30,6 @@ const PROVISIONAL := {
     "_invite_share_news": {"engage": {"default": ["Got a minute? I saw something earlier about {subject}.", "Can I tell you something quietly? It's about {subject}."]}},
     "_invite_practical": {"engage": {"default": ["Got a minute? I could use a hand with {need}.", "Can I ask you something? We're short on {need}."]}},
     "_invite_callback": {"engage": {"default": ["You asked me: {topic} I've thought it over. Got a minute?", "Remember asking me: {topic} I have more to say now."]}},
-    "_invite_thank_request": {"engage": {"default": ["Hey, I saw you sorted the {need}. Thank you, really.", "Got a second? Thanks for helping with the {need}."]}},
-    "_invite_check_request": {"engage": {"default": ["Hey, about the {need} earlier. Did it work out?", "Got a minute? Just checking how the {need} went."]}},
-    "_request_agreed": {"engage": {"default": ["Thank you. The {need} would really help.", "Great, thanks. I owe you one."]}},
-    "_request_declined": {"engage": {"default": ["No worries. I'll sort it another way.", "That's fine. Thanks for hearing me out."]}},
-    "_request_deferred": {"engage": {"default": ["Sure, another time then.", "Okay. Maybe later."]}},
-    "_request_unable": {"engage": {"default": ["Actually, you've got enough on. Never mind.", "Hm, not right now after all. Forget it."]}},
 }
 ## Slots each special family may use (player intents may use any slot).
 const SPECIAL_SLOTS := {"_greet":["{condition}"], "_wrap":[], "_wrap_need":["{condition}"], "_repeat":[], "_recall":["{topic}"], "_span_end":["{condition}"], "_source_relayed":["{source}", "{subject}"],
