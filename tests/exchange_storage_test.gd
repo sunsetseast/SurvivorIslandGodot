@@ -294,6 +294,17 @@ func _initialize() -> void:
     check(SocialExchange.valid(c.social_exchange,c.roster,int(c.tick),int(c.day)),"v9 with NPC initiative keeps a valid exchange block")
     check(SaveCodec.encode(c,1,100).length()<=SaveCodec.V9_MAX_BYTES,"v9 with NPC initiative stays within the save cap")
     note("v9 default initiative over 2880 ticks: rng_state equal to v8=%s, issued=%d, recent owners=%d, save bytes=%d" % [str(a.rng_state==c.rng_state),int(c.social_exchange.issued),c.social_exchange.recent.size(),SaveCodec.encode(c,1,100).length()])
+    # ---- Ruleset isolation (OD4): no v9 save enters normal play; history unchanged.
+    var v9_save := SaveCodec.decode(SaveCodec.encode(make(9).snapshot(),1,100))
+    var v8_save := SaveCodec.decode(SaveCodec.encode(make(8).snapshot(),1,100))
+    check(v9_save.status=="valid" and not SeasonSimulation.normal_play_admits(v9_save.state),"a real v9 save is refused by normal play (slot load and server restore share this gate)")
+    check(v8_save.status=="valid" and SeasonSimulation.normal_play_admits(v8_save.state),"a real v8 save still enters normal play")
+    var history_ok := true
+    for version in range(1,9): history_ok=history_ok and SeasonSimulation.normal_play_admits({"ruleset_version":version}) and SeasonSimulation.normal_play_admits({"ruleset_version":float(version)})
+    check(history_ok and SeasonSimulation.normal_play_admits({}),"every historic ruleset (v1..v8, JSON floats, no field = v1) is admitted as before")
+    check(not SeasonSimulation.normal_play_admits({"ruleset_version":10}) and not SeasonSimulation.normal_play_admits({"ruleset_version":"8"}) and not SeasonSimulation.normal_play_admits(null),"newer or malformed versions are refused")
+    check(SeasonSimulation.normal_play_admits(v9_save.state,true),"only the explicit test pathway admits v9")
+    check(SeasonSimulation.SLOT_RESTORE_TARGET==8 and SeasonSimulation.SERVER_RESTORE_TARGET==7 and SeasonSimulation.NORMAL_PLAY_MAX_RULESET==8,"restore targets keep their historic values, now explicit")
     for slot in range(1,4):
         provider.erase(slot)
         mp.erase(slot)

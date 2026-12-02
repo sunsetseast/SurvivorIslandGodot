@@ -413,6 +413,23 @@ func snapshot() -> Dictionary:
     if ruleset_version>=9: result["social_exchange"]=social_exchange.duplicate(true)
     return result
 
+## Ruleset isolation (OD4). Normal play (GameApp slots, dedicated server) never
+## runs a season above NORMAL_PLAY_MAX_RULESET; v9 exists only on the test pathway.
+## Older saves keep loading exactly as before (no forced upgrades, no downgrade).
+const NORMAL_PLAY_MAX_RULESET := 8
+## GameApp slot loads upgrade v1..v7 saves up to this (unchanged behavior).
+const SLOT_RESTORE_TARGET := 8
+## The dedicated server's historic default (server seasons are never upgraded past v7).
+const SERVER_RESTORE_TARGET := 7
+
+## True when a saved season may enter normal play. A v9 (or newer) save is
+## refused, never downgraded, re-written or deleted; the test pathway admits it.
+static func normal_play_admits(data: Variant, test_pathway := false) -> bool:
+    if data is not Dictionary: return false
+    var version: Variant=data.get("ruleset_version",1)
+    if version is not int and version is not float: return false
+    return test_pathway or int(version)<=NORMAL_PLAY_MAX_RULESET
+
 static func restore(data: Dictionary, upgrade := true, target_version := 7) -> SeasonSimulation:
     var sim := SeasonSimulation.new(data.player_id, data.season_id, int(data.seed))
     if data.get("ruleset") == SurvivorSeasonConfiguration.RULESET:

@@ -530,7 +530,11 @@ func _restore(saved: Variant) -> bool:
     durable_receipts = saved.receipts
     if saved.season == null:
         return true
-    simulation = SeasonSimulation.restore(saved.season)
+    # Ruleset isolation (OD4): the server never runs a test-ruleset season, and its
+    # restore target stays explicit (historic default, unchanged behavior).
+    if not SeasonSimulation.normal_play_admits(saved.season):
+        return false
+    simulation = SeasonSimulation.restore(saved.season, true, SeasonSimulation.SERVER_RESTORE_TARGET)
     _spawn()
     for id: String in bodies:
         var row: Array = saved.positions[id]

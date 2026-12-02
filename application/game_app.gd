@@ -34,6 +34,8 @@ var _account_panel: PanelContainer
 var _account_scroll: SurvivorMenuScroll
 var _slot_sync_labels: Dictionary = {}
 var _slot_mode := false
+## Phase 5E owner test pathway only (never set in normal play): admits v9 saves.
+var _v9_test_pathway := false
 var _confirm_slot := 0
 var _exit_confirmation := false
 var _location_ms := 0
@@ -501,7 +503,12 @@ func _load(index: int) -> void:
     if not _owned(entry):
         _status.text = "This save is unavailable."
         return
-    if _enter(SeasonSimulation.restore(entry.state,true,8), index, int(entry.save_revision)) and entry.recovered:
+    # Ruleset isolation (OD4): a v9 test save never enters normal play. It is left
+    # untouched in its slot; nothing is downgraded, rewritten or deleted.
+    if not SeasonSimulation.normal_play_admits(entry.state, _v9_test_pathway):
+        _status.text = "This save is from a test build and can't be opened here."
+        return
+    if _enter(SeasonSimulation.restore(entry.state,true,SeasonSimulation.SLOT_RESTORE_TARGET), index, int(entry.save_revision)) and entry.recovered:
         _status.text = "Recovered the previous checkpoint."
 
 func _enter(sim: SeasonSimulation, index: int, revision: int) -> bool:
