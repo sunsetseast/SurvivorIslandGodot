@@ -276,7 +276,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
             var answer: String=str(request.get("answer",""))
             if answer not in SocialInitiative.ANSWERS: return _result(id,false,"invalid_answer")
             if answer=="accept" and (unavailable.has(actor) or not _direct_presence(actor,target) or camp.conversations.has(actor) or camp.conversations.values().has(target)):
-                _answer_invitation(actor,"lapse","separated")
+                _answer_invitation(actor,"lapse","separated",_separation_by(actor,target))
                 revision+=1
                 return _result(id,false,"left")
             event=_answer_invitation(actor,answer)
@@ -304,9 +304,10 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
                 return _result(id,false,"invalid_conversation_action")
             if request.get("exchange")!=_ref(actor,int(live.id)) or request.get("step")!=live.beats: return _result(id,false,"stale")
             if not _direct_presence(actor,target):
-                _close_exchange(actor,camp,"left")
+                var by := _separation_by(actor,target)
+                _close_exchange(actor,camp,"left",by)
                 revision+=1
-                return _result(id,false,"left",{"type":"conversation_closed","with":target,"status":"left"})
+                return _result(id,false,"left",{"type":"conversation_closed","with":target,"status":"left","by":by})
             event=_beat(actor,target,str(request.get("intent","")),str(request.get("subject","")),live,camp)
             if event.is_empty(): return _result(id,false,"unavailable")
         "talk.respond":
@@ -328,8 +329,9 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
             if ruleset_version>=9: _walkout(actor)
             camp.conversations.erase(actor)
             _live.erase(actor)
-            if ruleset_version>=9: _closed[actor]={"with":target,"status":"ended"}
+            if ruleset_version>=9: _closed[actor]={"with":target,"status":"ended","by":"player"}
             event = {"type": "conversation_closed", "with": target}
+            if ruleset_version>=9: event["by"]="player"
         _:
             return _result(id, false, "unknown_command")
     reconcile_equipment()
@@ -926,12 +928,36 @@ func upgrade_exchange() -> void:
 func phase_context() -> String:
     return "day1_arrival" if day()==1 else "camp_life"
 
-func _close_exchange(actor: String, camp: CampSimulation, status := "ended") -> void:
-    if status=="left": _walkout(actor)
+## `by` records who ended it: `player`, `partner` or `unknown`. Only `player`
+## can carry the CC7 walk-out cost; a partner-ended or unattributable close never
+## penalizes the player.
+func _close_exchange(actor: String, camp: CampSimulation, status := "ended", by := "") -> void:
     var partner: String=str(_live.get(actor,{}).get("partner",camp.conversations.get(actor,"")))
+    if by.is_empty(): by="player" if status=="ended" else "partner" if status in ["wrapped","interrupted"] else _separation_by(actor,partner)
+    if status=="left" and by=="player": _walkout(actor)
     camp.conversations.erase(actor)
     _live.erase(actor)
-    _closed[actor]={"with":partner,"status":status}
+    _closed[actor]={"with":partner,"status":status,"by":by}
+
+## Who caused a separation between the player and an NPC partner (a walk-away
+## record, never saved). The side whose own state took it out of reach (inactive,
+## a presence-bound activity, shelter, swimming) is the one that left; if both or
+## a camp change, `unknown`. If both can still talk, the NPC is held in place by
+## the talk or the card it is waiting on (camp.interrupt), so the distance came
+## from the player.
+func _separation_by(human: String, npc: String) -> String:
+    if npc.is_empty() or not roster.has(npc): return "unknown"
+    var npc_gone := _presence_blocked(npc)
+    var human_gone := _presence_blocked(human) or unavailable.has(human)
+    if npc_gone and not human_gone: return "partner"
+    if human_gone and not npc_gone: return "player"
+    if npc_gone or roster[human].location!=roster[npc].location: return "unknown"
+    return "player"
+
+func _presence_blocked(actor: String) -> bool:
+    if roster[actor].status!="active": return true
+    var activity: Dictionary=camps[roster[actor].location].people[actor]
+    return activity.get("needs_presence",false) or activity.activity=="shelter"
 
 func _talk_key(text: String) -> String:
     # Pure function of (season, text); memoized because opportunity and motive
@@ -1189,7 +1215,7 @@ func _advance_exchanges() -> void:
         var live: Dictionary=_live[actor]
         var camp: CampSimulation=camps[roster[actor].location]
         if not _direct_presence(actor,live.partner):
-            _close_exchange(actor,camp,"left")
+            _close_exchange(actor,camp,"left",_separation_by(actor,live.partner))
             revision+=1
             continue
         if int(live.span_until)>=0 and tick>=int(live.span_until):
@@ -1454,23 +1480,28 @@ func _invitations_tick() -> void:
         var camp: CampSimulation=camps[roster[human].location]
         var busy: bool=camp.conversations.has(human) or camp.conversations.values().has(human) or _live.has(human) or unavailable.has(human) or not _practical_safe(human)
         if int(row.day)!=day() or busy or not _direct_presence(row.from,human):
-            _answer_invitation(human,"lapse","dawn" if int(row.day)!=day() else "busy" if busy else "separated")
+            # Dawn and an NPC-caused separation are not the player's put-off.
+            _answer_invitation(human,"lapse","dawn" if int(row.day)!=day() else "busy" if busy else "separated","unknown" if int(row.day)!=day() else "player" if busy else _separation_by(human,row.from))
             revision+=1
             continue
         row.left=int(row.left)-1
         if int(row.left)<=0:
-            _answer_invitation(human,"lapse","timeout")
+            _answer_invitation(human,"lapse","timeout","player")
             revision+=1
 
 ## Applies one answer (accept, later, brush_off) or a lapse. CC7 costs land on
 ## the NPC's edge toward the human; Later/lapse are free the first time per NPC
 ## per day; Brush off costs more and ends that motive for the day.
-func _answer_invitation(human: String, answer: String, reason := "answered") -> Dictionary:
+func _answer_invitation(human: String, answer: String, reason := "answered", by := "player") -> Dictionary:
     var row: Dictionary=social_exchange.invitations[human]
     var npc: String=row.from
     var motive: String=row.m
     social_exchange.invitations.erase(human)
-    _invite_closed[human]={"from":npc,"status":"lapsed" if answer=="lapse" else answer,"reason":reason}
+    _invite_closed[human]={"from":npc,"status":"lapsed" if answer=="lapse" else answer,"reason":reason,"by":by}
+    if answer=="lapse" and by!="player":
+        # Not the player's doing: no put-off recorded, no cost; the NPC drops it.
+        social_exchange.intentions.erase(npc)
+        return {"type":"invitation_closed","with":npc,"status":"lapsed","reason":reason,"by":by}
     var key := _talk_key(str(row.tok)+":"+answer)
     var location: String=roster[npc].location
     match answer:
@@ -1497,7 +1528,7 @@ func _answer_invitation(human: String, answer: String, reason := "answered") -> 
                 if not intention.is_empty():
                     intention.st="later"
                     intention.r=tick+ConversationTuning.LATER_RETRY_TICKS
-    return {"type":"invitation_closed","with":npc,"status":"lapsed" if answer=="lapse" else answer,"reason":reason}
+    return {"type":"invitation_closed","with":npc,"status":"lapsed" if answer=="lapse" else answer,"reason":reason,"by":by}
 
 ## Talk now: opens through the normal consent path (same interrupts as
 ## talk.begin). The opener lands as an explicit, consented beat.

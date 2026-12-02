@@ -55,9 +55,9 @@ This is the single read surface. It is a defensive copy, so mutating it has no e
 | `transcript` | Array | Up to 12 rows `{speaker, intent, response, text}`. `speaker` is a contestant id; `text` is final rendered text (may be `""` for a silent `leave`). **A conversation never opens empty:** row 0 is the partner's opening line, either `_recall` (CM10, at most once a day per pair) or `_greet`. |
 | `exits` | Array[String] | Always contains `end`. `topic` means "change the subject" (show the choice list again). |
 | `nearby` | bool | **M2.** Someone else is physically close enough to see you talking. It derives from what the player can already see; it is not a list of who. |
-| `closed` | Dictionary | **M2.** Present for one view after a conversation ends: `{with, status}`, where `status` is `ended` (player ended), `wrapped` (partner ended), `left` (separation) or `interrupted` (urgent need or phase change). |
+| `closed` | Dictionary | **M2.** Present for one view after a conversation ends: `{with, status}`, where `status` is `ended` (player ended), `wrapped` (partner ended), `left` (separation) or `interrupted` (urgent need or phase change). **Rev 4:** also `by`: `player`, `partner` or `unknown` (who walked away; for `left` the side whose own state broke presence, otherwise the player moving out of reach). Display only; a partner-ended or `unknown` close never costs the player anything. |
 | `invitation` | Dictionary | **M3.** Present while an NPC is waiting for the player's answer (§5): `{token, from, label, progress, remaining_ticks}`. At most one at a time. |
-| `invitation_closed` | Dictionary | **M3.** Present after a card closes without a conversation, until the next card: `{from, status, reason}`, where `status` is `later`, `brush_off` or `lapsed`, and `reason` is `answered`, `timeout`, `separated`, `busy` (the player started something, or entered the water) or `dawn`. Not present after `accept` (the conversation opens instead). |
+| `invitation_closed` | Dictionary | **M3.** Present after a card closes without a conversation, until the next card: `{from, status, reason, by}`, where `status` is `later`, `brush_off` or `lapsed`, and `reason` is `answered`, `timeout`, `separated`, `busy` (the player started something, or entered the water) or `dawn`, and `by` (Rev 4) is who caused it (`player`, `partner`, `unknown`). A lapse not caused by the player is never a put-off and costs nothing. Not present after `accept` (the conversation opens instead). |
 | `request` | Dictionary | **Rev 4.** Present while the partner's practical request in this conversation is unanswered (§5.3): `{category, answers}`, where `category` is `water` or `materials` and `answers` is always `["agree", "decline", "defer"]`. It disappears once answered or when the conversation ends. |
 | `familiarity` | String | **M3.** Present whenever there is a partner (open conversation or pending card): `new`, `met` or `familiar` (§5). |
 | `knowledge` | Dictionary | OD10: the knowledge-review UI is **deferred**. The UI must call with knowledge excluded and must not render this key in 5E. |
@@ -137,10 +137,10 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 | `event.type` | Fields | UI response |
 |---|---|---|
 | `conversation_opened` | `with`, `exchange`, `step`, `reply`, `recall`, `invited`? | Open the panel, then read the view. `reply` is the opening line, already in `transcript[0]`. `recall` is true when that line is a recall. **M3:** `invited: true` when the player accepted an approach card; `transcript[0]` is then the NPC's opener (its `intent` is the approach intent, e.g. `get_to_know`). |
-| `invitation_closed` | `with`, `status` | **M3.** The card closed without a conversation (`later`, `brush_off`). Hide the card; optional soft "moved on" cue. |
+| `invitation_closed` | `with`, `status`, `reason`, `by` | **M3.** The card closed without a conversation (`later`, `brush_off`). Hide the card; optional soft "moved on" cue. |
 | `request_answered` | `with`, `exchange`, `answer`, `outcome`, `category`, `reply`, `deadline_ticks`? | **Rev 4.** The NPC's reply to the player's answer; `reply` is already appended to `transcript` (speaker = partner). `outcome` is `agreed`, `declined`, `deferred` or `unable` (agree could not be taken on now: the player or the NPC already has a running task or two today; nothing was committed). `deadline_ticks` (only on `agreed`) is the agreement window in simulation ticks (240). The conversation stays open. |
 | `conversation_beat` | `with`, `exchange`, `step`, `intent`, `response`, `reply`, `ended` | Append `reply`. If `ended`, close after showing it. |
-| `conversation_closed` | `with`, `status` | Close the panel. |
+| `conversation_closed` | `with`, `status`?, `by`? | Close the panel. **Rev 4:** `by` as in `closed`. |
 
 | Rejection `reason` | Meaning | UI response |
 |---|---|---|

@@ -461,6 +461,46 @@ func _initialize() -> void:
         var capres := reply_to(capsim,capopen[0],"agree")
         check(capres.ok and capres.event.outcome=="unable" and not capsim.tribal_dynamics.agreements.has(capme),"agree respects the 5D daily cap (unable, nothing created)")
 
+
+    # ---- Who walked away (CC7 attribution): an NPC that leaves never costs the player.
+    var wa := make()
+    var wp := me(wa)
+    var wo := open_request(wa)
+    if wo.size()==2:
+        var wn: String=wo[0]
+        var wedge := edge(wa,wn,wp)
+        wa.camps[wa.roster[wn].location].people[wn].activity="shelter"
+        wa._advance_exchanges()
+        var wclosed: Dictionary=wa.conversation_view(wa.player_id).get("closed",{})
+        check(wclosed.get("status")=="left" and wclosed.get("by")=="partner","the record says the NPC walked away")
+        check(edge(wa,wn,wp)==wedge,"an NPC walking away from its own unanswered request costs the player nothing")
+    var wb := make()
+    var wbp := me(wb)
+    var wbo := open_request(wb)
+    if wbo.size()==2:
+        var wbn: String=wbo[0]
+        var wbedge := edge(wb,wbn,wbp)
+        wb.dynamics_observer=func(_a: String,_b: String,_l: String,_m: String) -> bool: return false
+        wb._advance_exchanges()
+        check(wb.conversation_view(wb.player_id).get("closed",{}).get("by")=="player" and int(edge(wb,wbn,wbp)[0])<int(wbedge[0]),"the player walking out of reach is recorded and keeps the small CC7 cost")
+    var wc := make()
+    var wcp := me(wc)
+    var wcn: String=mates(wc)[0]
+    if not invite(wc,wcn).is_empty():
+        answer(wc,wcn,"later")
+        var wcedge := edge(wc,wcn,wcp)
+        wc.social_exchange.intentions[wcn].r=wc.tick
+        wc._intention_try(wcn)
+        if wc.conversation_view(wc.player_id).has("invitation"):
+            wc.camps[wc.roster[wcn].location].people[wcn].activity="shelter"
+            wc._invitations_tick()
+            var wcc: Dictionary=wc.conversation_view(wc.player_id).get("invitation_closed",{})
+            check(wcc.get("by")=="partner" and wcc.get("reason")=="separated" and edge(wc,wcn,wcp)==wcedge,"an NPC leaving its own retry card is not a second put-off (no cost)")
+        else:
+            check(false,"the retry card is offered")
+    var we := make()
+    check(we.command(we.player_id,{"actor":me(we),"id":GameStateData.new_id(),"kind":"talk.end","target":mates(we)[0]},{}).ok==false,"talk.end outside a conversation is refused")
+
     # ---- Determinism with initiative running: continuous vs reloaded.
     var live := make("")
     advance(live,700)
