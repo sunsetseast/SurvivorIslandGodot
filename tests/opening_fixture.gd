@@ -148,3 +148,26 @@ static func _write(path: String, value: String) -> void:
     var file := FileAccess.open(path, FileAccess.WRITE)
     file.store_string(value)
     file.close()
+
+## A worst-case personality for the activity chooser that a real 18-person cast can
+## contain (top firemaking and social ratings). Applied by tests that must not depend
+## on which contestant happens to be nearest.
+const CHOOSER_EDGE := {"firemaking":10, "focus":10, "dexterity":10, "connections":10, "likeability":10}
+
+## Gives one contestant the cast-independent, neutral (rating 5) chooser inputs that
+## the public fixture gives everyone: fire, social and ability. Tests that already
+## steer `work` and conditions use this so personality cannot pull the helper away
+## from the behaviour under test. It changes only this sim's private profile, never
+## the roster or catalog, and leaves the +0.20 agreement bias as designed (5D SPEC).
+static func neutral_choice_profile(sim: SeasonSimulation, id: String) -> void:
+    var neutral := LivingCampRules.profile({})
+    sim._profiles[id].fire = neutral.fire
+    sim._profiles[id].social = neutral.social
+    sim._profiles[id].ability = .4 * .5 + .3 * .5 + .3 * float(sim._profiles[id].work)
+
+## Applies CHOOSER_EDGE to a contestant's attributes and re-derives its profile.
+static func edge_personality(sim: SeasonSimulation, id: String) -> void:
+    for key: String in CHOOSER_EDGE: sim.roster[id].attributes[key] = CHOOSER_EDGE[key]
+    var attributes: Dictionary = sim.roster[id].attributes
+    sim._profiles[id] = LivingCampRules.profile(attributes)
+    sim._profiles[id].ability = .4 * LivingCampRules.rating(attributes,"strength") + .3 * LivingCampRules.rating(attributes,"endurance") + .3 * float(sim._profiles[id].work)

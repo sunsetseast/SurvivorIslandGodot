@@ -87,5 +87,39 @@ func _initialize() -> void:
     data.erase("tribal_dynamics")
     data.ruleset_version=7
     check(data==v7.snapshot(),"no eligible presence preserves entire v7 state and RNG")
+    # Personality edge from a private-cast tribal_ui_test run (sim-level mirror of its
+    # setup): a top firemaker with an accepted water agreement legitimately picks fire
+    # first and the agreement expires (soft +0.20 bias, no penalty); with the neutral
+    # chooser inputs the test now applies, the same helper fulfils it by the deadline.
+    for neutral in [false,true]:
+        var edge_sim := make()
+        var me_id: String=edge_sim.contestant_for(edge_sim.player_id)
+        var edge_helper: String=PersonalWater.members(edge_sim.roster,me_id).filter(func(id: String) -> bool: return id!=me_id)[0]
+        var edge_loc: String=edge_sim.roster[edge_helper].location
+        for id: String in PersonalWater.members(edge_sim.roster,me_id):
+            edge_sim.camps[edge_loc].interrupt(id,edge_sim.tick)
+            edge_sim.gathering_state.routes.erase(id)
+            edge_sim.gathering_state.actions.erase(id)
+        OpeningFixture.edge_personality(edge_sim,edge_helper)
+        edge_sim._profiles[edge_helper].work=1.0
+        if neutral: OpeningFixture.neutral_choice_profile(edge_sim,edge_helper)
+        edge_sim.conditions[edge_helper]={"energy":LivingCampRules.MAXIMUM,"hydration":60*LivingCampRules.SCALE,"nutrition":LivingCampRules.MAXIMUM,"health":LivingCampRules.MAXIMUM}
+        edge_sim.water_state.canteens[me_id]=0
+        TribalDynamics.accept(edge_sim.tribal_dynamics,edge_sim.social_state,me_id,edge_helper,"water",edge_sim.tick,edge_sim.day())
+        var edge_deadline: int=int(edge_sim.tribal_dynamics.agreements[edge_helper].deadline)
+        edge_sim.camps[edge_loc].people[edge_helper].deadline=edge_sim.tick
+        edge_sim.camps[edge_loc].people[edge_helper].last_activity="work"
+        var edge_before: int=int(edge_sim.water_state.completion)
+        var edge_first := ""
+        var edge_scores_before: Array=edge_sim.social_state.owners[me_id].edges[edge_helper].scores.duplicate()
+        while edge_sim.tick<=edge_deadline+2 and str(edge_sim.tribal_dynamics.agreements[edge_helper].status)=="accepted":
+            edge_sim.advance("")
+            if edge_first.is_empty(): edge_first=str(edge_sim.camps[edge_loc].people[edge_helper].activity)
+        var edge_status: String=str(edge_sim.tribal_dynamics.agreements[edge_helper].status)
+        if neutral:
+            check(edge_first=="spring" and edge_status=="fulfilled" and int(edge_sim.water_state.completion)>edge_before,"neutral chooser inputs: the helper fulfils the water agreement by its deadline")
+        else:
+            check(edge_first=="fire" and edge_status=="expired","a top-firemaker helper may legitimately choose fire first and let the agreement expire (soft bias)")
+            check(edge_sim.social_state.owners[me_id].edges[edge_helper].scores==edge_scores_before,"expiry carries no social penalty")
     print("Tribal cooperation checks: ",checks," failures: ",failures)
     quit(1 if failures else 0)
