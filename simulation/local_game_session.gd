@@ -23,9 +23,17 @@ func _init(simulation: SeasonSimulation, principal: String) -> void:
 func submit(request: Dictionary) -> Dictionary:
     if paused and (str(request.get("kind", "")).begins_with("camp.") or str(request.get("kind", "")).begins_with("gather.")): return {"ok":false, "reason":"paused"}
     if paused and not practical_dialogue and request.get("kind")=="talk.practical": return {"ok":false,"reason":"paused"}
+    var before := _simulation.revision
     var result := _simulation.command(_principal, request, _talk_observation)
     _talk_observation = {}
-    if result.get("ok", false) and request.get("kind") == "talk.act" and _simulation.ruleset_version >= 9 and _clock_mode == "held":
+    # Held charges only a fresh, accepted beat: a replayed receipt leaves the
+    # revision unchanged and an invalid or stale command is not ok.
+    var fresh: bool = result.get("ok", false) and _simulation.revision != before
+    if fresh and request.get("kind") == "talk.request" and _simulation.ruleset_version >= 9 and _clock_mode == "held":
+        # A practical-request answer is one conversational beat (consistent with talk.act).
+        for i in int(ConversationTuning.CLOCK_MODES.held.charge):
+            _simulation.advance(_physical_location)
+    if fresh and request.get("kind") == "talk.act" and _simulation.ruleset_version >= 9 and _clock_mode == "held":
         # Held (OD1): world time moves only by acts. A beat charges a fixed slice;
         # an accepted spend_time span runs to completion at once.
         var ticks: int = int(ConversationTuning.CLOCK_MODES.held.charge)

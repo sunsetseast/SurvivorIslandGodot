@@ -483,8 +483,9 @@ func _initialize() -> void:
         var wbn: String=wbo[0]
         var wbedge := edge(wb,wbn,wbp)
         wb.dynamics_observer=func(_a: String,_b: String,_l: String,_m: String) -> bool: return false
+        (wb.gathering_state.positions[wbp] as Array)[0]=float(wb.gathering_state.positions[wbp][0])+3.0
         wb._advance_exchanges()
-        check(wb.conversation_view(wb.player_id).get("closed",{}).get("by")=="player" and int(edge(wb,wbn,wbp)[0])<int(wbedge[0]),"the player walking out of reach is recorded and keeps the small CC7 cost")
+        check(wb.conversation_view(wb.player_id).get("closed",{}).get("by")=="player" and int(edge(wb,wbn,wbp)[0])<int(wbedge[0]),"the player walking out of reach (only the player moved) is recorded and keeps the small CC7 cost")
     var wc := make()
     var wcp := me(wc)
     var wcn: String=mates(wc)[0]
@@ -535,6 +536,95 @@ func _initialize() -> void:
             var ar := send(ab,{"kind":"talk.act","target":abn,"exchange":abv.exchange,"step":abv.step,"intent":pick.intent,"subject":"" if pick.subjects.is_empty() else str(pick.subjects[0].ref)})
             check(ar.ok,"abstract camp: the player can take a beat")
             send(ab,{"kind":"talk.end","target":abn})
+
+    # ---- Review pass (Dec 2): request presence, z_stale feasibility, attribution, Held z_charge.
+    # 1. talk.request revalidates direct presence like talk.act; a z_stale answer resolves nothing.
+    for zcase: String in ["separated","obstructed","swimming","diving","npc_unavailable"]:
+        var z_ps := make()
+        var z_pp := me(z_ps)
+        var z_po := open_request(z_ps)
+        check(z_po.size()==2,"presence %s: a request opens" % zcase)
+        if z_po.size()!=2: continue
+        var z_pn: String=z_po[0]
+        var z_dyn_before := JSON.stringify(z_ps.tribal_dynamics)
+        var z_edge_before := edge(z_ps,z_pp,z_pn)
+        match zcase:
+            "separated":
+                z_ps.dynamics_observer=func(_a: String,_b: String,_l: String,_m: String) -> bool: return false
+                (z_ps.gathering_state.positions[z_pp] as Array)[0]=float(z_ps.gathering_state.positions[z_pp][0])+3.0
+            "obstructed": z_ps.dynamics_observer=func(_a: String,_b: String,_l: String,_m: String) -> bool: return false
+            "swimming": z_ps.unavailable[z_pp]="swimming"
+            "diving": z_ps.unavailable[z_pp]="diving"
+            "npc_unavailable": z_ps.camps[z_ps.roster[z_pn].location].people[z_pn].activity="shelter"
+        var z_stale := reply_to(z_ps,z_pn,"agree")
+        check(not z_stale.ok and z_stale.reason=="left" and z_stale.event.get("type")=="conversation_closed","presence %s: the answer is refused as left" % zcase)
+        check(JSON.stringify(z_ps.tribal_dynamics)==z_dyn_before and not z_ps.tribal_dynamics.agreements.has(z_pp),"presence %s: no agreement, attempt or 5D change" % zcase)
+        check(edge(z_ps,z_pp,z_pn)==z_edge_before and not z_ps.conversation_view(z_ps.player_id).get("active",false),"presence %s: no social side effect on the player's view of the NPC; the talk is closed" % zcase)
+        if zcase=="npc_unavailable": check(z_stale.event.by=="partner","an NPC that became unavailable is the one that left")
+        if zcase in ["swimming","diving"]: check(z_stale.event.by=="player","the player going into the water left")
+    # 2. Accept revalidates 5D feasibility: z_an obsolete or infeasible ask resolves as unable.
+    var z_fs := make()
+    var z_fp := me(z_fs)
+    var z_fo := open_request(z_fs)
+    check(z_fo.size()==2,"feasibility: a request opens")
+    if z_fo.size()==2:
+        var z_fn: String=z_fo[0]
+        var z_fdyn := JSON.stringify(z_fs.tribal_dynamics)
+        z_fs._tick_memo_at=z_fs.tick
+        z_fs._tick_memo["f:"+z_fp+":"+str(z_fo[1])]=false # this tick: the player has no useful work of that kind (need gone)
+        var z_fr := reply_to(z_fs,z_fn,"agree")
+        check(z_fr.ok and z_fr.event.outcome=="unable" and not z_fs.tribal_dynamics.agreements.has(z_fp) and JSON.stringify(z_fs.tribal_dynamics)==z_fdyn,"an infeasible accept resolves naturally as unable with no agreement")
+        check(TribalDynamics.agreements_valid(z_fs.tribal_dynamics,z_fs.roster,z_fs.tick,z_fs.day()),"no invalid agreement is created")
+    # 3. Walk-away attribution needs evidence; otherwise unknown and free for the player.
+    for zcase: String in ["npc_moved","obstruction","both_moved"]:
+        var z_at := make()
+        var z_ap := me(z_at)
+        var z_ao := open_request(z_at)
+        if z_ao.size()!=2:
+            check(false,"attribution %s: a request opens" % zcase)
+            continue
+        var z_an: String=z_ao[0]
+        var z_aedge := edge(z_at,z_an,z_ap)
+        z_at.dynamics_observer=func(_a: String,_b: String,_l: String,_m: String) -> bool: return false
+        if zcase in ["npc_moved","both_moved"]: (z_at.gathering_state.positions[z_an] as Array)[0]=float(z_at.gathering_state.positions[z_an][0])+3.0
+        if zcase=="both_moved": (z_at.gathering_state.positions[z_ap] as Array)[0]=float(z_at.gathering_state.positions[z_ap][0])-3.0
+        z_at._advance_exchanges()
+        var z_aby: String=str(z_at.conversation_view(z_at.player_id).get("closed",{}).get("by",""))
+        check(z_aby==("partner" if zcase=="npc_moved" else "unknown"),"attribution %s: recorded as %s (got %s)" % [zcase,"partner" if zcase=="npc_moved" else "unknown",z_aby])
+        check(edge(z_at,z_an,z_ap)==z_aedge,"attribution %s: the player is not penalized" % zcase)
+    # 4. Held: z_an accepted request answer is one beat; replays, invalid commands and views never z_charge.
+    var z_hs := make()
+    var z_hp := me(z_hs)
+    var z_hobs: Callable=z_hs.dynamics_observer
+    var z_hsession := LocalGameSession.new(z_hs,z_hs.player_id)
+    z_hsession.bind_physical_location(z_hs.roster[z_hp].location)
+    z_hsession.bind_dynamics_observer(z_hobs)
+    var z_ho := open_request(z_hs)
+    check(z_ho.size()==2,"held: a request opens")
+    if z_ho.size()==2:
+        var z_hn: String=z_ho[0]
+        check(z_hsession.set_clock_mode("held"),"held: Held is on")
+        var z_charge: int=int(ConversationTuning.CLOCK_MODES.held.charge)
+        var z_t0 := z_hs.tick
+        var z_bad := z_hsession.submit({"actor":z_hp,"id":GameStateData.new_id(),"kind":"talk.request","target":z_hn,"exchange":z_hs.conversation_view(z_hs.player_id).exchange,"answer":"maybe"})
+        z_hsession.view(z_hs.roster[z_hp].location)
+        z_hsession.conversation_view()
+        check(not z_bad.ok and z_hs.tick==z_t0,"held: z_an invalid answer and UI refreshes z_charge nothing")
+        var z_hid := GameStateData.new_id()
+        var z_hreq := {"actor":z_hp,"id":z_hid,"kind":"talk.request","target":z_hn,"exchange":z_hs.conversation_view(z_hs.player_id).exchange,"answer":"defer"}
+        var z_hres := z_hsession.submit(z_hreq.duplicate())
+        check(z_hres.ok and z_hs.tick==z_t0+z_charge,"held: a meaningful request answer charges exactly one beat (%d ticks)" % z_charge)
+        var z_t1 := z_hs.tick
+        var z_hrep := z_hsession.submit(z_hreq.duplicate())
+        check(z_hrep.ok and z_hrep.event==z_hres.event and z_hs.tick==z_t1,"held: a replayed answer returns the receipt and charges nothing")
+        var z_hv := z_hs.conversation_view(z_hs.player_id)
+        if z_hv.get("active",false):
+            var z_pick: Dictionary=z_hv.choices[0]
+            var z_areq := {"actor":z_hp,"id":GameStateData.new_id(),"kind":"talk.act","target":z_hn,"exchange":z_hv.exchange,"step":z_hv.step,"intent":z_pick.intent,"subject":"" if z_pick.subjects.is_empty() else str(z_pick.subjects[0].ref)}
+            var z_ares := z_hsession.submit(z_areq.duplicate())
+            var z_t2 := z_hs.tick
+            z_hsession.submit(z_areq.duplicate())
+            check(not z_ares.ok or z_hs.tick==z_t2,"held: a replayed talk.act never charges twice")
 
     # ---- Determinism with initiative running: continuous vs reloaded.
     var live := make("")

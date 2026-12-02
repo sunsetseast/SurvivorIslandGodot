@@ -8,6 +8,8 @@ const TICK_SECONDS := .25
 const TICKS_PER_DAY := 2400
 const MAX_TICK := 1_000_000_000
 const REACH := 2.65
+## Movement (m) that counts as walking away for attribution; below it is jitter.
+const WALK_AWAY_EPSILON := 0.25
 
 var configuration: Dictionary = {}
 var ruleset_version := 1
@@ -22,6 +24,7 @@ var social_exchange: Dictionary = {} # v9 conversations (Phase 5E)
 var _live: Dictionary = {} # transient human exchanges by actor; never serialized
 var _closed: Dictionary = {} # transient last close {with, status} per actor for the UI view
 var _talk_anchor: Dictionary = {} # transient: abstract-camp anchor of each side of a live v9 talk
+var _talk_origin: Dictionary = {} # transient: where/what each side was when a v9 talk or card opened (walk-away attribution)
 var _recalled: Dictionary = {} # transient "actor:target" -> day of the last recall opener (never saved)
 var _invite_closed: Dictionary = {} # transient last invitation outcome {from, status} per human for the UI view
 var _talk_keys: Dictionary = {} # transient memo for _talk_key (pure hash); never saved
@@ -260,6 +263,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
                 _live[actor]={"id":SocialExchange.issue(social_exchange),"partner":target,"beats":0,"reads":0,"content":false,"source_withheld":false,"privacy":privacy,"opened":tick,"transcript":[],"last":"",
                     "shared":shared,"seen":{},"span_until":-1,"span_decay":100}
                 _closed.erase(actor)
+                _mark_origin(actor,target)
                 var recall := _recall(actor,target)
                 var opening := recall
                 if not recall.is_empty(): _live[actor].transcript.append({"speaker":target,"intent":"_recall","response":"engage","text":recall})
@@ -280,7 +284,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
             var answer: String=str(request.get("answer",""))
             if answer not in SocialInitiative.ANSWERS: return _result(id,false,"invalid_answer")
             if answer=="accept" and (unavailable.has(actor) or not _direct_presence(actor,target) or camp.conversations.has(actor) or camp.conversations.values().has(target)):
-                _answer_invitation(actor,"lapse","separated",_separation_by(actor,target))
+                _answer_invitation(actor,"lapse","separated",_separation_by(actor,target,false))
                 revision+=1
                 return _result(id,false,"left")
             event=_answer_invitation(actor,answer)
@@ -293,6 +297,13 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
             if request.get("exchange")!=_ref(actor,int(live.id)) or str(live.get("request","")).is_empty(): return _result(id,false,"stale")
             var answer: String=str(request.get("answer",""))
             if answer not in ConversationTuning.REQUEST_ANSWERS: return _result(id,false,"invalid_answer")
+            # Same presence revalidation as talk.act: a stale answer resolves nothing
+            # in 5D (no agreement, attempt or answer record); the talk closes as left.
+            if unavailable.has(actor) or not _direct_presence(actor,target):
+                var by := _separation_by(actor,target)
+                _close_exchange(actor,camp,"left",by)
+                revision+=1
+                return _result(id,false,"left",{"type":"conversation_closed","with":target,"status":"left","by":by})
             event=_answer_request(actor,target,answer,live)
         "talk.practical":
             if ruleset_version<8 or request.get("expected_revision")!=revision or camp.conversations.get(actor)!=target or not _direct_presence(actor,target):
@@ -333,6 +344,8 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
             if ruleset_version>=9: _walkout(actor)
             camp.conversations.erase(actor)
             _live.erase(actor)
+            _talk_origin.erase(actor)
+            _talk_origin.erase(target)
             if ruleset_version>=9: _closed[actor]={"with":target,"status":"ended","by":"player"}
             event = {"type": "conversation_closed", "with": target}
             if ruleset_version>=9: event["by"]="player"
@@ -991,22 +1004,50 @@ func _close_exchange(actor: String, camp: CampSimulation, status := "ended", by 
     if status=="left" and by=="player": _walkout(actor)
     camp.conversations.erase(actor)
     _live.erase(actor)
+    _talk_origin.erase(actor)
+    _talk_origin.erase(partner)
     _closed[actor]={"with":partner,"status":status,"by":by}
 
 ## Who caused a separation between the player and an NPC partner (a walk-away
 ## record, never saved). The side whose own state took it out of reach (inactive,
-## a presence-bound activity, shelter, swimming) is the one that left; if both or
-## a camp change, `unknown`. If both can still talk, the NPC is held in place by
-## the talk or the card it is waiting on (camp.interrupt), so the distance came
-## from the player.
-func _separation_by(human: String, npc: String) -> String:
+## a presence-bound activity, shelter, swimming) is the one that left. Otherwise
+## responsibility needs evidence: exactly one side moved or changed activity since
+## the live talk opened. Anything else (an obstruction with nobody moving, both
+## moving, a camp change, no recorded origin) is `unknown`, which never costs the player.
+func _separation_by(human: String, npc: String, live_talk := true) -> String:
     if npc.is_empty() or not roster.has(npc): return "unknown"
     var npc_gone := _presence_blocked(npc)
     var human_gone := _presence_blocked(human) or unavailable.has(human)
     if npc_gone and not human_gone: return "partner"
     if human_gone and not npc_gone: return "player"
     if npc_gone or roster[human].location!=roster[npc].location: return "unknown"
-    return "player"
+    # A pending card survives save/load but its origin would not, so a card
+    # separation with both sides eligible is always `unknown` (deterministic).
+    if not live_talk: return "unknown"
+    var human_moved := _moved_since_origin(human)
+    var npc_moved := _moved_since_origin(npc)
+    if human_moved==1 and npc_moved==0: return "player"
+    if npc_moved==1 and human_moved==0: return "partner"
+    return "unknown"
+
+## Snapshot of each side when a v9 talk opens (transient, never saved; a reload
+## releases live talks, so continuous and reloaded runs agree).
+func _mark_origin(a: String, b: String) -> void:
+    for actor: String in [a,b]:
+        var activity: Dictionary=camps[roster[actor].location].people[actor]
+        _talk_origin[actor]={"p":gathering_state.get("positions",{}).get(actor,[]).duplicate(),"a":str(activity.activity),"s":str(activity.stage),
+            "r":gathering_state.get("routes",{}).has(actor),"l":roster[actor].location}
+        if _talk_origin.size()>64: _talk_origin.erase(_talk_origin.keys().front())
+
+## 1 moved or changed what it was doing, 0 provably stayed, -1 no evidence.
+func _moved_since_origin(actor: String) -> int:
+    var origin: Dictionary=_talk_origin.get(actor,{})
+    if origin.is_empty() or origin.l!=roster[actor].location: return -1
+    var activity: Dictionary=camps[roster[actor].location].people[actor]
+    if str(activity.activity)!=origin.a or str(activity.stage)!=origin.s or gathering_state.get("routes",{}).has(actor)!=origin.r: return 1
+    var now: Array=gathering_state.get("positions",{}).get(actor,[])
+    if now.is_empty() or (origin.p as Array).is_empty(): return -1 if now.size()!=(origin.p as Array).size() else 0
+    return 1 if CampGathering.distance(now,origin.p)>WALK_AWAY_EPSILON else 0
 
 func _presence_blocked(actor: String) -> bool:
     if roster[actor].status!="active": return true
@@ -1540,7 +1581,7 @@ func _invitations_tick() -> void:
         var busy: bool=camp.conversations.has(human) or camp.conversations.values().has(human) or _live.has(human) or unavailable.has(human) or not _practical_safe(human)
         if int(row.day)!=day() or busy or not _direct_presence(row.from,human):
             # Dawn and an NPC-caused separation are not the player's put-off.
-            _answer_invitation(human,"lapse","dawn" if int(row.day)!=day() else "busy" if busy else "separated","unknown" if int(row.day)!=day() else "player" if busy else _separation_by(human,row.from))
+            _answer_invitation(human,"lapse","dawn" if int(row.day)!=day() else "busy" if busy else "separated","unknown" if int(row.day)!=day() else "player" if busy else _separation_by(human,row.from,false))
             revision+=1
             continue
         row.left=int(row.left)-1
@@ -1608,6 +1649,7 @@ func _open_invited(human: String, npc: String, row: Dictionary) -> Dictionary:
     _live[human]={"id":SocialExchange.issue(social_exchange),"partner":npc,"beats":0,"reads":0,"content":false,"source_withheld":false,"privacy":str(ConversationCatalog.INTENTS[intent].privacy),
         "opened":tick,"transcript":[{"speaker":npc,"intent":shown,"response":"engage","text":text}],"last":"","shared":"","seen":{},"span_until":-1,"span_decay":100}
     _closed.erase(human)
+    _mark_origin(human,npc)
     var live: Dictionary=_live[human]
     # SPEC 3.1/CC7: the NPC's request is open until the player takes a beat.
     if row.m=="practical": live["request"]=str(row.s)
@@ -1711,7 +1753,10 @@ func _answer_request(human: String, npc: String, answer: String, live: Dictionar
         for actor: String in [npc,human]:
             var accepted: Array=tribal_dynamics.accepted.get(actor,[day(),0])
             if accepted[0]==day() and accepted[1]>=2: capped=true
-        if capped or int(tribal_dynamics.issued)>=SocialState.LIMIT or TribalDynamics.busy(tribal_dynamics,npc,tick) or TribalDynamics.busy(tribal_dynamics,human,tick) or not _practical_safe(npc) or not _practical_safe(human) or int(tribal_dynamics.attempts.get(key,{}).get("day",0))==day():
+        if capped or int(tribal_dynamics.issued)>=SocialState.LIMIT or TribalDynamics.busy(tribal_dynamics,npc,tick) or TribalDynamics.busy(tribal_dynamics,human,tick) or not _practical_safe(npc) or not _practical_safe(human) or int(tribal_dynamics.attempts.get(key,{}).get("day",0))==day() \
+                or not _feasible_now(human,category):
+            # Revalidated like the 5D request path: an obsolete or infeasible ask
+            # (the need is gone, no useful work) resolves naturally, no agreement.
             outcome="unable"
         else:
             tribal_dynamics.attempts[key]={"tick":tick,"day":day(),"response":"accepted"}
