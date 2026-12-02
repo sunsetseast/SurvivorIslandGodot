@@ -45,6 +45,19 @@ Base: `main` 8568992c1d1d90ea0c67ddda02530bfac0bb38ef (Phase 5D merged as #25, n
 
   New saved records (`intentions`, `recent`, `invitations`) and two topics (`_rebuff`, `_deferred`) raise the v9 bound to 3,157,696 (headroom 92,304 under 3,250,000).
 
+- **Gap close-out** (owner-approved, Dec 2, 2026): engine work done; **the phase is not complete**. It covers:
+  - AS15 continuity: an NPC may come back to a question the player asked on an earlier day (`_invite_callback`), chosen only from that NPC's own history rows; keyed and deterministic. The invitation saves a `c` id that is checked on load.
+  - `bond`/`share_news`: design findings (a)–(e) were checked. Adopted:
+    - in ConversationTuning: BOND_AFFINITY 520, NEWS_TRUST 503, a social-need floor (aff ≥ 500, trust ≥ 401), loneliness (50/day, cap 150), and yesterday's notable news;
+    - the CM10 repeat fix (repeats 207 → 0);
+    - a varied report fixture.
+  - NPC→human practical requests (`practical` motive, `_invite_practical`): these use the same three-answer card. Ignoring a request costs a small walk-out (-2 affinity). No new answer options, because the SPEC defines none.
+  - No approaches to a swimming or diving player: a transient `unavailable` signal comes from camp `_physics_process` through `LocalGameSession.observe_player_unavailable`.
+  - Performance: one memory pass per evaluation, a per-tick memo, an early out, 16-tick presence checks, and one NPC↔NPC exchange per tick.
+  - UI contract gaps: `session.clock_modes()`, `invitation_closed.reason`, `offer_invitation_for_test`, and the note that Held is host-side.
+
+  The saved invitation gains `c`. The v9 worst case is **3,160,305** (headroom 89,695). Evidence is in root VALIDATION.md, "Phase 5E gap close-out".
+
 ## Regression baseline
 
 Existing suites keep their exact counts (ACCEPTANCE.md §7; root VALIDATION.md "Phase 5E baseline"). Owner iPhone acceptance is **OUTSTANDING for 5A, 5B.1, 5B.2, 5B.3, 5C, 5D and 5E** (OD14).
@@ -62,9 +75,15 @@ Existing suites keep their exact counts (ACCEPTANCE.md §7; root VALIDATION.md "
 - All M3 gates pass, plus explicit owner authorization (OD4).
 - A v9 save in a slot loads as v9 in normal play: decide whether normal play refuses, quarantines or plays such a save.
 - Dedicated-server restore default version: `server/main.gd` calls `SeasonSimulation.restore(saved.season)` with the default target 7; set it explicitly before any v9 server path.
-- The v9 worst case is re-measured at each milestone. It must stay at or below 3,250,000, and records are tightened first if not; the cap is never raised without the owner. Measured: 3,125,488 after M1 and M2; **3,157,696 after M3** (adds the initiative records and two topics).
+- The v9 worst case is re-measured at each milestone. It must stay at or below 3,250,000, and records are tightened first if not; the cap is never raised without the owner. Measured: 3,125,488 after M1 and M2; 3,157,696 after M3; **3,160,305 after the close-out** (invitation `c`).
 - iPhone Safari capacity for six v9 generations (OD14).
-- M3 owner/design calls still open: the provisional social-need variant of the `bond` motive, the practical NPC→human approach (not built in M3), and the cadence in physical play (measured only in abstract simulation; see VALIDATION.md).
+- Open after the close-out (see VALIDATION.md):
+  - Mean tick and spikes miss the +10% budget in the paired idle-human profile: +13–20%, and about 2× the >5 ms spikes. The report harness shows +7.1%.
+  - Cadence in physical play is unverified.
+  - Practical requests have no explicit yes/no answers and create no 5D agreement for a human helper.
+  - A "left" walk-out can't tell who walked away.
+  - The `_invite_callback` and `_invite_practical` lines are PROVISIONAL (design).
+  - Six-generation browser storage on desktop Chromium and iPhone Safari is unmeasured.
 
 ## Noted follow-ups
 

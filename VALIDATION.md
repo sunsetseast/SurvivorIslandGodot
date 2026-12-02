@@ -191,3 +191,46 @@ Open items:
 - Six-generation desktop Chromium storage evidence and iPhone Safari capacity stay OUTSTANDING.
 
 Desktop/headless only. Not deployed; v9 not activated.
+
+## Phase 5E gap close-out (2026-12-02, branch `phase5e-spec`)
+Owner-approved close-out of the M3 gaps on the v9 test pathway. Normal play stays v8 (OD4). **The phase is not complete; owner iPhone acceptance is OUTSTANDING.**
+
+| Item | Outcome |
+|---|---|
+| AS15 continuity | Built. An NPC may come back to a question the player asked it on an earlier day (`_invite_callback`, opener = the recalled intent). The row is chosen only from that NPC's own history, by keyed signature. The invitation saves `c` and is validated on load. |
+| `bond` / `share_news` | Design findings (a)–(e) were checked. (d), the CM10 repeat bug, was real and is fixed. Adopted in ConversationTuning: BOND_AFFINITY 520, NEWS_TRUST 503, a social-need floor (aff ≥ 500, trust ≥ 401), loneliness 50/day (cap 150), and yesterday's notable news (kind ≥ 2). The report fixture is now varied (keyed ±0..3 attribute pairs). |
+| Practical requests | `practical` motive, using the three-answer card (`_invite_practical`, `live.request`). If a request is left unanswered, CC7 applies a walk-out of [-2,0,0,0]. No new answer options, because the SPEC defines none. |
+| Unavailable players | A swimming or diving player is never approached and pending cards lapse (`busy`). The transient signal comes from camp `_physics_process` through `LocalGameSession.observe_player_unavailable`. |
+| Storage | No code change was needed. The v9 worst case is **3,160,305** against the 3,250,000 cap (headroom 89,695). The max-shape save is 687,341 bytes; 3 slots × 2 generations = 4,124,088. Integrity checks pass. No significant memories were dropped. |
+| Performance | One memory pass per evaluation, a per-tick memo, an early out, 16-tick presence checks, and one NPC↔NPC exchange per tick. **The targets are missed** (see below). |
+| UI contract gaps | `session.clock_modes()`, `invitation_closed.reason` (`answered`/`timeout`/`separated`/`busy`/`dawn`), `sim.offer_invitation_for_test()`, and a UI_CONTRACT note that Held freezes in host ticking, not in `advance()`. |
+
+Six-seed report (same harness as M3):
+- **Approaches to the human per full day:** 3,2,5,3,3,4,4,2,3,5,1,7,3,3,4,4,4,8. The mean is **3.78**; 11 of 18 days are inside 3–4, 3 below and 4 above.
+- **Human-directed motives:** get_acquainted 61, practical 12, bond 2.
+- **NPC↔NPC motives:** get_acquainted 379, bond 209, practical 102, share_news 77, gratitude 38. `share_news` never targeted the human in these runs.
+- **CM10:** repeats **0 of 207** (was 38 of 301).
+- **NI13:** 154 exchanges with the human present vs 146 with the human absent.
+- **Performance:**
+  - Mean tick in the report harness: v8 3773.5 vs v9 4040.4 µs (summed over six runs), **+7.1 %**.
+  - Paired idle-human profile (same method as M3): **+13–20 %** (noise about ±5 %).
+  - >5 ms ticks: v8 142 vs v9 **303** (about 2× in the paired profile too). The worst tick is up to 33 ms; spikes come mostly from boundary initiative work.
+  - **The ≤ +10 % and no-new-spikes targets are not met.**
+- Deliveries stay roughly equal between v8 and v9.
+
+Full pinned simulation command:
+- Every baseline count is unchanged: living 186, water 2351, gathering 13055, harvesting 245, social 122, events 66, continuation 84, followup 18, tribal dynamics 44, encounters 20, integration 78, cooperation 29, storage 12. Foundation, compatibility and opening: 0 failures.
+- Exchange suites, all 0 failures: state 165, resolver 66, privacy 81, storage 56, engine 52, initiative 105, report 26. `conversation_ui_test` prints PASS.
+- **The command exits 1.** The UI-owned `conversation_ui_test` leaks a Control (`ERROR: 1 resources still in use at exit`), and the CI log grep catches it. The same failure appears in CI since 55aa047. It is left for the UI owner.
+
+Open issues:
+- Performance and spike targets are missed (above).
+- Cadence in physical play is unverified.
+- Practical requests have no explicit yes/no intents (none in the SPEC). Helping creates no 5D agreement, because 5D agreements require an AI helper.
+- A "left" close can't tell who walked away, so the walk-out cost is applied only when the request had no answer.
+- The swim signal is a transient host input, like the observer. It is not saved.
+- The `_invite_callback` and `_invite_practical` lines are PROVISIONAL and await design.
+- The `conversation_ui_test` leak fails CI.
+- Six-generation desktop Chromium storage evidence was not run (no browser here). iPhone Safari capacity stays OUTSTANDING.
+
+Desktop/headless only. Not deployed; v9 not activated.
