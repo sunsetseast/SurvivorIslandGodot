@@ -76,6 +76,10 @@ func run() -> void:
     helper.position = point + Vector3(.8, .1, 0)
     await frames(3)
     check(not panel.is_open(), "panel starts hidden")
+    camp.hud.refresh()
+    var drink_was_offered := camp.hud.drink_button.visible
+    var sip_was_offered := camp.hud.sip_button.visible
+    check(drink_was_offered, "Fill my canteen is offered at the spring before talking")
     check(camp.begin_talk(), "begin_talk opens a v9 conversation")
     await frames(2)
     check(is_instance_valid(camp.partner), "camp has a partner")
@@ -87,11 +91,17 @@ func run() -> void:
     check(panel.choices.visible_labels().size() >= 1 and panel.choices.visible_labels().size() <= 4, "1-4 choice rows from the real view")
     var view := camp.conversation_view()
     check(view.get("active", false) and view.has("choices") and not view.has("invitation"), "real view carries choices")
+    check(view.get("transcript", []) is Array and (view.transcript as Array).size() >= 1, "the view opens with a transcript row")
+    var opener: Dictionary = view.transcript[0]
+    check(str(opener.get("intent", "")) in ["_greet", "_recall"] and not str(opener.get("text", "")).is_empty(), "opening row is a partner greet or recall with text")
+    var shown := panel.transcript.visible_texts()
+    check(shown.size() >= 1 and shown[0] == str(opener.text), "the panel shows the opening line: %s" % [shown])
     for choice: Dictionary in view.choices:
         check(not choice.get("label", "").is_empty(), "choice has a label")
     check(panel.speaker_label.text == helper.display_name, "speaker name resolved through the public roster")
     camp.hud.refresh()
     check(camp.hud.nearby_button.visible == false and not camp.hud.run_button.visible, "dock-overlapped HUD buttons hide while talking")
+    check(not camp.hud.gather_button.visible and not camp.hud.place_button.visible and not camp.hud.rest_button.visible and not camp.hud.drink_button.visible and not camp.hud.tribe_water_button.visible and not camp.hud.sip_button.visible and not camp.hud.fruit_button.visible and not camp.hud.eat_button.visible, "gather, rest, drink and other refused practical actions hide while talking")
 
     # Geometry at the real HUD: clear of the stick claim zone.
     var viewport := root.get_visible_rect().size
@@ -125,21 +135,29 @@ func run() -> void:
     check(camp.hud.touch.move_finger == 9, "the stick claims a finger in its zone while the panel is open")
     touch(9, stick, false)
 
-    # One beat through the panel, using a real row.
+    # One beat through the panel. The earlier "step 0 -> 2, committed_first_tap=false"
+    # log was a test bug: activate() submits an act, the controller refreshes the
+    # new beat (which clears `committed`), and a second activate then fired a
+    # second act. The engine increments `step` (`live.beats`) by one per talk.act;
+    # opening is step 0. Count acts on the panel signal, and tap once.
+    var acts: Array = []
+    panel.act_requested.connect(func(intent: String, ref: String) -> void: acts.append([intent, ref]))
     panel.arm(Time.get_ticks_msec() - 1000)
     var transcript_before := panel.transcript.visible_texts().size()
     var step_before := int(camp.conversation_view().step)
-    panel.choices.activate(0)
-    var picked := panel.choices.committed
-    if not picked:
-        # The first row opened a drill-in; take its first subject.
-        panel.choices.activate(0)
+    var subjectless := -1
+    for i in panel.choices._actions.size():
+        var action: Dictionary = panel.choices._actions[i]
+        if action.get("kind", "") == "entry" and (action.choice.get("subjects", []) as Array).is_empty():
+            subjectless = i
+            break
+    check(subjectless >= 0, "opening list has a subject-less choice to submit in one tap")
+    panel.choices.activate(subjectless)
     await frames(2)
     var after := camp.conversation_view()
-    print("beat: step ", step_before, " -> ", after.get("step"), " transcript rows ", (after.get("transcript", []) as Array).size(), " committed_first_tap=", picked)
-    check(int(after.get("step", step_before)) > step_before or not after.get("active", false), "one act advanced the beat")
-    check((after.get("transcript", []) as Array).size() > 0 and not panel.transcript.last_line().is_empty(), "the panel shows the partner's reply text")
-    check(panel.transcript.visible_texts().size() >= transcript_before, "transcript updated")
+    check(acts.size() == 1, "one tap commits exactly one act: %s" % [acts])
+    check(int(after.get("step", -1)) == step_before + 1, "one act advances step by 1 (%s -> %s)" % [step_before, after.get("step")])
+    check((after.get("transcript", []) as Array).size() > transcript_before and not panel.transcript.last_line().is_empty(), "the panel appends the partner's reply")
     check(closes.is_empty(), "no close from an ordinary beat")
 
     # Clock mode through the panel reaches the session.
@@ -165,7 +183,6 @@ func run() -> void:
     panel.close_button.pressed.emit()
     await frames(2)
     check(closes.size() == 1, "exactly one close for the walk-away: %s" % [closes])
-    print("walk-away close status: ", closes, " banner: ", panel.banner.word.text)
     check(closes == ["left"], "walk-away reports status left")
 
     # End path: reopen, press End, one more close.
@@ -180,7 +197,9 @@ func run() -> void:
     await frames(2)
     check(not panel.is_open() and closes.size() == 2 and closes[1] == "ended", "End closes once with 'ended': %s" % [closes])
     check(not camp.player.locked and camp.partner == null, "no lock after End")
+    camp.hud.refresh()
     check(camp.hud.run_button.visible or camp.player.swimming(), "HUD buttons return after the close")
+    check((not drink_was_offered or camp.hud.drink_button.visible) and (not sip_was_offered or camp.hud.sip_button.visible), "drink and sip return after the conversation ends")
     camp.end_talk()
     await frames(2)
     check(closes.size() == 2, "a stray end_talk after the close adds no second close")

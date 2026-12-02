@@ -201,22 +201,23 @@ func _button(value: String, action: Callable) -> Button:
 
 func refresh() -> void:
     if conversation != null: conversation.refresh() # engineering hookup (UI_CONTRACT §1)
+    var docked := _conversation_docked()
     var view := camp.session.view("tonsai")
     if view.get("marooning_season", false):
         banner.text = "DAY %d — CAMP PHASE" % int(view.day)
     var condition: Dictionary = view.get("condition", {})
     var living := not condition.is_empty()
     var context: Dictionary = camp.gathering.context() if camp.gathering != null else {}
-    gather_button.visible = not context.is_empty() and not dialog.visible
+    gather_button.visible = not context.is_empty() and not dialog.visible and not docked
     gather_button.text = str(context.get("label", ""))
     gather_button.disabled = context.get("operation","")==""
-    place_button.visible = not context.is_empty() and (context.get("operation") in ["insert", "deposit", "unload"] or camp.gathering.projection.get("tools",{}).has(camp.gathering.held(view.controlled))) and not dialog.visible and not camp.gathering.held(view.controlled).is_empty()
+    place_button.visible = not context.is_empty() and (context.get("operation") in ["insert", "deposit", "unload"] or camp.gathering.projection.get("tools",{}).has(camp.gathering.held(view.controlled))) and not dialog.visible and not docked and not camp.gathering.held(view.controlled).is_empty()
 
     condition_button.visible = living and not dialog.visible
-    rest_button.visible = living and not dialog.visible and camp.player.position.distance_to(camp.destinations[&"shelter"]) <= SeasonSimulation.REACH
-    drink_button.visible = living and not dialog.visible and camp.player.position.distance_to(camp.destinations[&"spring"]) <= SeasonSimulation.REACH
+    rest_button.visible = living and not dialog.visible and not docked and camp.player.position.distance_to(camp.destinations[&"shelter"]) <= SeasonSimulation.REACH
+    drink_button.visible = living and not dialog.visible and not docked and camp.player.position.distance_to(camp.destinations[&"spring"]) <= SeasonSimulation.REACH
     tribe_water_button.visible = drink_button.visible
-    sip_button.visible = living and int(view.get("canteen_ml", -1)) >= 0 and not dialog.visible
+    sip_button.visible = living and int(view.get("canteen_ml", -1)) >= 0 and not dialog.visible and not docked
     sip_button.disabled = camp.player.swimming() or camp.player.locked or camp.player.dive_requested or int(view.get("canteen_ml", 0)) == 0 or int(condition.get("hydration", 0)) >= LivingCampRules.MAXIMUM
     fruit_button.visible = rest_button.visible
     action_message.visible = living and not dialog.visible
@@ -256,7 +257,6 @@ func refresh() -> void:
     nearby_actor = person.contestant if is_instance_valid(person) else &""
     run_button.text = "Carrying" if camp.player.carry_blocks_sprint else "Run" if camp.player.run_toggled else "Walk"
     run_button.disabled = camp.player.carry_blocks_sprint
-    var docked := _conversation_docked()
     run_button.visible = not camp.player.swimming() and not dialog.visible and not docked
     dive_button.visible = not dialog.visible and not docked and (camp.player.can_dive() or camp.player.dive_requested)
     dive_button.text = "Surface" if camp.player.dive_requested else "Dive"
@@ -264,7 +264,7 @@ func refresh() -> void:
     if nearby_button.visible:
         nearby_button.text = "Talk to " + person.display_name
 
-## v9: the conversation dock sits over the bottom-right buttons, so they hide while it is open.
+## v9: hide actions the simulation refuses while talking (UI_CONTRACT §3.2), and the bottom-right buttons that sit under the dock.
 func _conversation_docked() -> bool:
     return conversation_panel != null and conversation_panel.is_open()
 
