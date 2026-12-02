@@ -312,3 +312,18 @@ Six-seed report after the fixes:
 - **Limitation:** a v9 season starts only through the marooning opening, which needs the private cast catalog. CI never includes it, so this artifact cannot start a v9 season; the only season reachable in it is the legacy technical one. An owner v9 build must be made from the private stage.
 
 **Private preview host.** The owner-private Site (`*.peachybeetle18.chatgpt.site`) is access-controlled: anonymous requests return 401 (Cloudflare). Its recorded policy is sole owner, with no editors, groups or external visitors. GitHub Actions artifacts are not owner-only, because the repository is public. Nothing was published.
+
+## Phase 5E: private-cast `tribal_ui_test` expiry (2026-12-02, branch `phase5e-spec`)
+**Classification: invalid test assumption.** The trigger is a personality edge case, and it is **not a 5E regression**.
+
+- **What fails:** in a private-cast validation, `tests/tribal_ui_test.gd` (v8) twice saw the helper's water agreement expire before it completed. The helper is whichever partner is nearest, so who it is depends on the cast.
+- **Why:** the chooser gives an accepted agreement only a soft +0.20 bias (5D SPEC: no forced route; expiry is legitimate and costs nothing). The test forces work = 1.0 and hydration 60. The automatic canteen drink then lifts hydration to 72, which puts spring at about 1.14 + U(0, .3). A top firemaker scores fire at about 1.16 + U(0, .3), picks fire first (80+ ticks), and misses the 240-tick deadline.
+- **Reproduction:** run with synthetic ratings and no private assets (`notes/tools/tribal_ui_repro.gd`). The sweep covered firemaking/focus/dexterity × connections/likeability ∈ {1, 5, 10}, seeds 42/7/99 and two roster positions. **18 of 162 cases expired**, all with firemaking 10. The 5D baseline 8568992 gives the same 18 of 162, so this is not 5E; 5E changes to steering, feasibility, request answers and Held are all gated to v9.
+- **Correction (tests only):** the test now applies a worst-case chooser personality (`OpeningFixture.CHOOSER_EDGE`) to the helper. It then gives the helper neutral fire, social and ability (`OpeningFixture.neutral_choice_profile`), just as it already sets work and conditions. Assertions, timeouts, deadlines and simulation code are unchanged.
+- **After the fix:** the sweep gives 0 of 162 unfulfilled. `tribal_cooperation_test` goes from 29 to 32 checks: an edge helper picks fire and its agreement expires with no social penalty, while a neutralized helper fulfils it by the deadline.
+- **Remaining uncertainty:** with the real cast, three other NPCs could fill spring capacity (3) during the window. That was not observed with synthetic ratings. Only a private-cast run can settle it, using these sanitized diagnostics:
+  - each tick from talk end to the deadline: helper activity, stage, deadline and `last_activity`;
+  - spring reservation count;
+  - the helper's numeric fire, social, work and ability profile, hydration, energy and canteen;
+  - agreement `deadline` and `status`;
+  - helper position, navigation target and distance to the spring.
