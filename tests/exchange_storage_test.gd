@@ -96,7 +96,7 @@ func max_exchange(roster: Dictionary, tick: int, day: int) -> Dictionary:
         else:
             var npc: String=tribe.filter(func(id: String) -> bool: return roster[id].controller=="ai")[0]
             next+=1
-            s.invitations[owner]={"tok":next,"from":npc,"m":motive,"ev":"e".repeat(24),"s":"s".repeat(24),"at":tick,"left":ConversationTuning.INVITATION_LAPSE_TICKS,"line":"l".repeat(24),"day":day}
+            s.invitations[owner]={"tok":next,"from":npc,"m":motive,"ev":"e".repeat(24),"s":"s".repeat(24),"at":tick,"left":ConversationTuning.INVITATION_LAPSE_TICKS,"line":"l".repeat(24),"day":day,"c":SocialExchange.LIMIT-1}
         s.recent[owner]=[]
         for i in ConversationTuning.RECENT:
             next+=1

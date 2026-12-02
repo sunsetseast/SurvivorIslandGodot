@@ -16,7 +16,7 @@ const REJECTIONS := ["later", "lapse", "retry_later", "brush_off"]
 const STAGES := ["seek", "later", "invited"]
 const INTENTION_FIELDS := 9
 const RECENT_FIELDS := 8
-const INVITATION_FIELDS := 9
+const INVITATION_FIELDS := 10
 
 ## Phase-supplied activity level in percent (NI14). A transient test override
 ## may select another profile; it is never saved.
@@ -198,9 +198,19 @@ static func valid_recent(row: Variant, owner: String, roster: Dictionary, issued
     if not ConversationTuning.MOTIVES.has(row.get("m")) or row.get("a") not in OUTCOMES or row.get("ev") is not String or row.ev.length()>24: return false
     return GameStateData.integer(row.get("id"),1,issued) and GameStateData.integer(row.get("tick"),0,tick) and GameStateData.integer(row.get("day"),1,day) and GameStateData.integer(row.get("sig"),0,6)
 
+## AS15 continuity: the earlier-day exchange this NPC itself remembers in which
+## `target` asked it something (its own history only; both were present). The
+## most significant, then most recent, wins. 0 when there is nothing to recall.
+static func callback(sim: SeasonSimulation, npc: String, target: String) -> int:
+    var best := {}
+    for row: Dictionary in sim.social_exchange.history[npc]:
+        if row.with!=target or row.speaker!=target or int(row.day)>=sim.day() or not ConversationLines.OPTION_LABELS.has(row.intent): continue
+        if best.is_empty() or int(row.sig)>int(best.sig) or int(row.sig)==int(best.sig) and int(row.id)>int(best.id): best=row
+    return int(best.get("id",0))
+
 static func valid_invitation(row: Variant, owner: String, roster: Dictionary, issued: int, tick: int, day: int) -> bool:
     if row is not Dictionary or row.size()!=INVITATION_FIELDS or roster.get(owner,{}).get("controller")!="human": return false
     if not SocialExchange._same_tribe(roster,owner,row.get("from")) or roster[row.from].controller!="ai": return false
     if not ConversationTuning.MOTIVES.has(row.get("m")) or row.get("ev") is not String or row.ev.length()>24 or row.get("s") is not String or row.s.length()>24: return false
-    if row.get("line") is not String or row.line.length()>24: return false
+    if row.get("line") is not String or row.line.length()>24 or not GameStateData.integer(row.get("c"),0,issued): return false
     return GameStateData.integer(row.get("tok"),1,issued) and GameStateData.integer(row.get("at"),0,tick) and GameStateData.integer(row.get("left"),0,ConversationTuning.INVITATION_LAPSE_TICKS) and GameStateData.integer(row.get("day"),1,day)

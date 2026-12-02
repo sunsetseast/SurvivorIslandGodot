@@ -1362,11 +1362,12 @@ func _intention_try(npc: String) -> bool:
     var target: String=row.to
     if not SocialInitiative.available(self,npc) or not SocialInitiative.available(self,target) or not _direct_presence(npc,target): return false
     if roster[target].controller=="human":
-        var family: String="_invite_"+str(row.m)
+        var recalled := SocialInitiative.callback(self,npc,target)
+        var family: String="_invite_callback" if recalled>0 else "_invite_"+str(row.m)
         var view := knowledge_view(npc,target,"check_in","",{"privacy":"open","beats":0,"reads":0,"source_withheld":false})
         var line := ConversationTemplates.pick(family,"engage",SocialExchange.style(view.ratings),SocialExchange.band(view),SocialExchange.roll(str(rng.seed),npc+":"+target+":"+str(tick)+":invite"))
         social_exchange.invitations[target]={"tok":SocialExchange.issue(social_exchange),"from":npc,"m":row.m,"ev":row.ev,"s":row.s,"at":tick,
-            "left":ConversationTuning.INVITATION_LAPSE_TICKS,"line":"" if line.is_empty() else str(line.set)+":"+str(line.variant),"day":day()}
+            "left":ConversationTuning.INVITATION_LAPSE_TICKS,"line":"" if line.is_empty() else str(line.set)+":"+str(line.variant),"day":day(),"c":recalled}
         _invite_closed.erase(target)
         # The NPC has walked up and waits for the answer instead of wandering off.
         var mine: Dictionary=camps[roster[npc].location].people[npc]
@@ -1481,8 +1482,10 @@ func _open_invited(human: String, npc: String, row: Dictionary) -> Dictionary:
     camp.conversations[human]=npc
     var intent: String=ConversationTuning.MOTIVES[row.m].intent
     var text := _invite_text(human,row)
+    # AS15: a callback opener continues the earlier topic, so its follow-ups are offered.
+    var shown: String=str(_callback_row(row).get("intent",intent))
     _live[human]={"id":SocialExchange.issue(social_exchange),"partner":npc,"beats":0,"reads":0,"content":false,"source_withheld":false,"privacy":str(ConversationCatalog.INTENTS[intent].privacy),
-        "opened":tick,"transcript":[{"speaker":npc,"intent":intent,"response":"engage","text":text}],"last":"","shared":"","seen":{},"span_until":-1,"span_decay":100}
+        "opened":tick,"transcript":[{"speaker":npc,"intent":shown,"response":"engage","text":text}],"last":"","shared":"","seen":{},"span_until":-1,"span_decay":100}
     _closed.erase(human)
     var live: Dictionary=_live[human]
     var catalog_row: Dictionary=ConversationCatalog.INTENTS[intent]
@@ -1514,7 +1517,17 @@ func _invite_text(_human: String, row: Dictionary) -> String:
     var params := {"condition":_condition_word(row.from)}
     for m: Dictionary in social_state.owners[row.from].memories:
         if str(m.id)==str(row.s) and roster.has(m.subject): params["subject"]=roster[m.subject].name
-    return ConversationTemplates.render({"intent":"_invite_"+str(row.m),"response":"engage","set":parts[0],"variant":int(parts[1])},params)
+    var earlier := _callback_row(row)
+    if not earlier.is_empty():
+        params["topic"]=str(ConversationLines.OPTION_LABELS[earlier.intent]).replace("{subject}",roster[earlier.about].name if roster.has(earlier.about) else "that")
+    return ConversationTemplates.render({"intent":"_invite_callback" if int(row.get("c",0))>0 else "_invite_"+str(row.m),"response":"engage","set":parts[0],"variant":int(parts[1])},params)
+
+## The NPC's own history row an invitation calls back to (AS15), or {}.
+func _callback_row(row: Dictionary) -> Dictionary:
+    if int(row.get("c",0))<=0: return {}
+    for earlier: Dictionary in social_exchange.history[row.from]:
+        if int(earlier.id)==int(row.c): return earlier
+    return {}
 
 ## Relationship chip (UI_CONTRACT §5): the player's own facts only.
 func _familiarity(owner: String, other: String) -> String:

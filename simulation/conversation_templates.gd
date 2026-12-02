@@ -18,7 +18,7 @@ const SLOT_FALLBACK := {"subject":"them", "other":"someone", "source":"someone",
 const SPECIAL := ["_greet", "_wrap", "_wrap_need", "_repeat", "_recall", "_span_end", "_source_relayed"]
 ## M3 approach openers (SPEC §5.1): what an NPC says when it walks up, one
 ## family per motive, keyed like any family. The approach card shows this line.
-const INVITE := ["_invite_get_acquainted", "_invite_bond", "_invite_gratitude", "_invite_share_news"]
+const INVITE := ["_invite_get_acquainted", "_invite_bond", "_invite_gratitude", "_invite_share_news", "_invite_callback"]
 ## Engine fallbacks for INVITE families until design supplies them in
 ## ConversationLines.LINES (which then wins). Provisional, neutral, identity-free.
 const PROVISIONAL := {
@@ -26,10 +26,11 @@ const PROVISIONAL := {
     "_invite_bond": {"engage": {"default": ["Hey, you. Got a minute to catch up?", "Come sit with me a second?"]}},
     "_invite_gratitude": {"engage": {"default": ["Hey, got a second? I wanted to thank you for earlier.", "Can I grab you for a moment? I owe you a thank-you."]}},
     "_invite_share_news": {"engage": {"default": ["Got a minute? I saw something earlier about {subject}.", "Can I tell you something quietly? It's about {subject}."]}},
+    "_invite_callback": {"engage": {"default": ["You asked me: {topic} I've thought it over. Got a minute?", "Remember asking me: {topic} I have more to say now."]}},
 }
 ## Slots each special family may use (player intents may use any slot).
 const SPECIAL_SLOTS := {"_greet":["{condition}"], "_wrap":[], "_wrap_need":["{condition}"], "_repeat":[], "_recall":["{topic}"], "_span_end":["{condition}"], "_source_relayed":["{source}", "{subject}"],
-    "_invite_get_acquainted":["{condition}"], "_invite_bond":["{condition}"], "_invite_gratitude":["{condition}"], "_invite_share_news":["{condition}", "{subject}"]}
+    "_invite_get_acquainted":["{condition}"], "_invite_bond":["{condition}"], "_invite_gratitude":["{condition}"], "_invite_share_news":["{condition}", "{subject}"], "_invite_callback":["{condition}", "{topic}"]}
 ## Slots each player intent may use (TEMPLATE_CONTRACT §3). {condition} is the
 ## speaker's own visible state and is allowed everywhere.
 const INTENT_SLOTS := {"{need}":["what_needs_doing", "practical_request"], "{role}":["read_person:helping"], "{mood}":["camp_mood"], "{other}":["read_person:close_with"], "{level}":["read_person:trust"]}

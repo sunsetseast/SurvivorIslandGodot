@@ -250,6 +250,31 @@ func _initialize() -> void:
     check(npcs.social_exchange.sightings[me(npcs)].size()>=sightings,"BY6: a human bystander may note that it happened")
     check(SocialExchange.valid(npcs.social_exchange,npcs.roster,npcs.tick,npcs.day()),"the exchange block stays valid")
 
+    # ---- AS15: a later approach calls back to what the player asked yesterday.
+    var cont := make()
+    var cp := me(cont)
+    var cn: Array=mates(cont)
+    var friend: String=cn[0]
+    send(cont,{"kind":"talk.begin","target":friend})
+    var cv := cont.conversation_view(cont.player_id)
+    send(cont,{"kind":"talk.act","target":friend,"exchange":cv.exchange,"step":cv.step,"intent":"get_to_know","subject":""})
+    send(cont,{"kind":"talk.end","target":friend})
+    check(SocialInitiative.callback(cont,friend,cp)==0,"AS15: nothing is recalled the same day")
+    while cont.day()<2: cont.advance(cont.roster[cp].location)
+    for id: String in [cp,friend]:
+        cont.conditions[id].hydration=90*LivingCampRules.SCALE
+        cont.conditions[id].energy=90*LivingCampRules.SCALE
+    check(SocialInitiative.callback(cont,friend,cp)>0,"AS15: the NPC remembers what the player asked yesterday")
+    check(SocialInitiative.callback(cont,cn[1],cp)==0,"AS15: an NPC who was not there has nothing to recall (own memories only)")
+    var back := invite(cont,friend,"bond")
+    var topic: String=str(ConversationLines.OPTION_LABELS.get_to_know)
+    check(not back.is_empty() and str(back.label).contains(topic),"AS15: the approach opener names the earlier topic")
+    check(JSON.stringify(reload(cont).conversation_view(cont.player_id).invitation)==JSON.stringify(cont.conversation_view(cont.player_id).invitation),"AS15: the callback survives save and load")
+    answer(cont,friend,"accept")
+    var opened := cont.conversation_view(cont.player_id)
+    check(opened.active and opened.transcript[0].intent=="get_to_know" and opened.transcript[0].text==back.label,"AS15: the accepted conversation opens on the earlier topic")
+    check(opened.choices.any(func(ch: Dictionary) -> bool: return ch.follow_up),"AS15: natural follow-ups to the earlier topic are offered")
+
     # ---- Determinism with initiative running: continuous vs reloaded.
     var live := make("")
     advance(live,700)
