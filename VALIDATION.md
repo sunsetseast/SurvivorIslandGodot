@@ -270,6 +270,9 @@ Six-seed report:
 
 Full pinned simulation command (**exit 0**): living 186, water 2351, gathering 13055, harvesting 245, social 122, events 66, continuation 84, followup 18, tribal dynamics 44, encounters 20, integration 78, cooperation 29, storage 12; foundation, compatibility and opening 0 failures. Exchange: state 173, resolver 66, privacy 81, storage 67, engine 52, initiative 146, report 26, all 0 failures; `conversation_ui_test` PASS. `conversation_camp_test` runs in `ci/build-tonsai.sh` (CI).
 
+**Final integrated CI** on 3bccc3b (the tree for all code, tests and workflows; later commits change only these CI-id lines), all green: Web Preview 46834604228, Character Lab 46834604268, Tonsai 46834604718. The Tonsai run needed attempt 2: attempt 1 failed only `deck_traffic_test` scenario [2,"Manual",42,4] (carrier jam 9.0 s vs ≤ 8 s). That is marooning physics untouched since 19eedb1, where the same scenario measured 3.0 s, and per-run values vary, so the job was re-run once. The CI ids for the docs-only head are in the PR #27 body.
+- Flaky: `deck_traffic_test` [2,"Manual",42,4] jam limit (CI attempt 1 above).
+
 Open issues:
 - 2-tribe seed 91 is +13.2 %; v9 >5 ms ticks are about 1.4× v8.
 - Cadence in physical play is unverified.
