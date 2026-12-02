@@ -26,6 +26,7 @@ static func topics() -> Dictionary:
     # M3 approach answers on the NPC's edge (CC7): once per pair per day.
     result["_rebuff"] = true
     result["_deferred"] = true
+    result["_walkout"] = true
     return result
 
 static func initial(roster: Dictionary, tick: int) -> Dictionary:

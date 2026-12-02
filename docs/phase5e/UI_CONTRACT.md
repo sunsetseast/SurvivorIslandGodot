@@ -162,6 +162,7 @@ All gameplay changes go through `camp.gd` methods (engineering-owned). They wrap
 | Distance cue | `camp.conversation_distance() -> float` (§3); also valid while a card is pending (distance to the inviting NPC). |
 | Relationship chip | `conversation_view().familiarity`: `new` (no first impression and no talk history with this person), `met` (a first impression or at least one exchange), `familiar` (three or more distinct exchanges in the player's own history). Only the player's own facts; never trust, affinity, bands or the partner's view of the player. |
 | Card wiring | `camp._install_conversation_ui()` creates the `ConversationApproachCard` and passes it as `controller.setup(self, session, panel, card)`. The HUD lays it out with `card.layout_in(safe, viewport size)` in `_layout()`, an engineering hookup line beside the panel's. Frozen. |
+| Callback and requests (close-out) | An accepted card may open on an earlier topic (AS15): `transcript[0].intent` is then that earlier intent and its follow-ups are offered. A `practical` approach opens with `transcript[0].intent == "practical_request"` (the NPC asks for help). There are no special answer buttons: the player answers by talking on or ending; ending or walking away before taking a beat costs the NPC's affinity a little (CC7). No UI change is required. |
 | Multiplayer | In a shared world or remote session the card works the same, but Held is not offered (TM3). |
 
 ## 6. Never (hidden-state rules, checked in review and by `exchange_privacy_test`)

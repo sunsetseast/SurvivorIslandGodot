@@ -287,6 +287,34 @@ func _initialize() -> void:
     check(opened.active and opened.transcript[0].intent=="get_to_know" and opened.transcript[0].text==back.label,"AS15: the accepted conversation opens on the earlier topic")
     check(opened.choices.any(func(ch: Dictionary) -> bool: return ch.follow_up),"AS15: natural follow-ups to the earlier topic are offered")
 
+    # ---- Practical help request to the player (SPEC 5.1 practical, CC7 walk-away).
+    var pr := make()
+    var pp := me(pr)
+    var asker := ""
+    var need := {}
+    for id: String in mates(pr):
+        need=SocialInitiative.practical_need(pr,id,pp)
+        if not need.is_empty():
+            asker=id
+            break
+    check(not asker.is_empty(),"an NPC with a 5D shortfall has a practical reason to ask the player")
+    if not asker.is_empty():
+        check(SocialInitiative.motives(pr,asker,pp,true).any(func(x: Dictionary) -> bool: return x.m=="practical"),"practical is an ordinary motive (same scorer for every target)")
+        intend(pr,asker,pp,"practical")
+        pr.social_exchange.intentions[asker].s=str(need.category)
+        pr._intention_try(asker)
+        var req: Dictionary=pr.conversation_view(pr.player_id).get("invitation",{})
+        check(not req.is_empty() and str(req.label).contains(str(need.category)),"the card asks for help with the named need")
+        var before_edge := edge(pr,asker,pp)
+        answer(pr,asker,"accept")
+        var rv := pr.conversation_view(pr.player_id)
+        check(rv.active and rv.transcript[0].intent=="practical_request","Accept opens on the NPC's request")
+        send(pr,{"kind":"talk.end","target":asker})
+        var after_edge := edge(pr,asker,pp)
+        check(int(after_edge[0])<int(before_edge[0]) and int(before_edge[0])-int(after_edge[0])<=4 and after_edge[1]==before_edge[1],"CC7: walking out on an unanswered request costs a little affinity only")
+        check(not pr.tribal_dynamics.attempts.has(asker+":"+pp+":"+str(need.category)),"CC7: the need stays unresolved, no phantom refusal")
+        check(SocialExchange.valid(pr.social_exchange,pr.roster,pr.tick,pr.day()) and SaveCodec.decode(SaveCodec.encode(pr.snapshot(),1,100)).status=="valid","the save stays valid after a practical approach")
+
     # ---- Determinism with initiative running: continuous vs reloaded.
     var live := make("")
     advance(live,700)

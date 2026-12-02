@@ -73,7 +73,14 @@ const MOTIVES := {
     "share_news": {"intent":"share_observation", "base":380, "urgent":true, "dusk":false},
     "get_acquainted": {"intent":"get_to_know", "base":300, "urgent":false, "dusk":false},
     "bond": {"intent":"check_in", "base":300, "urgent":false, "dusk":true},
+    "practical": {"intent":"practical_request", "base":380, "urgent":true, "dusk":true},
 }
+# practical (SPEC 5.1): the requester's own 5D urgency for a category (0..1) must
+# reach PRACTICAL_URGENCY and the work must be feasible for the target; score adds
+# urgency * PRACTICAL_URGENCY_WEIGHT. CC7: walking away mid-request costs WALKOUT_COST.
+const PRACTICAL_URGENCY := 0.25
+const PRACTICAL_URGENCY_WEIGHT := 200
+const WALKOUT_COST := [-2, 0, 0, 0]
 # Motive triggers (SPEC 5.1, close-out retune). SPEC's 600/550/150 sit above what
 # the daily edge caps (affinity +25, trust +15, familiarity +40 per day) allow
 # before day 4-5, so bond and share_news could never fire in a camp's first

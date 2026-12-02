@@ -309,6 +309,7 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
         "talk.end":
             if camp.conversations.get(actor) != target:
                 return _result(id, false, "invalid_conversation_action")
+            if ruleset_version>=9: _walkout(actor)
             camp.conversations.erase(actor)
             _live.erase(actor)
             if ruleset_version>=9: _closed[actor]={"with":target,"status":"ended"}
@@ -910,6 +911,7 @@ func phase_context() -> String:
     return "day1_arrival" if day()==1 else "camp_life"
 
 func _close_exchange(actor: String, camp: CampSimulation, status := "ended") -> void:
+    if status=="left": _walkout(actor)
     var partner: String=str(_live.get(actor,{}).get("partner",camp.conversations.get(actor,"")))
     camp.conversations.erase(actor)
     _live.erase(actor)
@@ -1362,7 +1364,7 @@ func _intention_try(npc: String) -> bool:
     var target: String=row.to
     if not SocialInitiative.available(self,npc) or not SocialInitiative.available(self,target) or not _direct_presence(npc,target): return false
     if roster[target].controller=="human":
-        var recalled := SocialInitiative.callback(self,npc,target)
+        var recalled := 0 if row.m=="practical" else SocialInitiative.callback(self,npc,target)
         var family: String="_invite_callback" if recalled>0 else "_invite_"+str(row.m)
         var view := knowledge_view(npc,target,"check_in","",{"privacy":"open","beats":0,"reads":0,"source_withheld":false})
         var line := ConversationTemplates.pick(family,"engage",SocialExchange.style(view.ratings),SocialExchange.band(view),SocialExchange.roll(str(rng.seed),npc+":"+target+":"+str(tick)+":invite"))
@@ -1375,7 +1377,8 @@ func _intention_try(npc: String) -> bool:
         row.st="invited"
         revision+=1
         return true
-    _npc_exchange(npc,target,row)
+    if row.m=="practical": practical_request(npc,target,str(row.s))
+    else: _npc_exchange(npc,target,row)
     SocialInitiative.note(self,npc,target,row.m,"exchange",row.ev)
     social_exchange.intentions.erase(npc)
     revision+=1
@@ -1488,6 +1491,8 @@ func _open_invited(human: String, npc: String, row: Dictionary) -> Dictionary:
         "opened":tick,"transcript":[{"speaker":npc,"intent":shown,"response":"engage","text":text}],"last":"","shared":"","seen":{},"span_until":-1,"span_decay":100}
     _closed.erase(human)
     var live: Dictionary=_live[human]
+    # SPEC 3.1/CC7: the NPC's request is open until the player takes a beat.
+    if row.m=="practical": live["request"]=str(row.s)
     var catalog_row: Dictionary=ConversationCatalog.INTENTS[intent]
     var pair: Array=catalog_row.effects.get("engage",[ConversationCatalog.Z,ConversationCatalog.Z])
     var memory := {}
@@ -1514,7 +1519,7 @@ func _open_invited(human: String, npc: String, row: Dictionary) -> Dictionary:
 func _invite_text(_human: String, row: Dictionary) -> String:
     var parts: PackedStringArray=str(row.line).split(":")
     if parts.size()!=2: return ""
-    var params := {"condition":_condition_word(row.from)}
+    var params := {"condition":_condition_word(row.from),"need":str(row.s) if row.m=="practical" else ""}
     for m: Dictionary in social_state.owners[row.from].memories:
         if str(m.id)==str(row.s) and roster.has(m.subject): params["subject"]=roster[m.subject].name
     var earlier := _callback_row(row)
@@ -1537,3 +1542,13 @@ func _familiarity(owner: String, other: String) -> String:
     if exchanges.size()>=3: return "familiar"
     if not exchanges.is_empty() or not tribal_dynamics.pairs[owner].get(other,{}).get("first",{}).is_empty(): return "met"
     return "new"
+
+## CC7: the player ends or walks away while an NPC's request is still unanswered
+## (no player beat yet): [-2,0,0,0] on the NPC's edge, once per pair per day; the
+## need stays unresolved and no refusal is recorded (no phantom 5D attempt). An
+## NPC that left its own spot is not walked out on.
+func _walkout(human: String) -> void:
+    var live: Dictionary=_live.get(human,{})
+    if str(live.get("request","")).is_empty() or int(live.beats)>0: return
+    var npc: String=live.partner
+    _remember(npc,human,5,_talk_key(str(live.id)+":walkout"),tick,day(),roster[npc].location,"participant",0,"",0,"_walkout",0,_weighted_delta(npc,ConversationTuning.WALKOUT_COST,100))

@@ -120,11 +120,27 @@ static func motives(sim: SeasonSimulation, npc: String, target: String, near: bo
         elif memory.subject!=npc and memory.subject!=target and sim.roster[memory.subject].tribe==sim.roster[npc].tribe and int(scores[1])>=ConversationTuning.NEWS_TRUST \
                 and (int(memory.day)==sim.day() or int(memory.day)==sim.day()-1 and int(memory.kind)>=ConversationTuning.NEWS_NOTABLE_KIND):
             news=memory
+    var shortfall := practical_need(sim,npc,target)
+    if not shortfall.is_empty():
+        result.append({"m":"practical","ev":"p"+str(shortfall.category)+str(sim.day()),"s":str(shortfall.category),"score":int(ConversationTuning.MOTIVES.practical.base)+roundi(float(shortfall.urgency)*ConversationTuning.PRACTICAL_URGENCY_WEIGHT)})
     if not help.is_empty():
         result.append({"m":"gratitude","ev":str(help.id),"s":str(help.id),"score":int(ConversationTuning.MOTIVES.gratitude.base)+SocialState.recency(help,sim.day())/10})
     if not news.is_empty():
         result.append({"m":"share_news","ev":str(news.id),"s":str(news.id),"score":int(ConversationTuning.MOTIVES.share_news.base)+SocialState.recency(news,sim.day())/10+roundi(honesty*100)})
     return result
+
+## practical (SPEC 5.1): the requester's own 5D urgency and public feasibility
+## for the target; not repeated with a pair+category already tried today (5D).
+static func practical_need(sim: SeasonSimulation, npc: String, target: String) -> Dictionary:
+    if sim.ruleset_version<8 or TribalDynamics.busy(sim.tribal_dynamics,npc,sim.tick) or TribalDynamics.busy(sim.tribal_dynamics,target,sim.tick): return {}
+    var best := {}
+    for category: String in TribalDynamics.CATEGORIES:
+        var urgency := sim._practical_urgency(npc,category)
+        if urgency<ConversationTuning.PRACTICAL_URGENCY or (not best.is_empty() and urgency<=float(best.urgency)): continue
+        if int(sim.tribal_dynamics.attempts.get(npc+":"+target+":"+category,{}).get("day",0))==sim.day(): continue
+        if not sim._practical_feasible(target,category): continue
+        best={"category":category,"urgency":urgency}
+    return best
 
 ## Candidate pool (SPEC §5.1, NI6): four relationship-relevant tribemates plus
 ## up to two nearby unfamiliar ones, at most six. Deterministic order.

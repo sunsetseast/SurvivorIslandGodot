@@ -59,6 +59,9 @@ Reserved rows that need lines but are not offered in 5E: `share_heard`, `play_st
 | `_invite_gratitude` | `engage` | **M3.** The opener when the NPC saw the player help them and wants to say thanks. Must not describe what the help was (the NPC's own memory picks the topic once the talk opens). `{condition}` allowed. | M3 (provisional fallback) |
 | `_invite_share_news` | `engage` | **M3.** The opener when the NPC saw something today about a third tribemate and trusts the player enough to share it. `{subject}` is that tribemate's public name. Must not say what happened (that is the conversation's first beat). `{condition}` allowed. | M3 (provisional fallback) |
 
+| `_invite_callback` | `engage` | **Close-out (AS15).** The opener when the NPC remembers something the player asked it on an earlier day. `{topic}` is that option label (as in `_recall`). Used instead of the motive family. | Close-out (provisional fallback) |
+| `_invite_practical` | `engage` | **Close-out.** The opener when the NPC asks the player for practical help. `{need}` is `water` or `materials`. Must ask, not order. | Close-out (provisional fallback) |
+
 **M3 provisional fallback.** Engineering ships two neutral `default` lines per `_invite_*` family in `ConversationTemplates.PROVISIONAL` so the card is never empty. As soon as `ConversationLines.LINES` has a key for a family, design's lines replace the fallback entirely for that family (no merging). The validator checks design's lines and the fallback the same way.
 
 **CM10 anti-repeat (M3).** When the engine would give a listener the same line (same `set:variant`) that the same speaker used to them last time for the same intent, it moves to the next variant in the list. A list with one line therefore always repeats; two or more lines per frequent pair avoid it. The six-seed report counts repeats that remain.
