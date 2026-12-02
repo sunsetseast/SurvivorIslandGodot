@@ -260,7 +260,18 @@ static func valid(s: Variant, roster: Dictionary, tick: int, day: int) -> bool:
         for i in 4:
             if not GameStateData.integer(b.hearsay[i], 0, int(ConversationTuning.HEARSAY_CAP[i])): return false
         for intent: Variant in b.intents:
-            if not ConversationCatalog.INTENTS.has(intent) or b.intents[intent] != true: return false
+            # Only subject-less intents are tracked for once-per-day repeats.
+            if not ConversationCatalog.INTENTS.has(intent) or ConversationCatalog.INTENTS[intent].subject != "none" or b.intents[intent] != true: return false
+    return true
+
+## v9 conversation topics only arise between tribemates; other edges keep the
+## v8 topic set. Keeps the save bound tight (OD3).
+static func valid_topics(social: Dictionary, roster: Dictionary) -> bool:
+    for owner: String in social.get("owners", {}):
+        for subject: String in social.owners[owner].get("edges", {}):
+            if _same_tribe(roster, owner, subject): continue
+            for topic: Variant in social.owners[owner].edges[subject].get("topics", {}):
+                if not CampSimulation.TOPICS.has(topic): return false
     return true
 
 static func _valid_row(key: String, row: Dictionary, owner: String, roster: Dictionary, issued: int) -> bool:

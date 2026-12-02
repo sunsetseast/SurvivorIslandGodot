@@ -85,3 +85,35 @@ tribal dynamics 44, encounters 20, integration 78, cooperation 29, storage 12
 (conservative v8 extension bound 208,846). GitHub Actions run 46706916956
 (tree-identical head) succeeded with the same counts. These are the counts 5E must
 preserve. Desktop/headless evidence only; owner iPhone acceptance OUTSTANDING.
+
+## Phase 5E M1 (2026-12-01, branch `phase5e-spec`)
+v9 `social_exchange` state, resolver, catalog/templates, save schema, stepwise
+v8→v9 migration and test-only pathway. Normal play stays v8 (OD4): GameApp still
+calls `initialize_opening(packet, 8)` and `restore(state, true, 8)`.
+
+Pinned simulation command exit 0. Every baseline count unchanged: living 186,
+water 2351, gathering 13055, harvesting 245, social 122, events 66, continuation 84,
+followup 18, tribal dynamics 44, encounters 20, integration 78, cooperation 29,
+storage 12 (v8 bound 208,846); foundation, compatibility and opening 0 failures.
+New suites: exchange state 144, exchange resolver 62, exchange privacy 78,
+exchange storage 54, all 0 failures.
+
+Save evidence (OD3, SP6), from `exchange_storage_test`:
+- GDScript-built maximum v9 block (every owner list full, widest legal values,
+  itself validated): 372,050 escaped bytes; extra v9 topic keys on tribemate
+  edges 70,416; v8 conservative total 2,683,022 → v9 bound 3,125,488 vs cap
+  3,250,000 (headroom 124,512).
+- Measured: v8 fresh 296,029; v9 fresh 296,930 (+901); v9 after three
+  conversations 309,130; full save with a maximum-shape exchange block 662,406.
+- 3 slots × 2 generations at maximum shape (3,974,478 bytes total) read back
+  exactly, plus three further consecutive generations in one slot.
+- Failed write, quota exhaustion and a truncated (interrupted) write all keep or
+  recover the previous generation; corrupt v9 newest over a v8 previous
+  generation recovers the v8 save and upgrades it; v9→v8 downgrade, issued-fence
+  and history rollback refused; v9 between the v8 and v9 caps accepted, above
+  its cap rejected; non-v9 above the v8 cap rejected; v8 carrying a v9 block
+  rejected; ruleset 10 unsupported.
+- v8→v9 and v7→v8→v9 migrations change only the version and add an empty
+  block; nothing fabricated. v9 with no conversations is objectively identical
+  to v8 (including `rng_state`) after 2,880 ticks.
+Desktop/headless only. iPhone Safari capacity for six v9 generations OUTSTANDING (OD14).

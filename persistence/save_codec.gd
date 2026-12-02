@@ -38,12 +38,14 @@ static func decode(raw: String) -> Dictionary:
             or not GameStateData.integer(envelope.get("timestamp"), 1, 4_102_444_800) \
             or envelope.get("game_version") is not String:
         return bad
-    if state.get("ruleset_version") != 9 and raw.length()>V8_MAX_BYTES: return bad
-    if state.get("ruleset_version") not in [8, 9] and raw.length()>V7_MAX_BYTES: return bad
-    if state.get("ruleset_version") not in [7, 8, 9] and raw.length() > MAX_BYTES: return bad
-    if state.get("ruleset_version") == 5 and raw.length() > V5_MAX_BYTES: return bad
-    if state.get("ruleset_version") not in [5, 6, 7, 8, 9] and raw.length() > LEGACY_MAX_BYTES: return bad
-    if state.get("ruleset") not in [SeasonSimulation.RULESET, SurvivorSeasonConfiguration.RULESET] or (state.get("ruleset_version") != 1 and (state.get("ruleset") != SurvivorSeasonConfiguration.RULESET or (state.get("ruleset_version") != 2 and state.get("ruleset_version") != 3 and state.get("ruleset_version") != 4 and state.get("ruleset_version") != 5 and state.get("ruleset_version") != 6 and (state.get("ruleset_version") != 7 and state.get("ruleset_version") != 8 and state.get("ruleset_version") != 9)))):
+    # JSON numbers decode as float: compare with ==/!= (Array membership is type-strict).
+    var rv: Variant = state.get("ruleset_version")
+    if rv != 9 and raw.length()>V8_MAX_BYTES: return bad
+    if rv != 8 and rv != 9 and raw.length()>V7_MAX_BYTES: return bad
+    if rv != 7 and rv != 8 and rv != 9 and raw.length() > MAX_BYTES: return bad
+    if rv == 5 and raw.length() > V5_MAX_BYTES: return bad
+    if rv != 5 and rv != 6 and rv != 7 and rv != 8 and rv != 9 and raw.length() > LEGACY_MAX_BYTES: return bad
+    if state.get("ruleset") not in [SeasonSimulation.RULESET, SurvivorSeasonConfiguration.RULESET] or (rv != 1 and (state.get("ruleset") != SurvivorSeasonConfiguration.RULESET or (rv != 2 and rv != 3 and rv != 4 and rv != 5 and rv != 6 and rv != 7 and rv != 8 and rv != 9))):
         return {"status": "unsupported"}
     if envelope.schema == 1:
         # V1 stored camera/body pose without the dive flag.
@@ -225,5 +227,5 @@ static func _valid_configurable(state: Dictionary) -> bool:
             # Older evicted references remain bounded by the durable source cursor.
             # Within the retained range an absent reference is not a real outcome.
             if not found and not events.is_empty() and int(parts[1])>=int(events[0].id): return false
-    if state.ruleset_version>=9 and not SocialExchange.valid(state.get("social_exchange"),roster,int(state.tick),int(state.day)): return false
+    if state.ruleset_version>=9 and (not SocialExchange.valid(state.get("social_exchange"),roster,int(state.tick),int(state.day)) or not SocialExchange.valid_topics(state.social_state,roster)): return false
     return true

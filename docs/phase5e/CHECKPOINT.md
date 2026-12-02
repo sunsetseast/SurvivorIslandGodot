@@ -1,6 +1,6 @@
 # Phase 5E — implementation checkpoint
 
-**Status (resume here):** owner-authorized implementation in progress on `phase5e-spec` (draft PR #27). Step 1 (doc reconciliation with the final owner directive) done. **M1 in progress.** Normal local play stays on v8 (OD4).
+**Status (resume here):** owner-authorized implementation in progress on `phase5e-spec` (draft PR #27). Step 1 (doc reconciliation with the final owner directive) done. **M1 implemented and fully regressed (stopped for review before M2).** Normal local play stays on v8 (OD4).
 
 Base: `main` 8568992c1d1d90ea0c67ddda02530bfac0bb38ef (Phase 5D merged as #25, normal local ruleset v8). One draft PR carries Phase 5E. Not merged, not marked ready, not deployed, no production or service change.
 
@@ -26,13 +26,21 @@ Base: `main` 8568992c1d1d90ea0c67ddda02530bfac0bb38ef (Phase 5D merged as #25, n
 
 ## Milestones
 
-- **M1** (state, resolver, v9 save, migration, recovery, caps, privacy, test pathway): in progress.
+- **M1** (state, resolver, v9 save, migration, recovery, caps, privacy, test pathway): done; evidence in root VALIDATION.md "Phase 5E M1". Next: M2 (starts with UI_CONTRACT.md and TEMPLATE_CONTRACT.md).
 - **M2** (player conversation engine, sightings, clock modes; UI and template contracts): not started.
 - **M3** (NPC initiative, NPC↔NPC, distribution reports, full regression): not started.
 
 ## Regression baseline
 
 Existing suites keep their exact counts (ACCEPTANCE.md §7; root VALIDATION.md "Phase 5E baseline"). Owner iPhone acceptance is **OUTSTANDING for 5A, 5B.1, 5B.2, 5B.3, 5C, 5D and 5E** (OD14).
+
+## M1 engineering notes
+
+- Ids shown to the human (exchange token, history/claim ids, `ask_source` subjects) are opaque owner-scoped tokens, not the global `issued` sequence, which would reveal how much happened elsewhere. Template variants are keyed by pair, open tick and beat, not by global ids.
+- Prying uses its own once-per-pair-per-day topic, so a repeated read cannot dodge the bounded penalty. Only person-reads count toward prying; `camp_mood` does not.
+- v9 conversation topics are valid only on tribemate edges, and per-day repeat budgets record only subject-less intents; both are codec-enforced and keep the v9 bound tight.
+- Codec size gates compare `ruleset_version` with `==`/`!=` because JSON numbers decode as floats (Array membership is type-strict); the storage suite pads real saves to each cap to prove the gates.
+- A v9 save in a slot would still load through GameApp's `restore(state, true, 8)` (no downgrade). No normal-play path creates one.
 
 ## Noted follow-ups
 
