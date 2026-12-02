@@ -428,6 +428,20 @@ const SERVER_RESTORE_TARGET := 7
 
 ## True when a saved season may enter normal play. A v9 (or newer) save is
 ## refused, never downgraded, re-written or deleted; the test pathway admits it.
+## Owner v9 test pathway (5E f). Enabled only when a preview build carries the
+## project setting below (ci/build-tonsai.sh with SURVIVOR_V9_TEST_PATHWAY=1; no
+## production workflow sets it) AND the page URL has ?v9test=1. Its saves live in
+## a separate storage namespace and never sync to the cloud.
+const TEST_PATHWAY_SETTING := "survivor_phase5e/v9_test_pathway"
+const TEST_PATHWAY_SUFFIX := "-v9test"
+static func test_pathway_enabled(build_flag: bool, web: bool, query_value: String) -> bool:
+    return build_flag and web and query_value=="1"
+static func test_pathway_prefix(prefix: String, test_pathway: bool) -> String:
+    return prefix+TEST_PATHWAY_SUFFIX if test_pathway and not prefix.ends_with(TEST_PATHWAY_SUFFIX) else prefix
+## Ruleset of a new opening and the slot restore target: v8 in normal play.
+static func pathway_ruleset(test_pathway: bool) -> int:
+    return ConversationTuning.RULESET_VERSION if test_pathway else SLOT_RESTORE_TARGET
+
 static func normal_play_admits(data: Variant, test_pathway := false) -> bool:
     if data is not Dictionary: return false
     var version: Variant=data.get("ruleset_version",1)

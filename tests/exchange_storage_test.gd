@@ -305,6 +305,18 @@ func _initialize() -> void:
     check(not SeasonSimulation.normal_play_admits({"ruleset_version":10}) and not SeasonSimulation.normal_play_admits({"ruleset_version":"8"}) and not SeasonSimulation.normal_play_admits(null),"newer or malformed versions are refused")
     check(SeasonSimulation.normal_play_admits(v9_save.state,true),"only the explicit test pathway admits v9")
     check(SeasonSimulation.SLOT_RESTORE_TARGET==8 and SeasonSimulation.SERVER_RESTORE_TARGET==7 and SeasonSimulation.NORMAL_PLAY_MAX_RULESET==8,"restore targets keep their historic values, now explicit")
+    # ---- Owner v9 test pathway (5E f): build flag AND ?v9test=1 on the web; own namespace.
+    check(SeasonSimulation.test_pathway_enabled(true,true,"1") and not SeasonSimulation.test_pathway_enabled(false,true,"1") \
+            and not SeasonSimulation.test_pathway_enabled(true,false,"1") and not SeasonSimulation.test_pathway_enabled(true,true,"") \
+            and not SeasonSimulation.test_pathway_enabled(true,true,"0"),"the pathway needs the preview build flag, a web build and ?v9test=1")
+    check(not ProjectSettings.get_setting(SeasonSimulation.TEST_PATHWAY_SETTING,false),"the repository project never carries the pathway flag")
+    check(SeasonSimulation.pathway_ruleset(false)==8 and SeasonSimulation.pathway_ruleset(true)==9,"normal play opens and restores at v8; only the pathway at v9")
+    check(SeasonSimulation.test_pathway_prefix("survivor-3a",false)=="survivor-3a" and SeasonSimulation.test_pathway_prefix("survivor-3a",true)=="survivor-3a-v9test" \
+            and SeasonSimulation.test_pathway_prefix("survivor-3a-v9test",true)=="survivor-3a-v9test","the pathway namespace is separate and stable; normal namespaces are unchanged")
+    var normal_ns := LocalSaveProvider.new(LocalDataStore.new("exstore-ns"))
+    var test_ns := LocalSaveProvider.new(LocalDataStore.new(SeasonSimulation.test_pathway_prefix("exstore-ns",true)))
+    check(test_ns.write(1,v9_save.state,0).status=="valid" and normal_ns.inspect(1).status=="empty","a pathway v9 save never appears in the normal slots")
+    test_ns.erase(1)
     for slot in range(1,4):
         provider.erase(slot)
         mp.erase(slot)
