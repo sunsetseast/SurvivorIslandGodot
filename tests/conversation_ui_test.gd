@@ -1,0 +1,326 @@
+extends SceneTree
+## Phase 5E conversation UI (UI-owned). Drives the production components with
+## fixture views of the UI_CONTRACT shape at the three iPhone landscape sizes.
+## No simulation state is read; the fake camp/session expose only contract calls.
+
+const SIZES := [Vector2i(956, 440), Vector2i(844, 390), Vector2i(812, 375)]
+const TOKEN := "0123456789abcdef"
+var failures := 0
+
+class FakeCamp:
+    extends RefCounted
+    var views: Array[Dictionary] = []
+    var results: Array[Dictionary] = []
+    var acts: Array = []
+    var ends := 0
+    var reads := 0
+    func conversation_view() -> Dictionary:
+        reads += 1
+        return views.pop_front() if views.size() > 1 else (views[0].duplicate(true) if not views.is_empty() else {})
+    func conversation_act(intent: String, ref := "") -> Dictionary:
+        acts.append([intent, ref])
+        return results.pop_front() if not results.is_empty() else {"ok": true}
+    func begin_talk() -> bool:
+        return true
+    func end_talk() -> void:
+        ends += 1
+
+class FakeSession:
+    extends RefCounted
+    var mode := "relaxed"
+    func set_clock_mode(value: String) -> bool:
+        if value not in ["relaxed", "live", "held"]:
+            return false
+        mode = value
+        return true
+
+func check(ok: bool, label: String) -> void:
+    if not ok:
+        failures += 1
+        printerr("FAIL: ", label)
+
+func frames(count: int) -> void:
+    for i in count:
+        await process_frame
+
+static func choice(intent: String, label: String, category: String, follow := false, subjects: Array = []) -> Dictionary:
+    return {"intent": intent, "label": label, "category": category, "follow_up": follow, "subjects": subjects}
+
+static func fixture_view(transcript_rows := 2) -> Dictionary:
+    var transcript: Array = []
+    for i in transcript_rows:
+        transcript.append({"speaker": "c_mara" if i % 2 == 0 else "c_you", "intent": "check_in", "response": "engage", "text": "Line %s from the fixture." % i if i % 2 else "Fixture reply number %s, kept short." % i})
+    return {
+        "active": true, "phase": "camp_life", "exchange": TOKEN, "step": 2, "with": "c_mara", "privacy": "open",
+        "beats_left": 4, "nearby": false, "follow_ups": ["get_to_know", "joke"],
+        "options": {"check_in": [""], "SECRET_OPTION": ["r-hidden"]},
+        "choices": [
+            choice("get_to_know", "Get to know them", "connect", true),
+            choice("joke", "Make a joke", "connect", true),
+            choice("check_in", "Check in", "connect"),
+            choice("encourage", "Encourage", "connect"),
+            choice("camp", "How's camp?", "camp_work"),
+            choice("water", "Where's the water?", "camp_work"),
+            choice("practical_request", "Ask for help with {subject}", "camp_work", false, [{"ref": "r-77", "label": "the shelter"}]),
+            choice("read_person:trust", "Do you trust {subject}?", "read", false, [{"ref": "r-41", "label": "Jon"}, {"ref": "r-42", "label": "Ana"}]),
+            choice("camp_mood", "How's the mood?", "read"),
+        ],
+        "transcript": transcript, "exits": ["end", "topic"],
+        "knowledge": {"history": [{"id": "SECRET_MEMORY", "text": "SECRET_KNOWLEDGE"}]},
+    }
+
+func texts(node: Node, out: PackedStringArray) -> PackedStringArray:
+    if node is CanvasItem and not (node as CanvasItem).is_visible_in_tree():
+        return out
+    if node is Label:
+        out.append((node as Label).text)
+    elif node is Button:
+        out.append((node as Button).text)
+    for child in node.get_children():
+        texts(child, out)
+    return out
+
+func buttons(node: Node, out: Array[Button]) -> Array[Button]:
+    if node is Button and (node as Button).is_visible_in_tree():
+        out.append(node)
+    for child in node.get_children():
+        buttons(child, out)
+    return out
+
+func check_targets(node: Control, label: String, window: Vector2i, viewport: Vector2) -> void:
+    var pt_per_dp := float(window.y) / viewport.y
+    for button in buttons(node, []):
+        var r := button.get_global_rect()
+        check(r.size.x >= 87.5 and r.size.y >= 87.5, "%s: %s target %s is at least 88 dp" % [label, button.text, r.size])
+        check(r.size.y * pt_per_dp >= 44.0, "%s: %s target is at least 44 pt" % [label, button.text])
+    var rect := node.get_global_rect()
+    check(node.get_combined_minimum_size().x <= ConversationStyle.DOCK_WIDTH + .5, "%s: content fits the 700 dp dock (%s)" % [label, node.get_combined_minimum_size()])
+    check(Rect2(Vector2.ZERO, viewport).encloses(rect), "%s: inside the safe rect %s" % [label, rect])
+    check(rect.position.x >= viewport.x * ConversationStyle.CLAIM_SPLIT, "%s: left edge clear of the move-stick claim split" % label)
+    var stick_zone := Rect2(0, viewport.y * .39, viewport.x * .47, viewport.y * .61)
+    check(not stick_zone.intersects(rect), "%s: does not cover the stick zone" % label)
+
+func _initialize() -> void:
+    call_deferred("run")
+
+func run() -> void:
+    root.content_scale_size = Vector2i(1280, 720)
+    root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+    var host := Control.new()
+    host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    host.theme = IslandTheme.create()
+    root.add_child(host)
+    var panel := ConversationPanel.new()
+    panel.reduced_motion = true
+    panel.name_resolver = func(id: String) -> String: return {"c_mara": "Mara"}.get(id, "")
+    host.add_child(panel)
+    var card := ConversationApproachCard.new()
+    card.reduced_motion = true
+    host.add_child(card)
+
+    for window: Vector2i in SIZES:
+        root.size = window
+        await frames(3)
+        var viewport := root.get_visible_rect().size
+        check(absf(viewport.y - 720.0) < 1.0, "%s maps to a 720-high design viewport" % window)
+        panel.layout_in(Rect2(Vector2.ZERO, viewport), viewport)
+        var wide := fixture_view()
+        wide.nearby = true
+        wide.privacy = "aside"
+        panel.render(wide)
+        panel.set_clock_mode("relaxed")
+        panel.layout_in(Rect2(Vector2.ZERO, viewport), viewport)
+        await frames(3)
+        var tag := "panel %s" % window
+        check(panel.visible and panel.state == "active", tag + ": opens on an active view")
+        check(panel.size.x <= ConversationStyle.DOCK_WIDTH + .5, tag + ": dock width capped at 700")
+        check_targets(panel, tag, window, viewport)
+        var scroll_rect := panel.choices.get_global_rect()
+        var shown := 0
+        for row in panel.choices.rows:
+            if row.is_visible_in_tree() and scroll_rect.encloses(row.get_global_rect().grow(-1)):
+                shown += 1
+        check(shown <= ConversationStyle.VISIBLE_ROWS, tag + ": at most four visible choice rows (%s)" % shown)
+        panel.choices.mode = "categories"
+        panel.choices._rebuild()
+        await frames(1)
+        check_targets(panel, tag + " categories", window, viewport)
+        panel.choices.reset()
+        card.layout_in(Rect2(Vector2.ZERO, viewport), viewport)
+        card.show_invitation({"token": "tok-1", "from": "c_mara", "label": "Got a minute? I want to ask you something."}, "Mara")
+        card.layout_in(Rect2(Vector2.ZERO, viewport), viewport)
+        await frames(3)
+        check_targets(card, "card %s" % window, window, viewport)
+        card.hide_card()
+        panel.dismiss()
+        await frames(1)
+
+    root.size = SIZES[0]
+    await frames(2)
+    var viewport0 := root.get_visible_rect().size
+    panel.layout_in(Rect2(Vector2.ZERO, viewport0), viewport0)
+
+    # Opening: follow-ups first, then "More topics"; never more than four rows.
+    var seen_acts: Array = []
+    panel.act_requested.connect(func(i: String, r: String) -> void: seen_acts.append([i, r]))
+    var ends := [0]
+    panel.end_requested.connect(func() -> void: ends[0] += 1)
+    var dismissals: Array = []
+    panel.dismissed.connect(func(s: String) -> void: dismissals.append(s))
+    var view := fixture_view()
+    panel.render(view)
+    var opening := panel.choices.visible_labels()
+    check(opening.size() == 3 and opening[0] == "Get to know them" and opening[1] == "Make a joke" and opening[2].begins_with("More topics"), "opening shows follow-ups then More topics: %s" % opening)
+    # Arming: an immediate tap is ignored.
+    panel.choices.activate(0)
+    check(seen_acts.is_empty(), "taps inside the 150 ms arming window are ignored")
+    panel.arm(Time.get_ticks_msec() - 1000)
+    # Every offered entry is reachable through categories, in contract order.
+    panel.choices.activate(2)
+    var cats := panel.choices.visible_labels()
+    check(cats.size() == 3 and cats[0].begins_with("Connect") and cats[1].begins_with("Camp & Work") and cats[2].begins_with("Read the Camp"), "categories in CATEGORIES order, only offered ones: %s" % cats)
+    check(panel.back_button.visible, "Back is shown below the first level")
+    var reachable: Array[String] = []
+    for c in 3:
+        panel.choices.mode = "categories"
+        panel.choices._rebuild()
+        panel.choices.activate(c)
+        for i in panel.choices._actions.size():
+            reachable.append(str(panel.choices._actions[i].choice.intent))
+    var offered: Array[String] = []
+    for entry: Dictionary in view.choices:
+        offered.append(str(entry.intent))
+    check(reachable == offered, "no entry hidden or reordered: %s" % [reachable])
+    # Subject picker renders the engine's subject labels and submits the ref.
+    panel.choices.mode = "categories"
+    panel.choices._rebuild()
+    panel.choices.activate(2)
+    check(panel.choices.visible_labels()[0] == "Do you trust …?  ›", "subject intent shows a drill-in row")
+    panel.choices.activate(0)
+    check(panel.choices.visible_labels() == PackedStringArray(["Do you trust Jon?", "Do you trust Ana?"]), "subject labels come from subjects[].label")
+    panel.choices.activate(1)
+    panel.choices.activate(0)
+    check(seen_acts == [["read_person:trust", "r-42"]], "one commit with the subject ref; double tap ignored: %s" % [seen_acts])
+    check(panel.choices.rows[0].disabled, "rows lock until the next view")
+    panel.render(view)
+    check(not panel.choices.rows[0].disabled and panel.choices.mode == "opening", "a new view unlocks and returns to the opening list")
+
+    # Privacy: nothing hidden or opaque reaches the screen.
+    var all := " ".join(texts(panel, PackedStringArray()))
+    for secret in [TOKEN, "r-41", "r-42", "r-77", "SECRET", "c_mara", "read_person", "engage", "camp_life"]:
+        check(not all.contains(secret), "never displays %s" % secret)
+    check(all.contains("Mara") and all.contains("Fixture reply number 0"), "shows resolved name and transcript text")
+
+    # Chips: icon + word, never numbers.
+    view.nearby = true
+    panel.render(view)
+    check(panel.context_chip.visible and panel.context_chip.word.text == "In view", "nearby cue chip")
+    view.nearby = false
+    view.beats_left = 1
+    panel.render(view)
+    check(panel.context_chip.word.text == "Wrapping up", "soft wrap-up cue instead of a beat count")
+    check(not panel.context_chip.set_cue("live", "3 left") and not panel.context_chip.visible, "chips refuse words with digits")
+    view.privacy = "aside"
+    panel.render(view)
+    check(panel.mode_chip.word.text == "Aside", "privacy mode chip")
+
+    # Transcript recycles a fixed pool of 12 rows.
+    var before := panel.transcript.get_child(0).get_child_count()
+    panel.render(fixture_view(20))
+    check(panel.transcript.get_child(0).get_child_count() == before and before == 12, "transcript pool stays at 12 rows")
+    check(panel.transcript.visible_texts().size() == 12 and panel.transcript.visible_texts()[11].contains("19"), "latest 12 lines shown")
+
+    # End is visible in every state, collapsed included.
+    panel._toggle_collapse()
+    check(panel.state == "collapsed" and panel.end_button.is_visible_in_tree() and panel.reply_button.is_visible_in_tree(), "collapsed keeps End and Reply")
+    var fresh := fixture_view(20)
+    fresh.transcript.append({"speaker": "c_mara", "intent": "joke", "response": "engage", "text": "A new line arrives."})
+    panel.render(fresh)
+    check(panel.state == "active", "a new partner line expands the panel")
+    panel.end_button.pressed.emit()
+    check(ends[0] == 1, "End requests talk.end")
+
+    # Pace chip: three modes in CLOCK_ORDER; the controller applies them.
+    var camp := FakeCamp.new()
+    var session := FakeSession.new()
+    var controller := ConversationController.new()
+    root.add_child(controller)
+    var prefs: Array = []
+    controller.setup(camp, session, panel, card)
+    controller.clock_preference_changed.connect(func(m: String) -> void: prefs.append(m))
+    panel.pace_button.pressed.emit()
+    var paces := panel.choices.visible_labels()
+    check(paces.size() == 3 and paces[0].contains("Relaxed") and paces[1].begins_with("Live") and paces[2].begins_with("Held"), "pace options: %s" % paces)
+    panel.choices.activate(2)
+    check(session.mode == "held" and panel.pace_button.text == "Held" and prefs == ["held"], "Held applied through session.set_clock_mode and stored as a preference")
+    check(not controller.request_clock_mode("turbo"), "unknown clock modes rejected")
+    controller.apply_clock_preference("bogus")
+    check(session.mode == "relaxed", "invalid stored preference falls back to Relaxed")
+
+    # Controller: stale re-reads silently; walk-away closes once through finish().
+    panel.dismiss()
+    dismissals.clear()
+    camp.views = [fixture_view()]
+    controller.refresh()
+    panel.arm(Time.get_ticks_msec() - 1000)
+    camp.results = [{"ok": false, "reason": "stale"}]
+    var reads := camp.reads
+    controller.act("check_in", "")
+    check(camp.acts == [["check_in", ""]] and camp.reads == reads + 1 and panel.state == "active", "stale re-reads the view with no message")
+    camp.views = [{"active": false, "phase": "camp_life", "closed": {"with": "c_mara", "status": "left"}}]
+    controller.refresh()
+    check(panel.state == "closing" and panel.banner.word.text == "Mara walked away" and panel.close_button.is_visible_in_tree() and panel.end_button.is_visible_in_tree(), "left shows a neutral banner with Close and End")
+    panel.finish("interrupted")
+    panel.close_button.pressed.emit()
+    panel.close_button.pressed.emit()
+    check(dismissals == ["left"], "one dismissal per close: %s" % [dismissals])
+    camp.views = [fixture_view()]
+    controller.refresh()
+    camp.views = [{"active": false, "phase": "camp_life", "closed": {"with": "c_mara", "status": "ended"}}]
+    controller.end()
+    check(camp.ends == 1 and panel.state == "hidden" and dismissals == ["left", "ended"], "End closes immediately through the same path")
+    camp.views = [fixture_view()]
+    controller.refresh()
+    camp.results = [{"ok": false, "reason": "left"}]
+    controller.act("check_in", "")
+    check(panel.state == "hidden" and dismissals.back() == "left", "rejection 'left' closes quietly")
+    camp.views = [{}]
+    controller.refresh()
+    check(panel.state == "hidden", "an empty (v1-v8) view never opens the panel")
+
+    # Approach card: reserved M3 shape, three answers, decline quieter and last.
+    var answers: Array = []
+    card.answered.connect(func(t: String, a: String) -> void: answers.append([t, a]))
+    card.layout_in(Rect2(Vector2.ZERO, viewport0), viewport0)
+    card.show_invitation({"token": "tok-9", "from": "c_mara", "label": "Got a minute?"}, "Mara")
+    await frames(2)
+    check(not card.press("accept") and answers.is_empty(), "card ignores taps while arming")
+    card.armed_at_msec = 0
+    var labels: Array = card.buttons.map(func(b: Button) -> String: return b.text)
+    check(labels == ["Talk now", "Give me a minute", "Not right now"], "card actions: %s" % [labels])
+    check(card.buttons[2].get_global_rect().position.x > card.buttons[1].get_global_rect().end.x + 8, "decline sits behind a gap and divider")
+    check(not card.overflow_button.visible, "no overflow when the contract defines no extra answer")
+    card.press("later")
+    card.press("decline")
+    check(answers == [["tok-9", "later"]], "one answer per invitation: %s" % [answers])
+    card.show_invitation({"token": "tok-10", "from": "c_mara", "label": "Got a minute?"}, "Mara")
+    card.set_lapse(.4)
+    card.show_lapsed()
+    check(card.opener.text == "Mara moved on" and not card.lapse.visible, "lapse becomes a moved-on note")
+    card.hide_card()
+    var extra: Array[Dictionary] = [{"answer": "decline", "text": "Brush off", "curt": true}]
+    var primary: Array[Dictionary] = [{"answer": "accept", "text": "Talk now"}, {"answer": "later", "text": "Give me a minute"}]
+    card.set_actions(primary, extra)
+    await frames(1)
+    card.show_invitation({"token": "tok-11", "from": "c_mara", "label": "Got a minute?"}, "Mara")
+    card.armed_at_msec = 0
+    check(card.overflow_button.visible and not card.press("decline"), "overflow answers are hidden until opened")
+    card._toggle_overflow()
+    check(card.press("decline") and answers.back() == ["tok-11", "decline"], "overflow answer reachable after opening")
+    var card_text := " ".join(texts(card, PackedStringArray()))
+    check(not card_text.contains("tok-") and not card_text.contains("c_mara"), "card never shows token or ids")
+
+    print("conversation_ui_test: ", "PASS" if failures == 0 else "FAIL (%s)" % failures)
+    quit(1 if failures else 0)

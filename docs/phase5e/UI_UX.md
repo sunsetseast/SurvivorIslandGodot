@@ -151,6 +151,17 @@ Engineering writes `docs/phase5e/UI_CONTRACT.md` early in M2. Conversation UI is
 - **Clock.** The pace chip and time plaque only display and request the active mode. The simulation owns the rate. All three modes (Relaxed / Live / Held) must be selectable from the chip and from Settings; Relaxed is the provisional default (7.4).
 - **Timing parameters** (lapse length, beat charge, rates) are centralised in the engine (OD1). The UI reads them and must not hard-code a second set of tick values, except as documented fallbacks for the UI lab. If the invitation lapse stays 80 ticks, Relaxed will stretch it to about 80 real seconds; the contract should state whether lapse is tick-based or real-time so the bar matches the engine.
 
+### 2.5 M2 implementation notes (components built against UI_CONTRACT revision 1)
+
+The reusable components live in `tonsai/conversation/` (`ConversationPanel`, `ConversationTranscript`, `ConversationChoiceList`, `ConversationChip`, `ConversationApproachCard`, `ConversationLapseBar`, `ConversationGlyph`, `ConversationStyle`, `ConversationController`). Test: `tests/conversation_ui_test.gd`. Differences from the proposals above:
+
+- **Panel height ≈ 504 dp, not 404.** The four-visible-row cap (2.2) needs a 376 dp choice column (4 × 88 + 3 × 8). Three rows would fit 404 but hide `More topics` under a scroll on the opening beat.
+- **Choice column 300 dp, dialogue column ≈ 360 dp**, so the chip row (context chip + 140 dp pace chip, 88 dp hit) fits inside the 700 dp dock without widening it.
+- **Opening list:** the view's follow-ups (at most three) and then `More topics ›`. With no follow-ups, the first three entries in contract order are shown. When four or fewer entries are offered, all are shown flat.
+- **Context chip:** the contract's `nearby` shows as "In view" (eye icon); `beats_left ≤ 1` shows "Wrapping up". There is no relationship-read field in the contract, so no relationship chip is rendered. "Stay close" needs a distance cue the contract does not provide.
+- **Approach card:** "Talk now" (`accept`), "Give me a minute" (`later`) and "Not right now" (`decline`, behind a gap and divider with a quieter fill). The card supports overflow answers behind a "more" button, but the contract defines no fourth answer, so none is shown.
+- **Not yet wired into `tonsai/hud.gd`.** The panel needs `camp.conversation_view()`, `camp.conversation_act()` and `session.set_clock_mode()`, which are not on the branch yet. v8 dialogue is unchanged.
+
 ## 3. Components and states
 
 All components are scenes/`Control` subclasses built from theme variations (4.2), created once at HUD build and pooled (6). They render projection results and never decide eligibility, knowledge or outcomes.
