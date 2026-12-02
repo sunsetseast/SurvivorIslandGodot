@@ -1,6 +1,6 @@
 # Phase 5E — implementation checkpoint
 
-**Status (resume here):** owner-authorized implementation in progress on `phase5e-spec` (draft PR #27). Step 1 (doc reconciliation with the final owner directive) done. M1 done (CI green on 1d6f099). M2 engine work done. **M3 engine work done (UI_CONTRACT rev 3, TEMPLATE_CONTRACT rev 3); evidence in root VALIDATION.md "Phase 5E M3". Waiting on: UI card rendering, design `_invite_*` lines, owner iPhone acceptance (OUTSTANDING) and the owner's v9 activation decision (OD4).** Normal local play stays on v8 (OD4).
+**Status (resume here, Dec 2, 2026):** M1–M3, the gap close-out, the final close-out and the review-fix pass are implemented on `phase5e-spec` (draft PR #27). Evidence is in root VALIDATION.md ("Phase 5E final close-out", "Phase 5E review fixes"). UI and design lines have landed. **Not complete: owner iPhone acceptance is OUTSTANDING, and the owner's v9 activation decision (OD4) is pending.** Normal local play stays on v8; v9 runs only on the test pathway ([V9_TEST_PATHWAY.md](V9_TEST_PATHWAY.md)).
 
 Base: `main` 8568992c1d1d90ea0c67ddda02530bfac0bb38ef (Phase 5D merged as #25, normal local ruleset v8). One draft PR carries Phase 5E. Not merged, not marked ready, not deployed, no production or service change.
 
@@ -77,6 +77,7 @@ Existing suites keep their exact counts (ACCEPTANCE.md §7; root VALIDATION.md "
 - ~~Dedicated-server restore default~~ — resolved: explicit `SERVER_RESTORE_TARGET` 7; v9 seasons refused.
 - The v9 worst case is re-measured at each milestone. It must stay at or below 3,250,000, and records are tightened first if not; the cap is never raised without the owner. Measured: 3,125,488 after M1 and M2; 3,157,696 after M3; **3,160,305 after the close-out** (invitation `c`).
 - iPhone Safari capacity for six v9 generations (OD14).
+- **localStorage capacity limit:** desktop Chromium allows about **5.24 M chars** per origin. That fits six max-shape v9 generations (4.12 M) but only **one** save at the 3,250,000 cap. Growing seasons need a future scalable persistence layer (for example IndexedDB, with the same two-generation recovery). Permanent significant memories stay mandatory: history is never traded for storage, and records are tightened before anything else.
 - Final close-out (VALIDATION.md "Phase 5E final close-out"): request answers wired to 5D; (a) `by` on closes, no player penalty for NPC endings; (b) normal play refuses v9 saves; (c) share_news→human fixed (abstract talk anchors); (d) paired mean +4.4 %, >5 ms 148/207; (e) Chromium storage probe 19/19; (f) owner pathway `docs/phase5e/V9_TEST_PATHWAY.md`. Still open: seed 2/91 +13.2 %, v9 spikes ~1.4× v8, physical cadence, one cap-size save per Chromium origin, iPhone Safari capacity, **owner iPhone acceptance OUTSTANDING**.
 - Final integrated CI on 3bccc3b, all green: Web Preview 46834604228, Character Lab 46834604268, Tonsai 46834604718. Tonsai attempt 2; attempt 1 hit the flaky `deck_traffic_test` jam limit (9.0 s vs 8 s, marooning untouched).
 - Superseded open list from the gap close-out:

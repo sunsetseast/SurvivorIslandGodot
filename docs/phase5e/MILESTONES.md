@@ -1,6 +1,6 @@
 # Phase 5E — implementation milestones (M1 / M2 / M3)
 
-Implementation is **authorized** by the final owner directive (Dec 1, 2026) and the decisions in [OWNER_DECISIONS.md](OWNER_DECISIONS.md). Part of the Phase 5E package: [SPEC.md](SPEC.md) (design), [AUDIT.md](AUDIT.md) (engineering), [UI_UX.md](UI_UX.md), [ACCEPTANCE.md](ACCEPTANCE.md), [CHECKPOINT.md](CHECKPOINT.md).
+**Status (Dec 2, 2026): M1–M3 implemented; owner iPhone acceptance OUTSTANDING; v9 off in normal play.** Implementation is **authorized** by the final owner directive (Dec 1, 2026) and the decisions in [OWNER_DECISIONS.md](OWNER_DECISIONS.md). Part of the Phase 5E package: [SPEC.md](SPEC.md) (design), [AUDIT.md](AUDIT.md) (engineering), [UI_UX.md](UI_UX.md), [ACCEPTANCE.md](ACCEPTANCE.md), [CHECKPOINT.md](CHECKPOINT.md).
 
 Rules for every milestone:
 - **Normal local GameApp stays on v8 until all M3 gates pass and the owner explicitly authorizes v9 (OD4).** v9 is reachable only through the test pathway: explicit simulation APIs (`ruleset_version := 9`) used by the suites, plus an opt-in developer entry point. Historical explicit APIs keep their defaults.

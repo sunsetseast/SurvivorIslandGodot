@@ -1,6 +1,6 @@
 # Phase 5E — Contextual Conversations and Autonomous Social Initiative (design)
 
-Status: **approved design for Phase 5E milestones M1–M3.** The owner approved implementation on Dec 1, 2026 with final decisions OD1–OD14, recorded in [OWNER_DECISIONS.md](OWNER_DECISIONS.md) and applied throughout this file. Those decisions override earlier recommendations. Numbers remain initial tuning proposals, centralised for adjustment after playtesting, not owner-final balance. Normal local play stays on ruleset v8 until every M3 gate passes **and** the owner explicitly authorises v9 (OD4). **Owner iPhone acceptance for 5A, 5B.1, 5B.2, 5B.3, 5C, 5D and 5E is OUTSTANDING (OD14) and is not assumed anywhere in this package.**
+Status: **approved design for Phase 5E milestones M1–M3 (implemented on `phase5e-spec`; owner iPhone acceptance OUTSTANDING).** The owner approved implementation on Dec 1, 2026 with final decisions OD1–OD14, recorded in [OWNER_DECISIONS.md](OWNER_DECISIONS.md) and applied throughout this file. Those decisions override earlier recommendations. Numbers remain initial tuning proposals, centralised for adjustment after playtesting, not owner-final balance. Normal local play stays on ruleset v8 until every M3 gate passes **and** the owner explicitly authorises v9 (OD4). **Owner iPhone acceptance for 5A, 5B.1, 5B.2, 5B.3, 5C, 5D and 5E is OUTSTANDING (OD14) and is not assumed anywhere in this package.**
 
 **Status labels used for every item in this package:**
 
