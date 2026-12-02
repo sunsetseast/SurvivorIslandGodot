@@ -108,7 +108,7 @@ func _initialize() -> void:
     check(kv.about.other==player,"a bystander can later say who the pair talks with")
     send(sim,{"kind":"talk.end","target":npc})
     view=sim.conversation_view(sim.player_id)
-    check(not view.active and view.closed=={"with":npc,"status":"ended"},"talk.end reports closed: ended")
+    check(not view.active and view.closed=={"with":npc,"status":"ended","by":"player"},"talk.end reports closed: ended")
     send(sim,{"kind":"talk.begin","target":npc})
     check(not sim.conversation_view(sim.player_id).has("closed"),"closed note clears on the next conversation")
     act(sim,"check_in")
