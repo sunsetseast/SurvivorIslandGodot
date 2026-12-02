@@ -1,6 +1,6 @@
 # Phase 5E — technical audit and architecture (conversations and NPC social initiative)
 
-Status: engineering section of the Phase 5E specification package. **Docs only. No runtime code was changed, committed or pushed, and implementation has not started.** Part of [SPEC.md](SPEC.md), [UI_UX.md](UI_UX.md), [ACCEPTANCE.md](ACCEPTANCE.md), [MILESTONES.md](MILESTONES.md), [OWNER_DECISIONS.md](OWNER_DECISIONS.md) and [CHECKPOINT.md](CHECKPOINT.md).
+Status: engineering architecture for Phase 5E. The owner approved the architecture and authorized M1–M3 implementation in the final owner directive (Dec 1, 2026), with the decisions recorded in [OWNER_DECISIONS.md](OWNER_DECISIONS.md). **Where this audit's original recommendations differ from those decisions, the owner decisions win**; the affected sections below are updated. Implementation progress and evidence are tracked in [CHECKPOINT.md](CHECKPOINT.md) and root `VALIDATION.md`. Part of [SPEC.md](SPEC.md), [UI_UX.md](UI_UX.md), [ACCEPTANCE.md](ACCEPTANCE.md), [MILESTONES.md](MILESTONES.md), [OWNER_DECISIONS.md](OWNER_DECISIONS.md) and [CHECKPOINT.md](CHECKPOINT.md).
 Baseline: `main` at `8568992c1d1d90ea0c67ddda02530bfac0bb38ef` (merge of PR #26, Phase 5D merged, normal local ruleset v8). Line numbers below refer to this baseline.
 Legacy reference: SurvivorIsland2025 pinned at `cf894e578d77fce1e588d793dfc8d14f61ec7628` (read-only clone, push disabled).
 Toolchain: Godot 4.7.2.stable.official.ed1daf0bf (pinned), typed GDScript, Compatibility renderer, single-threaded Web export.
@@ -12,7 +12,7 @@ Evidence labels used in this audit:
 - **[run]**: a local run of `ci/test-simulation.sh` on this baseline on 2026-12-01 with the exact pinned command from DEVELOPMENT_WORKFLOW.md (exit 0), plus an audit-only measurement script run in a private stage outside the repository.
 - **[est]**: an estimate or proposed value. It is not measured, and it is a tuning or design proposal, not canon.
 
-Reconciliation: the engineering analysis was aligned with the design (SPEC.md) and UI/UX (UI_UX.md) analyses. Where they differed, SPEC.md §13 records the studio recommendation and OWNER_DECISIONS.md lists what is the owner's call. This document reflects those recommendations: one-hop claims (C = 24), sightings only for bystanders, the Live / Held / Relaxed clock names, initiative in M3, and negative deltas through the existing per-dimension caps.
+Reconciliation: the engineering analysis was aligned with the design (SPEC.md) and UI/UX (UI_UX.md) analyses. Where they differed, SPEC.md §13 records the studio recommendation and OWNER_DECISIONS.md lists what is the owner's call. This document reflects those recommendations as approved: one-hop claims (C = 24), sightings only for bystanders (OD2 reduced scope; overhearing, fragments, multi-hop rumours, distortion, secrecy breaches, deception and credibility remain **required future features** with reserved extension points), the Live / Held / Relaxed clock names with **Relaxed as the provisional default** (OD1), initiative in M3 with no fixed daily approach cap (OD6), the four OD5 additions, and negative deltas through the existing per-dimension caps (OD7).
 
 Owner iPhone acceptance for 5A–5D and for 5E: **OUTSTANDING**. Nothing in this audit is owner-device evidence. All timings are desktop or headless measurements on a development box.
 
@@ -30,17 +30,20 @@ Owner iPhone acceptance for 5A–5D and for 5E: **OUTSTANDING**. Nothing in this
    - Determinism comes from a stateless keyed hash, never from the season `rng`.
 3. **v9 save** = v8 snapshot plus one additive `social_exchange` extension, with a stepwise v8→v9 `upgrade_exchange()`.
    - With the recommended bounds (24 claims per owner, 24 sightings, 24 history rows), the max-shape extension is about **346,274** escaped characters [est, derived]. The larger design-proposal shape (48 claims) would be 461,618.
-   - Proposed separate `V9_MAX_BYTES` = **3,250,000** [est]. The v1–v8 caps stay exact. Owner decision OD3.
-   - The two-generation local store is unchanged.
+   - Separate `V9_MAX_BYTES` = **3,250,000**, provisionally approved (OD3). The v1–v8 caps stay exact.
+   - The two-generation local store is unchanged in mechanism. OD3 requires measured sizes, multi-slot and multi-generation tests, quota exhaustion, interrupted and failed writes, no loss of a previously valid save, and retention of important memories (significance-aware eviction in the v9 records, §2.2). Desktop Chromium evidence is not iPhone Safari evidence.
 4. **Clock.** One conversation-time policy in `LocalGameSession` (rate `k` plus an optional per-beat tick charge) covers every mode, using the package-wide names (SPEC §11):
-   - **Live** (`k=1`): the v9 default;
-   - **Held** (`k=0`, charge 20 ticks per beat): the accessible mode;
-   - **Relaxed** (`k=¼`): optional.
+   - **Relaxed** (`k=¼`): the **provisional v9 default** (OD1);
+   - **Live** (`k=1`): normal speed;
+   - **Held** (`k=0`, charge 20 ticks per beat): the accessible, action-based mode.
+   - All timing parameters live in one tuning file so playtesting can adjust them (OD1).
    - Full pause (`k=0`, no charge) remains only for v1–v8 saves. The change is gated on v9.
    - Per-tick determinism is unaffected.
    - Running the clock requires decoupling dialogue from `set_paused`, which today wipes all gathering routes, and replacing the global revision fence.
-   - The owner makes the final call (§8, OD1).
+   - Decided by the owner (§8, OD1).
 5. **Milestones.** M1 is pure state, resolver, v9 persistence and privacy tests. M2 is the player conversation, sightings and the clock policy in the existing overlay. M3 is NPC initiative (NPC→NPC and NPC→player consent), scheduler integration, distribution, performance and save evidence, and full regression. Details: [MILESTONES.md](MILESTONES.md).
+6. **Activation (OD4).** Normal local play stays on v8 until all M3 gates pass **and** the owner explicitly authorizes v9. Until then v9 is reachable only through an explicit test pathway (simulation API with `ruleset_version := 9`, used by the test suites and by an opt-in developer entry point), never through the normal GameApp new-season or restore path.
+7. **Initiative cadence (OD6).** No fixed daily maximum and no global 2-minute cooldown. A configurable target of about 3–4 meaningful NPC→player approaches per ordinary camp day is a balancing target measured by multi-seed reports, not a quota. Cooldowns are individual and context-sensitive, urgency may bypass them, repeated rejection lowers willingness, and only one player invitation is active at a time. NPC↔NPC initiative is equally important.
 
 ---
 
@@ -123,7 +126,7 @@ tonsai/hud.gd + camp.gd: render resolved events; never compute availability from
  "history":    { owner: [ ≤H {id, x(exchange), with, act, resp, about, tick, day} ] },   # beat receipts as owned rows
  "claims":     { owner: [ ≤C {id, speaker, subject, kind, origin, chain[≤3], hop, confidence, detail, tick, day} ] },
  "sightings":  { owner: [ ≤SG {id, a, b, privacy, count, tick, day} ] },  # `seen_talking` (no content), coalesced per pair/day
- "expectations": { owner: [ ≤E {x, speaker, tick, day} ] },     # `keep_between_us` (SPEC §7.4, stretch; empty unless approved)
+ "expectations": { owner: [ ≤E {x, speaker, tick, day} ] },     # `keep_between_us` (SPEC §7.4; approved, OD5: a limited social expectation only)
  "intentions": { npc_id: {id, actor, target, motive, stage, tick, day, deadline, attempts, evidence, outcome} }, # ≤1 active / NPC
  "recent":     { npc_id: [ ≤R terminal intention summaries ] },
  "recency":    { "a:b": {tick, day, count, connect, approach[motive families], hearsay[4]} },  # directed same-tribe pairs
@@ -134,10 +137,11 @@ tonsai/hud.gd + camp.gd: render resolved events; never compute availability from
 - **Bounds.** Every list and map is bounded by roster size, the same-tribe directed pair count, or fixed constants. Same-tribe directed edges are 144 for 2×9 and 90 for 3×6 [CI/run integration output], out of 306 directed edges for 18 contestants.
   - Proposed constants: H=24, C=24 (the design proposal of 48 doubled the claim bound; see §5.3 and OD3), SG=24, E=8, R=8.
 - **Why these new records live in v9, not in SocialState.** `sightings`, `claims` and `expectations` are the design's new knowledge kinds (`seen_talking`, `told`; `overheard` is a reserved extension, SPEC Appendix A). `SocialState.valid` hard-limits memory kinds to 0..5 with v7 key formats (social_state.gd `valid`). Following the 5D precedent ("if extending memory types, use separate v8-only compact records/validator"), they live in the v9 block, not in the 96-record v7 ring.
+- **Retention (OD3, directive §7).** v9 rings do not blindly drop the oldest row. When a ring is full, the row with the lowest retention score (significance first, then recency) is evicted; significant rows (secrecy expectations, negative incidents, help and gratitude, corroborated claims) outrank routine check-ins. The existing v7 96-memory ring keeps its v7 behaviour for compatibility.
 - **History content.** History stores act, response and subject ids, never reply text. That keeps it small and keeps templates out of saves. Rings keep per-owner monotonic ids with eviction from the front, like `SocialState.remember`.
 - **Budget fields on `recency`.**
   - `connect` supports the design's 100/50/25% same-day decay.
-  - `approach` supports the per-pair, per-motive-family daily approach limit (SPEC §5.4).
+  - `approach` supports the individual, per-pair, per-motive-family cooldowns (OD6 replaces the fixed daily limit of SPEC §5.4).
   - `hearsay` is the per-owner/subject/day hearsay budget (SPEC §7.3, proposed `[0,0,10,0]`: perceived contribution only).
 - **Signed deltas (resolved).** `SocialState.apply` already keeps a separate negative budget per dimension using the same `CAPS [25,15,45,40]` (social_state.gd L35–53). **Recommendation (OD7): 5E uses those existing per-dimension negative caps.** There is no new symmetric cap and no pre-clamp layer, so `apply` stays the single enforcement point.
 
@@ -293,9 +297,9 @@ An estimating script kept outside the repository (the M1 GDScript max-shape test
 | H=32, C=48, SG=32 | 509,714 | |
 | Same claim as a positional array instead of a keyed dict | 136 vs 268 characters per claim (about 49% smaller) | Optional compaction; costs readability |
 
-**Proposed v9 cap.**
+**v9 cap (provisionally approved, OD3).**
 - Recommended bounds (C=24): 1,500,000 + 974,176 + 208,846 + 346,274 = **3,029,296**. The larger C=48 shape: 3,144,640.
-- Proposal: `V9_MAX_BYTES = 3,250,000` [est]. It covers the recommended bounds with 220,704 margin (and even the C=48 shape with 105,360). The real GDScript max-shape test in M1 must replace this estimate. Owner decision OD3: this cap versus tighter limits.
+- Proposal: `V9_MAX_BYTES = 3,250,000` [est]. It covers the recommended bounds with 220,704 margin (and even the C=48 shape with 105,360). The real GDScript max-shape test in M1 must replace this estimate. The owner provisionally approved this cap (OD3).
 - v1–v8 caps stay exact. The decode first gate (L21) and `LocalDataStore._read_file` (L42) move to the largest cap. A new gate rejects non-v9 saves above `V8_MAX_BYTES`, mirroring L39.
 
 **Realistic v9 size [est].**
@@ -440,8 +444,8 @@ Mode names and policies are the package-wide set from SPEC §11. The older optio
 | Mode | Simulation consequences | Determinism | Gameplay / accessibility |
 | --- | --- | --- | --- |
 | **Full pause (today; v1–v8 only)** | None while open, except the existing global gathering-route wipe and encounter-sample clear. Nothing happens around the player, so no bystanders, approaches or NPC↔NPC talk. | Trivial. | Best for reading, but talk is free (a farming exploit). Contradicts the owner's lean and the shared-presence goal. |
-| **Live, k=1** (v9 default) | Everything continues: agreements expire mid-talk (240 ticks = 60 real s), conditions drain (partner too, which needs an NPC "excuse me" end path), NPCs work, approach and talk, bystander checks run per beat, autosave fires mid-conversation (game_app.gd L168), and the `expected_revision` fence breaks (§3.4). | Per-tick determinism unchanged. Which tick a beat lands on depends on real time, as with every command today. | Most authentic. Reading cost at 120× compression is a 2 game-hour penalty per real minute. Mitigated by ≤ 6 player beats, short lines, and a realistic design target of 60–100 real seconds per full chat (SPEC §11.2). |
-| **Relaxed, k=¼** (optional) | Same kinds of consequences as Live at a quarter of the rate: 60 real s = 60 ticks = 30 game minutes. The loaded scene still animates at 1×, so physically walking NPCs arrive "early" in game time. That is cosmetic, because arrival is scene-reported (`observe_travel`, L172) and tick-independent. | Unchanged. The rate lives only in `LocalGameSession`, never in saves or `SeasonSimulation`. | Bounded, predictable cost. Still depends on reading speed. |
+| **Live, k=1** (v9 option) | Everything continues: agreements expire mid-talk (240 ticks = 60 real s), conditions drain (partner too, which needs an NPC "excuse me" end path), NPCs work, approach and talk, bystander checks run per beat, autosave fires mid-conversation (game_app.gd L168), and the `expected_revision` fence breaks (§3.4). | Per-tick determinism unchanged. Which tick a beat lands on depends on real time, as with every command today. | Most authentic. Reading cost at 120× compression is a 2 game-hour penalty per real minute. Mitigated by ≤ 6 player beats, short lines, and a realistic design target of 60–100 real seconds per full chat (SPEC §11.2). |
+| **Relaxed, k=¼** (v9 provisional default, OD1) | Same kinds of consequences as Live at a quarter of the rate: 60 real s = 60 ticks = 30 game minutes. The loaded scene still animates at 1×, so physically walking NPCs arrive "early" in game time. That is cosmetic, because arrival is scene-reported (`observe_travel`, L172) and tick-independent. | Unchanged. The rate lives only in `LocalGameSession`, never in saves or `SeasonSimulation`. | Bounded, predictable cost. Still depends on reading speed. |
 | **Held: paused between beats + fixed charge per beat** (accessible mode: 20 ticks = 10 game minutes per beat; legacy post-immunity style) | The world holds while the player reads. After each resolved beat, the clock runs 20 ticks at the normal 1× rate (5 real s) or drains at ≤ 4 steps per frame. Bystander checks still run per beat. A pending invitation holds the clock with no lapse. | Deterministic given the beat sequence; the charge is a constant per beat. | Reading-speed independent, keeps opportunity cost. Best accessible mode. |
 
 **Technical pricing.** All modes are one policy object `{k, charge_per_beat}` in `LocalGameSession`:
@@ -452,11 +456,11 @@ Mode names and policies are the package-wide set from SPEC §11. The older optio
 
 `step()` multiplies elapsed time by `k` before the accumulator. A resolved beat adds `charge_per_beat` ticks of debt, drained through the same `MAX_STEPS`-clamped loop. Cost is a few lines plus tests, with no save impact. Price is cheap for every mode; the expensive part is common to Live, Relaxed and Held: decoupling from `set_paused` and fixing the fence (§8.4).
 
-### 8.4 Recommendation (owner decides, OD1)
+### 8.4 Decision (OD1)
 
-- **Default Live for v9 camp life**, as the owner leans. Keep full pause **exactly for v1–v8** (acceptance TM1): gate the policy change on `ruleset_version>=9` in game_app.gd L165 and camp.gd L309.
-- **Accessible mode = Held** (paused between beats, 20 ticks per beat), not today's unlimited pause, to avoid free talk (SPEC §11).
-- Offer **Relaxed** (×¼) only if the owner wants a three-way "Conversation pace: Live · Relaxed · Paused while reading" menu. It costs nothing extra technically.
+- **All three modes are offered in v9: Relaxed (×¼) is the provisional default, then Live, then Held** (accessible, action-based: paused between beats with a fixed per-beat charge). Keep full pause **exactly for v1–v8** (acceptance TM1): gate the policy change on `ruleset_version>=9` in game_app.gd L165 and camp.gd L309.
+- Held keeps an opportunity cost, so talk is never free (SPEC §11).
+- **Centralize timing parameters** (`k` per mode, per-beat charge, invitation lapse, beat spacing) in one tuning file so they can be adjusted after playtesting.
 - Store the preference in `PlayerProfile` preferences, as for existing camera and steering preferences (`remember_preference`, camp.gd L220), not in season state. It is unavailable in multiplayer (RemoteGameSession keeps running).
 - **Required technical changes for Live, Relaxed and Held:**
   1. Split "dialogue" from "suspended/paused". In v9 the overlay must not call `set_paused(true)`, which avoids the global gathering wipe (local_game_session.gd L110–112). Add `LocalGameSession.set_conversation_policy(k, charge)`. App suspension (`_suspend`, game_app.gd L139–160) still fully pauses.
@@ -466,16 +470,13 @@ Mode names and policies are the package-wide set from SPEC §11. The older optio
   5. Autosave mid-conversation is safe because beats are atomic (§3.5). Under Held, pending charge debt is runtime-only and dropped on reload [est; a question for M2 is whether it should instead be saved].
   6. Show the clock and the pace in the overlay (UI_UX.md C6; UI_UX.md "clearly bounded time behavior").
 - **Determinism.** No mode changes per-tick results. The determinism contract stays "same snapshot + same ordered commands at the same ticks → identical JSON" (acceptance TM4).
-- **Unresolved owner decision (OD1).**
-  - Final mode set and default: recommended Live default, Held accessible.
-  - Whether to offer Relaxed.
-  - Whether the preference is surfaced at first run (UI_UX.md §7.4).
+- **Still open (UI, not an owner blocker):** whether the pace preference is surfaced at first run (UI_UX.md §7.4).
 
 ---
 
 ## 9. Milestones
 
-Milestones M1 (pure state, resolver, v9 persistence, privacy), M2 (player conversation, sightings, clock policy) and M3 (NPC initiative, integration, evidence) are specified in [MILESTONES.md](MILESTONES.md), including the acceptance-ID mapping. Normal local GameApp stays on v8 until the M3 gates pass, as 5D did.
+Milestones M1 (pure state, resolver, v9 persistence, privacy), M2 (player conversation, sightings, clock policy) and M3 (NPC initiative, integration, evidence) are specified in [MILESTONES.md](MILESTONES.md), including the acceptance-ID mapping. Normal local GameApp stays on v8 until the M3 gates pass **and** the owner explicitly authorizes v9 (OD4). v9 is exercised only through the test pathway.
 
 ## 10. Test plan
 
@@ -530,7 +531,8 @@ The exact required check counts for every existing simulation, Tonsai and other 
 6. **Identity-keyed replies.** `CampSimulation.REPLIES` uses contestant ids; v9 must not extend that pattern (templates replace it in v9).
 7. **Stale documentation counts.** The v8 bound is 208,846 today vs 207,550 in the 5D CHECKPOINT/SPEC. Gathering is 13055 vs 13052 in VALIDATION. This package cites measured values and lists the stale ones as a follow-up (CHECKPOINT.md) without editing earlier phase documents.
 8. **Bystander geometry cost and correctness.** Per-beat ray checks are cheap by count (§6.3). Because 5E reuses the existing `social_observer` geometry, the remaining risk is physical/abstract parity at the 8 m edge and rebind safety.
-9. **Realistic conversation length.** Reading time makes a full chat 60–100 real seconds, not 20–40 (UI_UX.md §7.1). At Live that is up to about 14 % of a 12-real-minute game day; the owner should confirm the cost (OD1).
+9. **Realistic conversation length.** Reading time makes a full chat 60–100 real seconds, not 20–40 (UI_UX.md §7.1). At the Relaxed default that is about 3.5 % of a 12-real-minute game day (about 14 % at Live). Playtesting tunes it through the central timing parameters (OD1).
+10. **Initiative frequency without a cap (OD6).** With no hard daily maximum, an unlucky combination of motives could produce intrusive bursts. Mitigation: individual context-sensitive cooldowns, rejection memory, one active invitation, and multi-seed distribution reports (M3) that must show both the 3–4/day target and legitimate low-activity days.
 
 ### Reconciled differences (resolved as recommendations; see SPEC §13 and OWNER_DECISIONS.md)
 
@@ -548,6 +550,6 @@ The exact required check counts for every existing simulation, Tonsai and other 
 - Clock display and pace preference placement inside the overlay (UI_UX.md C6, §7.4).
 - Reload mid-conversation: recommended not to reopen (end as `interrupted`).
 
-### Unresolved owner decisions
+### Owner decisions
 
-See [OWNER_DECISIONS.md](OWNER_DECISIONS.md): OD1 (clock modes and default), OD3 (`V9_MAX_BYTES` 3,250,000 vs tighter bounds), OD4 (when to switch normal local GameApp to v9; recommended after the M3 gates, as in 5D).
+OD1–OD14 were decided in the final owner directive (Dec 1, 2026); see [OWNER_DECISIONS.md](OWNER_DECISIONS.md). Still open for the owner: explicit authorization to activate v9 for normal play after M3 (OD4), the OD12 device-dependent UI items, and owner iPhone acceptance (OD14, OUTSTANDING).

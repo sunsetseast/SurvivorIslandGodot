@@ -26,7 +26,9 @@ zero failures. Controlled production scheduler/water completion, observed vs abs
 requester, cursor replay, no-eligible-presence exact v7 state/RNG all pass.
 `--script res://nearcap_test.gd` uses the exact existing gathering-test headroom
 method with appended v8 assertions: v7 1,246,025 -> v8 1,246,345, zero failures,
-exact old fields and local readback. Conservative escaped v8 extension 207,550;
+exact old fields and local readback. Conservative escaped v8 extension 207,550
+(at this M3 point; after the retained-provenance follow-up below the current
+`tribal_storage_test.gd` prints 208,846);
 combined existing maxima require a separate 2.75M v8 cap, no historical cap changes.
 Native six generation writes/reads ~1.05s including repeated strict codec validation.
 `godot --headless --path build/tonsai-project --script res://tests/tribal_physical_test.gd`:
@@ -40,7 +42,8 @@ Chromium production localStorage helper six 382,854-character generations (2,297
 combined), 12.5ms write/read, deliberate quota failure preserved all prior strings.
 This is desktop Chromium evidence, not iPhone Safari acceptance.
 Original simulation CI command passed on pre-final M3 source: foundation/legacy,
-opening/living, water2351, gathering13052, harvesting245, social122/events66/
+opening/living, water2351, gathering13052 (pre-final source; the merged 5D head
+prints 13055), harvesting245, social122/events66/
 continuation84/followup18; new integration78, other new focused checks passed.
 The staged full Tonsai suite is running; final exact-head GitHub CI is authoritative.
 No merge, deployment, private build, owner-device acceptance or independent final
@@ -73,3 +76,12 @@ the retained range. Evicted older references remain bounded by original monotoni
 source cursors. Forged helper/tick regressions plus existing real completion/reload
 checks: `tribal_cooperation_test.gd` 29 checks, zero failures. No outcome journal,
 original assertion, runtime event semantics or private staging guard changed.
+
+## Phase 5E baseline (2026-12-01)
+Base `main` 8568992c1d1d90ea0c67ddda02530bfac0bb38ef. Pinned simulation command
+(`ci/test-simulation.sh`, Godot 4.7.2) exit 0 with: living 186, water 2351,
+gathering 13055, harvesting 245, social 122, events 66, continuation 84, followup 18,
+tribal dynamics 44, encounters 20, integration 78, cooperation 29, storage 12
+(conservative v8 extension bound 208,846). GitHub Actions run 46706916956
+(tree-identical head) succeeded with the same counts. These are the counts 5E must
+preserve. Desktop/headless evidence only; owner iPhone acceptance OUTSTANDING.
