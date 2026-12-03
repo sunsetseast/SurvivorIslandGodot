@@ -18,7 +18,9 @@ cp application/presentation/island_theme.gd "$stage/application/presentation/"; 
 cp application/presentation/fonts/NotoSans-Regular.ttf application/presentation/fonts/NotoSerifDisplay-Regular.ttf "$stage/application/presentation/fonts/"
 mkdir -p "$stage/docs/phase5e1"
 cp docs/phase5e1/baseline_cedc8f9.json "$stage/docs/phase5e1/"
-printf 'config_version=5\n[application]\nconfig/name="Survivor Simulation Test"\n' > "$stage/project.godot"
+# Godot 4.7.2 font-import workers can notify SceneTree from the wrong thread.
+# Match the existing Tonsai-stage compatibility guard; runtime is unchanged.
+printf 'config_version=5\n[application]\nconfig/name="Survivor Simulation Test"\n[editor]\nimport/use_multiple_threads=false\n'  > "$stage/project.godot"
 "$godot" --headless --path "$stage" --editor --import --quit 2>&1 | tee "$stage/import.log"
 "$godot" --headless --path "$stage" --script res://foundation_test.gd 2>&1 | tee "$stage/test.log"
 "$godot" --headless --path "$stage" --script res://season_compatibility_test.gd 2>&1 | tee "$stage/compatibility.log"

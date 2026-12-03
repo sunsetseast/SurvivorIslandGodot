@@ -6,13 +6,13 @@ Godot: `4.7.2.stable.official.ed1daf0bf`, Compatibility renderer.
 
 Completed local checks:
 
-- `conversation_lab_test.gd`: 163 checks, 0 failures; all sixteen scenarios
+- `conversation_lab_test.gd`: 185 checks, 0 failures (including saved baseline hashes); all sixteen scenarios
   replayed twice with identical complete report hashes. Actual accepted beats,
   bounded full capture, synthetic selection, state/RNG observer parity, rejection
   handling, fixture catalog isolation and nonvacuous detector status checked.
-- `conversation_lab_layout_test.gd`: 12 checks, 0 failures. Geometry at 956×440,
+- `conversation_lab_layout_test.gd`: 13 checks, 0 failures. Geometry at 956×440,
   812×375, 667×320, optional Analysis, long transcript scroll preservation and
-  synchronous/frame-yield report parity. This is not physical device evidence.
+  synchronous/frame-yield report parity, including the active-player proxy. This is not physical device evidence.
 - Real SaveCodec reload succeeds at all L7 pressure checkpoints and L15 invitation,
   live and next-day checkpoints. Persisted snapshots/social state match; live
   dialogue intentionally releases. No normal slot or v9 slot is written.
@@ -46,3 +46,8 @@ in isolation at 198.68 simulated seconds for three tribes. No assertion, timeout
 or gameplay was altered; retain this intermittent physical-test evidence. The
 existing initiative-report suite also passed (26 checks), measuring 3.67 human
 approaches/full camp day with its standard active-human proxy.
+
+CI 47196238262 failed before tests while importing NotoSans: Godot 4.7.2
+reported a worker-thread `propagate_notification` violation and signal 11. The
+simulation stage now uses the same serial-import setting already established in
+the Tonsai stage. No font or runtime behavior was replaced.
