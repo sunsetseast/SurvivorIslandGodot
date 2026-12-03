@@ -75,6 +75,10 @@ fi
 if [[ "${SURVIVOR_V9_TEST_PATHWAY:-0}" == 1 ]]; then
   printf '\n[survivor_phase5e]\nv9_test_pathway=true\n' >> "$stage/project.godot"
 fi
+# Owner Conversation Laboratory (Phase 5E.1): preview builds only; still needs ?convlab=1.
+if [[ "${SURVIVOR_CONVERSATION_LAB:-0}" == 1 ]]; then
+  printf '\n[survivor_phase5e_lab]\nconversation_lab=true\n' >> "$stage/project.godot"
+fi
 if [[ -n "${SURVIVOR_WSS_ENDPOINT:-}" ]]; then
   if [[ ! "$SURVIVOR_WSS_ENDPOINT" =~ ^wss://[a-zA-Z0-9.-]+(:[0-9]+)?/ws$ ]]; then
     echo "SURVIVOR_WSS_ENDPOINT must be wss://your-host/ws" >&2
