@@ -37,7 +37,7 @@ func _initialize() -> void:
         check(report.placeholder, scenario.id + ": placeholder scenarios are labelled")
         check(ConversationLabScenarios.run(scenario).hash == report.hash, scenario.id + ": deterministic replay")
         check(report.metrics.keys() == ConversationLabMetrics.METRICS.keys(), scenario.id + ": every baseline metric reported")
-        var captured := report.transcript.map(func(l: Dictionary) -> String: return l.text)
+        var captured: Array = report.transcript.map(func(l: Dictionary) -> String: return l.text)
         check(report.trace.all(func(e: Dictionary) -> bool: return str(e.event.get("reply", "")).is_empty() or captured.has(str(e.event.reply))), scenario.id + ": every engine reply is captured (12-row transcript cap safe)")
         check(int(report.metrics.slot_leaks) == 0, scenario.id + ": no unfilled template slots")
         check(report.trace.all(func(e: Dictionary) -> bool: return e.state.has("relationship_deltas") and e.state.has("new_memories") and e.state.has("new_claims") and e.state.has("intentions")), scenario.id + ": each step carries the state inspector")
