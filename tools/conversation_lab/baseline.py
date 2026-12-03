@@ -34,7 +34,7 @@ def main():
         payload = {
             "format": 2, "engine_commit": ENGINE, "harness_commit": args.harness_commit,
             "harness_version": reports[0]["harness_version"],
-            "engine_adapter": "Optional fixture catalog injection in restore only; normal default unchanged. Observer overrides delegate exactly once; parity covered by tests.",
+            "engine_adapter": "Optional fixture catalog injection in restore and SaveCodec validation only; normal default unchanged. Observer overrides delegate exactly once; parity covered by tests.",
             "methodology": "Fixed seeds, expanded explicit command sequences, command IDs, actual engine outcomes. Hashes cover the complete raw trace, all offered options, owner state, event stream and assessment. Every scenario replayed twice. Metrics carry denominators and methods; provisional thresholds are not pass gates.",
             "raw_run_sha256": hashlib.sha256(args.reference.read_bytes()).hexdigest(),
             "raw_event_streams": "Generate with conversation_lab_run.gd --scenario all --verify --out RUN.json; interactive Analysis downloads complete reports. Baseline retains summaries and definitions rather than duplicating raw streams.",
