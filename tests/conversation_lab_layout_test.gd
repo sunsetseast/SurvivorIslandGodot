@@ -36,12 +36,14 @@ func _run() -> void:
     check(previous>0 and absf(bar.value-previous)<1,"refresh preserves position while reviewing long transcript")
     ui.lab.close()
     ui.queue_free()
-    for step: Dictionary in [{"op":"advance","ticks":80},{"op":"wait_invitation","max_ticks":32}]:
+    for step: Dictionary in [{"op":"advance","ticks":80},{"op":"wait_invitation","max_ticks":32},{"op":"advance","ticks":80,"proxy":true}]:
+        var definition := ConversationLabScenarios.find("L3")
+        if step.get("proxy",false): definition.setup.append_array([{"op":"scheduling","mode":"abstract"},{"op":"player_proxy","enabled":true,"seed":9042}])
         var sync := ConversationLab.new()
-        sync.start(ConversationLabScenarios.find("L3"))
+        sync.start(definition)
         sync.apply(step)
         var yielding := ConversationLab.new()
-        yielding.start(ConversationLabScenarios.find("L3"))
+        yielding.start(definition)
         await yielding.apply_timed(step,self)
         check(sync.report().hash==yielding.report().hash,"frame yields preserve exact report for "+step.op)
         sync.close()

@@ -27,9 +27,11 @@ Baseline findings (expected limitations are observations, not test passes):
   bound. This is confirmed retention loss, not a global-volume approximation.
 - L8: two unknown separations cost zero; observed player movement during a pending
   request costs the existing `[-2,0,0,0]` once. Prior walk-away corrections remain.
-- L16 records 22 actual NPC-to-NPC beats from ten normal scheduled exchanges.
-  Player approaches are reported separately and were zero in these fixtures;
-  controlled physical/abstract presence and availability constraints are recorded.
+- L1 records one forced opener and one genuinely scheduled player approach;
+  the latter uses the declared active-human proxy (independent seed 9042).
+  L16 records 28 actual NPC-to-NPC beats from thirteen normal scheduled exchanges.
+  All eight NPC owner projections/provenance are captured. No NPC scores or
+  production decisions were changed to obtain these observations.
 - No Day-1 strategic intents, semantic contradiction/deception/correction detector,
   direct player social assertion, or autonomous in-exchange NPC development is
   credited. Meaningful-question response gaps remain future-engine defects.
@@ -37,3 +39,10 @@ Baseline findings (expected limitations are observations, not test passes):
 Full private build, exported Web checks, required CI runs, isolated publication,
 anonymous denial checks and screenshots: pending at this implementation checkpoint.
 Owner physical iPhone Safari acceptance remains outstanding.
+
+An initial broad build hit the existing three-tribe physical arrival deadline
+while multiple test processes were running. The unchanged physical test passed
+in isolation at 198.68 simulated seconds for three tribes. No assertion, timeout
+or gameplay was altered; retain this intermittent physical-test evidence. The
+existing initiative-report suite also passed (26 checks), measuring 3.67 human
+approaches/full camp day with its standard active-human proxy.

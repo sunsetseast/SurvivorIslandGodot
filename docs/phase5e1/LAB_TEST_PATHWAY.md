@@ -34,7 +34,8 @@ transcripts appear in L16 and in the full report. Unsupported moves stay absent.
 
 Analysis is optional: state/intents, owned memories/provenance, relationships and
 initiative, metrics/baseline, full replay report/hash. Developer fields never enter
-ordinary game views. Partial interactive sessions naturally differ from a full
+ordinary game views. Read-only browser QA telemetry additionally requires
+`&review`; the owner playable URL does not need it. Partial interactive sessions naturally differ from a full
 scripted baseline. Download report includes definitions, commands, options, event
 stream, complete transcript and state changes.
 
@@ -52,7 +53,8 @@ python3 tools/conversation_lab/baseline.py compare \
 The runner also supports `--json`, `--scenario L1`…`L16`, and `--compare <baseline>`.
 Differences require review; a metric change is not automatically improvement or
 regression. Missing scenarios, incompatible methods and unexpected hash changes
-are flagged. The baseline identifies exact engine and harness provenance, seeds,
+are flagged. A future engine candidate must declare its actual engine commit
+in the harness metadata rather than retaining the pinned cedc8f9 label. The baseline identifies exact engine and harness provenance, seeds,
 expanded definitions, hashes, counts, methods, limitations and unverified metrics.
 
 Physical iPhone acceptance remains outstanding. On landscape Safari, check

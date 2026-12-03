@@ -13,7 +13,14 @@ accept={'op':'answer_invitation','answer':'accept'}
 end={'op':'end'}
 rows=[]
 rows.append(row(1,'NPC-led agenda','Forced bond opener versus scheduled initiative; engine menu and motive continuity are observed, not repaired.',[ready,forced('bond'),inspect('forced_opener'),accept]+[act() for _ in range(3)]+[end,{'op':'wait_invitation','max_ticks':2400},inspect('autonomous_first_day'),{'op':'wait_invitation','max_ticks':4800},inspect('autonomous_extended'),{'op':'fixture','fixture':{'op':'scheduling','mode':'abstract'}},{'op':'wait_invitation','max_ticks':4800},inspect('autonomous_abstract')]))
-rows[0]['steps'] += [step for _ in range(60) for step in [{'op':'fixture','fixture':{'op':'activity','owner':'player','activity':'fire'}},{'op':'advance','ticks':80}]]+[inspect('autonomous_player_activity')]
+# A declared human-activity proxy diagnoses the old idle/physical headless
+# fixture separately from forced NPC intentions. This is the existing report
+# fixture's player scheduler on an independent fixed RNG, not NPC score tuning.
+rows[0]['steps'] = rows[0]['steps'][:13]+[
+ {'op':'fixture','fixture':{'op':'scheduling','mode':'abstract'}},
+ {'op':'fixture','fixture':{'op':'player_proxy','enabled':True,'seed':9042}},
+ {'op':'wait_invitation','max_ticks':4800},inspect('autonomous_active_player'),accept,act(),end]
+rows[0]['description'] = 'Compare forced agenda, unattended physical windows, and normal abstract NPC scheduling with an explicitly seeded human activity proxy. No NPC intention or score is forced in the proxy phase.'
 rows.append(row(2,'Questions and responses','Compare share-news and practical openers; meaningful-question classification requires review, request answers are explicit.',[ready,{'op':'fixture','fixture':{'op':'memory','owner':'partner','subject':'fourth','kind':1,'key':'L2:news'}},forced('share_news'),inspect('news_question'),accept,inspect('news_responses'),act(),end,ready,{'op':'fixture','fixture':{'op':'need','owner':'partner'}},dict(forced('practical'),subject='water'),inspect('practical_question'),accept,inspect('request_answers'),{'op':'answer_request','answer':'defer'},end]))
 setup=[{'op':'meet','a':'player','b':'partner'}]+[{'op':'meet','a':'player','b':r} for r in ['third','fourth','fifth','sixth','seventh']]
 rows.append(row(3,'Known identities and eligible subjects','Seven known same-tribe third parties are expected; five have first impressions. Asking for an opinion is not asserting one.',[begin(),inspect('eligibility'),act('read_person:trust','third'),inspect('direct_trust_absent'),{'op':'fixture','fixture':{'op':'status','owner':'third','value':'eliminated'}},inspect('eligibility_after_status'),{'op':'fixture','fixture':{'op':'meet','a':'player','b':'eighth'}},inspect('eligibility_after_encounter'),end],setup))
@@ -50,7 +57,12 @@ profiles=[{}, {'aggression':10}, {'paratend':10}, {'likeability':10}, {'connecti
 cast={r:{'attributes':dict({'likeability':5,'connections':5,'honesty':5,'paratend':5,'aggression':5},**attrs)} for r,attrs in zip(['partner','third','fourth','fifth','sixth','seventh'],profiles)}
 rows.append(row(14,'Personality contrasts','Six declared rating profiles spanning all five resolver styles, fixed intents and equal relationship bands. Response distributions are measured; human recognizability remains unmeasured.',steps,base+[{'op':'edge','owner':r,'subject':'player','scores':[600,500,500,600]} for r in ['third','fourth','fifth','sixth','seventh']],cast=cast))
 rows.append(row(15,'Save/reload continuity','Compare exact saved state, transient live-talk restoration and identical continued commands; intentional release of transient talks is reported rather than hidden.',[ready,forced('bond'),{'op':'restore_probe'},accept,act(),{'op':'restore_probe'},end,{'op':'advance','ticks':2880},{'op':'restore_probe'}]))
-rows.append(row(16,'Autonomous NPC-to-NPC exchanges','Observe normal scheduling with the player separated from every other contestant. Record every resolver beat and each owner projection; no forced intentions in this scenario.',[{'op':'fixture','fixture':{'op':'scheduling','mode':'abstract'}}]+[{'op':'separate','a':'player','b':r} for r in ['partner','third','fourth','fifth','sixth','seventh','eighth','ninth']]+[{'op':'advance','ticks':480},inspect('npc_network')]))
+rows.append(row(16,'Autonomous NPC-to-NPC exchanges','Two NPCs own observations about a third. Normal abstract scheduling, player unavailable elsewhere; owner-local provenance and all real resolver beats captured.',[
+ {'op':'fixture','fixture':{'op':'scheduling','mode':'abstract'}},
+ {'op':'fixture','fixture':{'op':'unavailable','owner':'player','reason':'elsewhere'}},
+ {'op':'advance','ticks':480}]+[dict(inspect('npc_network',r),include_sightings=True) for r in ['partner','third','fourth','fifth','sixth','seventh','eighth','ninth']],base+[
+ {'op':'memory','owner':'partner','subject':'fourth','kind':1,'key':'L16:partner-observed'},
+ {'op':'memory','owner':'third','subject':'fourth','kind':1,'key':'L16:third-observed'}]))
 # Use a source constant so Godot export includes definitions without extra loose files.
 Path('simulation/conversation_lab_scenarios.gd').write_text('''class_name ConversationLabScenarios
 extends RefCounted

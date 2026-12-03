@@ -4,7 +4,7 @@
     {
       "id": "L1",
       "title": "NPC-led agenda",
-      "description": "Forced bond opener versus scheduled initiative; engine menu and motive continuity are observed, not repaired.",
+      "description": "Compare forced agenda, unattended physical windows, and normal abstract NPC scheduling with an explicitly seeded human activity proxy. No NPC intention or score is forced in the proxy phase.",
       "seed": 42,
       "tribes": 2,
       "placeholder": false,
@@ -99,738 +99,40 @@
           }
         },
         {
+          "op": "fixture",
+          "fixture": {
+            "op": "scheduling",
+            "mode": "abstract"
+          }
+        },
+        {
+          "op": "fixture",
+          "fixture": {
+            "op": "player_proxy",
+            "enabled": true,
+            "seed": 9042
+          }
+        },
+        {
           "op": "wait_invitation",
           "max_ticks": 4800
         },
         {
           "op": "inspect",
-          "label": "autonomous_abstract",
+          "label": "autonomous_active_player",
           "owner": "player"
         },
         {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
+          "op": "answer_invitation",
+          "answer": "accept"
         },
         {
-          "op": "advance",
-          "ticks": 80
+          "op": "act",
+          "intent": "@first",
+          "subject": ""
         },
         {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "fixture",
-          "fixture": {
-            "op": "activity",
-            "owner": "player",
-            "activity": "fire"
-          }
-        },
-        {
-          "op": "advance",
-          "ticks": 80
-        },
-        {
-          "op": "inspect",
-          "label": "autonomous_player_activity",
-          "owner": "player"
+          "op": "end"
         }
       ]
     },
@@ -12807,7 +12109,7 @@
     {
       "id": "L16",
       "title": "Autonomous NPC-to-NPC exchanges",
-      "description": "Observe normal scheduling with the player separated from every other contestant. Record every resolver beat and each owner projection; no forced intentions in this scenario.",
+      "description": "Two NPCs own observations about a third. Normal abstract scheduling, player unavailable elsewhere; owner-local provenance and all real resolver beats captured.",
       "seed": 42,
       "tribes": 2,
       "placeholder": false,
@@ -12825,6 +12127,20 @@
             500,
             600
           ]
+        },
+        {
+          "op": "memory",
+          "owner": "partner",
+          "subject": "fourth",
+          "kind": 1,
+          "key": "L16:partner-observed"
+        },
+        {
+          "op": "memory",
+          "owner": "third",
+          "subject": "fourth",
+          "kind": 1,
+          "key": "L16:third-observed"
         }
       ],
       "steps": [
@@ -12836,44 +12152,12 @@
           }
         },
         {
-          "op": "separate",
-          "a": "player",
-          "b": "partner"
-        },
-        {
-          "op": "separate",
-          "a": "player",
-          "b": "third"
-        },
-        {
-          "op": "separate",
-          "a": "player",
-          "b": "fourth"
-        },
-        {
-          "op": "separate",
-          "a": "player",
-          "b": "fifth"
-        },
-        {
-          "op": "separate",
-          "a": "player",
-          "b": "sixth"
-        },
-        {
-          "op": "separate",
-          "a": "player",
-          "b": "seventh"
-        },
-        {
-          "op": "separate",
-          "a": "player",
-          "b": "eighth"
-        },
-        {
-          "op": "separate",
-          "a": "player",
-          "b": "ninth"
+          "op": "fixture",
+          "fixture": {
+            "op": "unavailable",
+            "owner": "player",
+            "reason": "elsewhere"
+          }
         },
         {
           "op": "advance",
@@ -12882,7 +12166,50 @@
         {
           "op": "inspect",
           "label": "npc_network",
-          "owner": "player"
+          "owner": "partner",
+          "include_sightings": true
+        },
+        {
+          "op": "inspect",
+          "label": "npc_network",
+          "owner": "third",
+          "include_sightings": true
+        },
+        {
+          "op": "inspect",
+          "label": "npc_network",
+          "owner": "fourth",
+          "include_sightings": true
+        },
+        {
+          "op": "inspect",
+          "label": "npc_network",
+          "owner": "fifth",
+          "include_sightings": true
+        },
+        {
+          "op": "inspect",
+          "label": "npc_network",
+          "owner": "sixth",
+          "include_sightings": true
+        },
+        {
+          "op": "inspect",
+          "label": "npc_network",
+          "owner": "seventh",
+          "include_sightings": true
+        },
+        {
+          "op": "inspect",
+          "label": "npc_network",
+          "owner": "eighth",
+          "include_sightings": true
+        },
+        {
+          "op": "inspect",
+          "label": "npc_network",
+          "owner": "ninth",
+          "include_sightings": true
         }
       ]
     }

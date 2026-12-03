@@ -39,6 +39,8 @@ var observations: Array = []
 var _command_log: Array = []
 var _event_cursor := 0
 var _physical := true
+var _player_proxy := false
+var _proxy_rng := RandomNumberGenerator.new()
 
 ## Builds the season for `scenario_value` and applies its setup. False on error.
 func start(scenario_value: Dictionary) -> bool:
@@ -49,6 +51,7 @@ func start(scenario_value: Dictionary) -> bool:
     _sequence = 0
     _event_cursor = 0
     _physical = true
+    _player_proxy = false
     transcript.clear()
     error = ""
     _previous = []
@@ -108,6 +111,7 @@ func apply(step: Dictionary) -> Dictionary:
         "inspect":
             var owner := _id(step.get("owner","player"))
             var snapshot := {"projection_audit":_projection_audit(),"label":step.get("label","probe"),"tick":sim.tick,"day":sim.day(),"owner":owner,"view":sim.conversation_view(sim.player_id).duplicate(true),"social_bytes":JSON.stringify(sim.social_exchange).to_utf8_buffer().size(),"history":sim.social_exchange.history.get(owner,[]).duplicate(true),"expectations":sim.social_exchange.expectations.get(owner,[]).duplicate(true),"claims":sim.social_exchange.claims.get(owner,[]).duplicate(true),"projection":SocialExchange.projection(sim.social_exchange,owner),"profile":sim._profiles[owner].duplicate(true),"attributes":sim.roster[owner].attributes.duplicate(true),"opportunities":sim.opportunities(owner,player() if owner != player() else _id("partner")),"social_memories":SocialState.projection(sim.social_state,owner),"presence_context":{"physical":_physical,"player_anchor":sim._social_occupied_anchor(player()),"player_available":SocialInitiative.available(sim,player()),"own_routes":sim.gathering_state.routes.keys().filter(func(id: String) -> bool: return _owners().has(id))}}
+            if step.get("include_sightings",false): snapshot["sightings"] = sim.social_exchange.sightings.get(owner,[]).duplicate(true)
             observations.append(snapshot)
             result = {"ok":true}
         "fixture":
@@ -141,7 +145,7 @@ func apply(step: Dictionary) -> Dictionary:
                     if JSON.stringify(canonical(original[key]),"",true) != JSON.stringify(canonical(loaded.get(key)),"",true): differences.append(key)
                 observations.back()["social_equal"] = JSON.stringify(canonical(original.social_exchange),"",true) == JSON.stringify(canonical(loaded.social_exchange),"",true)
             observations.back()["different_fields"] = differences
-            observations.back()["continuation"] = "Not executed: probe must not mutate the measured live season. Transient live talks are intentionally released on restore."
+            observations.back()["continuation"] = _continuity(restored) if scenario.get("id","") == "L15" and restored != null else "Not executed: probe must not mutate the measured live season. Transient live talks are intentionally released on restore."
             result = {"ok":same}
         "begin":
             result = _send({"kind":"talk.begin", "target":_id(step.get("with", "partner")), "privacy":str(step.get("privacy", "open"))})
@@ -212,6 +216,9 @@ func _finish(entry: Dictionary, result: Dictionary, view: Dictionary) -> Diction
     entry["lines"] = _collect_lines(entry)
     entry["view"] = _view_summary(sim.conversation_view(sim.player_id))
     entry["state"] = _state_delta()
+    if scenario.get("id","") == "L11":
+        entry["owner_projections"] = {}
+        for owner: String in _owners(): entry.owner_projections[names[owner]] = SocialExchange.projection(sim.social_exchange,owner)
     _event_cursor = (sim as ConversationLabSimulation).lab_events.size()
     trace.append(entry)
     return entry
@@ -295,6 +302,17 @@ func _advance(ticks: int, until: String) -> int:
         if int(sim.conditions[me].hydration) <= 75 * LivingCampRules.SCALE and not sim.camps[location].conversations.has(me): sim.drink_canteen(me)
         var physical: Array[String] = []
         if _physical: physical.append(location)
+        if _player_proxy:
+            # Reuse the established initiative-report human proxy. Only the
+            # synthetic player's input is automated, on its OWN explicit RNG.
+            var camp: CampSimulation = sim.camps[location]
+            if camp.people[me].stage != "occupied" and not camp.conversations.has(me) and not sim.social_exchange.invitations.has(me):
+                var previous: Dictionary = camp.people[me].duplicate(true)
+                var profile: Dictionary = sim._profiles[me].duplicate()
+                profile["water_available"] = false
+                camp.schedule(me,sim.tick,false,_proxy_rng,sim.conditions[me],profile)
+                if previous != camp.people[me]:
+                    (sim as ConversationLabSimulation).lab_events.append({"kind":"player_proxy_input","tick":sim.tick,"activity":str(camp.people[me].activity),"stage":str(camp.people[me].stage)})
         sim.advance_locations(physical)
         count += 1
     return count
@@ -412,6 +430,11 @@ func _state_delta() -> Dictionary:
 func _setup(step: Dictionary) -> bool:
     var op := str(step.get("op", ""))
     match op:
+        "player_proxy":
+            _player_proxy = bool(step.get("enabled",true))
+            _proxy_rng.seed = int(step.get("seed",9042))
+        "unavailable":
+            sim.unavailable[_id(step.get("owner","player"))] = str(step.get("reason","elsewhere"))
         "scheduling":
             _physical = step.get("mode", "physical") != "abstract"
             sim.social_physical_locations.clear()
@@ -516,3 +539,40 @@ static func canonical(value: Variant) -> Variant:
         for row: Variant in value: result.append(canonical(row))
         return result
     return value
+
+## Reconstruct an uninterrupted control by replay, then continue that control
+## and the real decoded restore with identical commands. Neither fork mutates
+## the owner's measured season. Prior probes themselves have no game effects.
+func _continuity(restored: SeasonSimulation) -> Dictionary:
+    var control := ConversationLab.new()
+    control.start(scenario)
+    for prior: Dictionary in trace:
+        if prior.op == "restore_probe": continue
+        control.apply(prior.step)
+    var source := control.sim
+    var control_matches := JSON.stringify(canonical(source.snapshot()),"",true)==JSON.stringify(canonical(sim.snapshot()),"",true)
+    var current := source.conversation_view(source.player_id)
+    var target := str(current.get("with",_id("partner")))
+    var request := {"kind":"talk.begin","actor":player(),"target":target,"privacy":"open","id":("lab:continuity:"+str(trace.size())).md5_text()}
+    if current.has("invitation"):
+        request = {"kind":"talk.answer","actor":player(),"target":current.invitation.from,"token":current.invitation.token,"answer":"accept","id":request.id}
+    elif current.get("active",false):
+        var intent := control._pick_intent(current,"@first")
+        request = {"kind":"talk.act","actor":player(),"target":current.with,"exchange":current.exchange,"step":current.step,"intent":intent,"subject":control._pick_subject(current,intent,"@first"),"id":request.id}
+    restored.dynamics_observer = source.dynamics_observer
+    restored.social_physical_locations.assign(source.social_physical_locations)
+    var observation := {"target":request.target,"location":source.roster[player()].location,"distance":1.0,"accessible":true}
+    var uninterrupted := source.command(source.player_id,request,observation)
+    var reloaded := restored.command(restored.player_id,request,observation)
+    var physical: Array[String] = []
+    if _physical: physical.append(source.roster[player()].location)
+    for i in 16:
+        source.advance_locations(physical)
+        restored.advance_locations(physical)
+    var result := {"control_snapshot_equal_before":control_matches,"command":request,"uninterrupted_reply":uninterrupted,"reloaded_reply":reloaded,
+        "events_equal":JSON.stringify(canonical(uninterrupted),"",true)==JSON.stringify(canonical(reloaded),"",true),
+        "state_equal_after_16_ticks":JSON.stringify(canonical(source.snapshot()),"",true)==JSON.stringify(canonical(restored.snapshot()),"",true),
+        "method":"Uninterrupted control reconstructed from fixed inputs; prior read-only probes skipped. Restored fork uses real SaveCodec. Live dialogue release is reported as a continuity limitation, never hidden."}
+    restored.dynamics_observer = Callable()
+    control.close()
+    return result

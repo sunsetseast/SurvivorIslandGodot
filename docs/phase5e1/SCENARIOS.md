@@ -9,7 +9,7 @@ Nothing is scored successful solely because a detector or behavior is absent.
 
 | ID | Measurement and controlled inputs |
 |---|---|
-| L1 | Forced bond opener and three player beats, then first-day/extended physical, abstract and declared player-activity scheduling observations. Forced intentions are never counted as autonomous approaches. |
+| L1 | Forced bond opener and three player beats, then first-day/extended physical, abstract and declared player-activity proxy scheduling observations (independent seed 9042). Forced intentions are never counted as autonomous approaches. |
 | L2 | Owned witnessed-news opener; practical water request and explicit defer answer. Captures actual menus, not fabricated meaningful-answer branches. |
 | L3 | Seven known eligible third parties; only five first impressions. Then inactive contestant and a new encounter change the independently expected subject set. Speaker/listener remain excluded. |
 | L4 | Owned witnessed work, read-person question and actual offered follow-up. No invented player assertion or reason. |
@@ -23,8 +23,8 @@ Nothing is scored successful solely because a detector or behavior is absent.
 | L12 | Real engine exchange plus labelled UI-only long text and longest authored template from each family with worst-case slots. No injected engine utterance or enabled fake response. |
 | L13 | Forty forced NPC-led samples across valid motives; catalog ask/tell act tags are a syntactic proxy, not semantic question classification. |
 | L14 | Six profiles spanning five resolver styles, same three intents and equal relationship bands. Matching style/intent/band response histograms and descriptive Jensen–Shannon divergence; small samples do not establish human recognizability. |
-| L15 | Real checksummed SaveCodec reload at invitation, live dialogue and next day. Canonical persisted state compared; transient live dialogue release reported separately. |
-| L16 | Normal abstract NPC scheduling for 480 ticks, player separated; every actual NPC-to-NPC beat captured, no forced intentions. |
+| L15 | Real checksummed SaveCodec reload at invitation, live dialogue and next day. Reconstruct an uninterrupted control from the same fixed inputs, continue both forks with identical commands and 16 ticks, and compare responses/state without mutating the measured season. Transient live dialogue release is an explicit limitation. |
+| L16 | Two NPCs own observations of a third. Normal abstract scheduling for 480 ticks, player unavailable elsewhere; all eight NPC owners’ claims/sightings/provenance and every actual beat captured, no forced intentions. |
 
 Metrics carry a status, denominator and methodology. Semantic response matching,
 rhetorical/meaningful-question classification, naturalness and structural synonym
@@ -38,9 +38,10 @@ player approaches, scheduled NPC exchanges and ordinary replies. High aggregate
 NPC activity from other conversations does not establish player-facing initiative.
 The headless physical camp has no locomotion scene; abstract idle humans have no
 occupied activity anchor, and unattended player conditions can become unsafe.
-Presence/availability probes expose those fixture constraints. Zero player
-approaches in these observations is not proof that the production scheduler lacks
-initiative. L16 independently demonstrates normally scheduled NPC exchanges.
+Presence/availability probes expose those fixture constraints. The declared active-human proxy reuses the existing initiative-report fixture
+with its own fixed RNG; it automates only player activity, never NPC intentions,
+scores or decisions. L1 records a real scheduled approach after its unattended
+physical windows. L16 independently demonstrates normal NPC exchanges.
 
 The baseline preserves template/retention/storage limits and their consequences.
 It does not discard significant memories to improve storage figures or silently

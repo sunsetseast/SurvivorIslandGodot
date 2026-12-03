@@ -25,9 +25,11 @@ var _last_window := Vector2.ZERO
 var _download_button: Button
 var _qa: Dictionary = {}
 var _replay_button: Button
+var _review_enabled := false
 
 func _ready() -> void:
     layer = 10
+    if OS.has_feature("web"): _review_enabled = bool(JavaScriptBridge.eval("new URLSearchParams(location.search).has('review')"))
     scenarios = ConversationLabScenarios.all()
     add_child(_root)
     _root.theme = Theme.new()
@@ -59,10 +61,12 @@ func _ready() -> void:
     _picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     for scenario: Dictionary in scenarios: _picker.add_item(str(scenario.id)+" · "+str(scenario.title))
     _picker.item_selected.connect(func(_i: int) -> void: reset())
+    _picker.get_popup().add_theme_constant_override("v_separation",22)
     top.add_child(_picker)
     for i in 18: _player.add_item("Play as %02d" % (i+1),i+1)
     _player.custom_minimum_size.y = 44
     _player.item_selected.connect(func(_i: int) -> void: reset())
+    _player.get_popup().add_theme_constant_override("v_separation",22)
     top.add_child(_player)
     _analysis.text = "Analysis"
     _analysis.custom_minimum_size.y = 44
@@ -79,6 +83,7 @@ func _ready() -> void:
     _partner.clip_text = true
     _partner.custom_minimum_size = Vector2(140,44)
     _partner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _partner.get_popup().add_theme_constant_override("v_separation",22)
     controls.add_child(_partner)
     _button(controls,"Talk",func() -> void: _do({"op":"begin","with":_partner.get_item_metadata(_partner.selected)}))
     _button(controls,"End",func() -> void: _do({"op":"end"}))
@@ -103,6 +108,7 @@ func _ready() -> void:
     side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     body.add_child(side)
     for item: String in ["State & intents","Memories & provenance","Relationships & initiative","Metrics & baseline","Replay & full report"]: _tool.add_item(item)
+    _tool.get_popup().add_theme_constant_override("v_separation",22)
     _tool.custom_minimum_size.y = 44
     _download_button = _button(side,"Download report",_download)
     _tool.item_selected.connect(func(_i: int) -> void: _inspect())
@@ -129,7 +135,7 @@ func _process(_delta: float) -> void:
             _playing = false
             refresh()
     if _busy: _status.text = ("Replay paused" if lab.paused else "Simulating")+" · tick %d · step %d/%d" % [lab.sim.tick,_cursor,lab.scenario.steps.size()]
-    if OS.has_feature("web"):
+    if OS.has_feature("web") and _review_enabled:
         _qa.merge({"busy":_busy,"cursor":_cursor,"playing":_playing,"tick":lab.sim.tick},true)
         # Read-only diagnostics, scoped to this gated lab. No gameplay commands.
         _qa["controls"] = _control_positions(_root)
@@ -268,6 +274,8 @@ func refresh() -> void:
                     for subject: Dictionary in choice.get("subjects",[]):
                         if str(subject.ref) == str(entry.chosen.subject): label = label.replace("{subject}",subject.label)
             lines.append("[color=#f3d795][b]You · action%s[/b][/color]\n%s" % [" (refused)" if not entry.ok else "",_escape(label)])
+        if entry.ok and entry.op in ["answer_request","answer_invitation","end"]:
+            lines.append("[color=#f3d795][b]You · action[/b][/color]\n"+_escape("End conversation" if entry.op=="end" else ("Request: " if entry.op=="answer_request" else "Approach: ")+str(entry.step.get("answer",""))))
         for line: Dictionary in entry.lines:
             if line.get("npc_to_npc",false) and lab.scenario.id != "L16": continue
             lines.append("[color=#a9dccc][b]%s[/b][/color]\n%s" % [str(line.name),_escape(str(line.text))])
@@ -281,13 +289,14 @@ func refresh() -> void:
     var text := "\n\n".join(lines)
     if text != _rendered:
         var scroll := _transcript.get_v_scroll_bar()
-        var at_bottom := scroll.value+scroll.page >= scroll.max_value-8
+        var at_bottom := not _rendered.is_empty() and scroll.value+scroll.page >= scroll.max_value-8
         var old := scroll.value
-        _transcript.text = text
+        if not _rendered.is_empty() and text.begins_with(_rendered): _transcript.append_text(text.substr(_rendered.length()))
+        else: _transcript.text = text
         _rendered = text
         if is_inside_tree(): _preserve_scroll.call_deferred(at_bottom,old)
     _replay_button.text = "Pause" if _playing else "Resume" if _cursor > 0 and _cursor < lab.scenario.steps.size() else "Replay"
-    _status.text = ("Automated replay" if _playing else "Interactive play")+" · "+str(lab.scenario.id)+" · day %d · step %d/%d · " % [lab.sim.day(),_cursor,lab.scenario.steps.size()]+("Conversation open" if view.get("active",false) else "Conversation ended" if not lab.trace.is_empty() else "Ready")
+    _status.text = ("Automated replay" if _playing else "Interactive play")+" · "+str(lab.scenario.id)+" · day %d · step %d/%d · " % [lab.sim.day(),_cursor,lab.scenario.steps.size()]+("Conversation open" if view.get("active",false) else "Approach waiting" if view.has("invitation") else "Conversation ended" if view.has("closed") else "Ready")
     if not lab.error.is_empty(): _status.text = lab.error
     if _analysis.button_pressed: _inspect()
     _qa.merge({"scenario":lab.scenario.id,"scenario_count":scenarios.size(),"trace_count":lab.trace.size(),"transcript_lines":lab.transcript.size(),"cursor":_cursor,"playing":_playing,"busy":_busy,"ruleset":lab.sim.ruleset_version,"active":view.get("active",false),"choices":view.get("choices",[]),"analysis":_analysis.button_pressed,"saves":"none","cloud":false},true)
@@ -306,11 +315,16 @@ func _report() -> Dictionary:
     return _report_cache
 
 func _inspect() -> void:
+    if _playing or _busy:
+        _inspector.text = "Automated replay is running. Pause at a command boundary to inspect the complete report.\nCurrent tick: "+str(lab.sim.tick)+"\n"+JSON.stringify(lab.view(),"  ",true)
+        return
     var data: Variant = {}
     match _tool.selected:
         0: data = {"view":lab.view(),"latest_command":lab.trace.back() if not lab.trace.is_empty() else {},"note":"Inspection includes hidden engine data. It is never shown in normal gameplay."}
-        1: data = {"owned_projections":lab.observations,"latest_changes":lab.trace.back().state if not lab.trace.is_empty() else {}}
-        2: data = {"resolver_events":(lab.sim as ConversationLabSimulation).lab_events,"latest_changes":lab.trace.back().state if not lab.trace.is_empty() else {}}
+        1:
+            var partner: String = lab.view().get("with",lab.roles.partner)
+            data = {"player_memories":SocialState.projection(lab.sim.social_state,lab.player()),"player_exchange":SocialExchange.projection(lab.sim.social_exchange,lab.player()),"partner_memories":SocialState.projection(lab.sim.social_state,partner),"partner_exchange":SocialExchange.projection(lab.sim.social_exchange,partner),"scenario_checkpoints":lab.observations}
+        2: data = {"resolver_events":(lab.sim as ConversationLabSimulation).lab_events,"latest_changes":lab.trace.back().state if not lab.trace.is_empty() else {},"relationship_history":lab.trace.filter(func(e: Dictionary) -> bool: return not e.state.relationship_deltas.is_empty()).map(func(e: Dictionary) -> Dictionary: return {"step":e.index,"changes":e.state.relationship_deltas})}
         3:
             var baseline := ConversationLabBaseline.load_report(str(lab.scenario.id))
             data = {"measurement":_report().assessment,"baseline":baseline.get("assessment",{}),"comparison":ConversationLabAssessment.compare(_report().assessment,baseline.get("assessment",{})),"note":"Partial interactive sessions differ from the complete scripted baseline. Differences are not automatically improvements."}

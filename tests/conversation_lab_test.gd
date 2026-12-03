@@ -44,6 +44,7 @@ func _initialize() -> void:
         check(report.metrics.slot_leaks==0,scenario.id+": no unresolved slots")
         check(report.assessment.S7.status=="not_implemented" and report.assessment.S7.value==null and report.assessment.S8.status=="not_implemented",scenario.id+": absent detectors receive no vacuous pass")
         print("verified ",scenario.id," ",report.hash.left(12))
+    check(reports.L1.assessment.N1.value.scheduled_player_approaches>0,"normal scheduler approaches the active human proxy separately from the forced fixture")
     var l3: Dictionary = reports.L3
     var first: Dictionary = l3.trace.filter(func(e: Dictionary) -> bool: return e.op=="inspect" and e.step.label=="eligibility")[0]
     check(first.expected_subjects.size()==7 and first.before.option_subjects["read_person:trust"].size()==5,"known identities and first impressions measured separately")
@@ -56,6 +57,9 @@ func _initialize() -> void:
     check(movement.size()==1 and movement[0].state.relationship_deltas["partner>player"]==[-2,0,0,0],"observed movement retains actual small pending-request cost")
     check(reports.L2.assessment.evidence.explicit_practical_answer_options>=3,"practical question exposes agree, decline and defer")
     check(reports.L15.observations.all(func(p: Dictionary) -> bool: return p.snapshot_equal and p.social_equal),"synthetic catalog JSON reload preserves canonical persisted state")
+    check(reports.L15.observations.all(func(p: Dictionary) -> bool: return p.continuation.control_snapshot_equal_before),"continuation control reconstructs the actual original savepoint")
+    check(reports.L15.observations[0].continuation.events_equal and reports.L15.observations[0].continuation.state_equal_after_16_ticks,"invitation save continues identically through real commands and clock advancement")
+    check(not reports.L15.observations[1].continuation.events_equal and reports.L15.observations[1].continuation.reloaded_reply.reason=="invalid_conversation_action","lost live-dialogue continuation is reported as an existing limitation")
     check(reports.L15.observations.any(func(p: Dictionary) -> bool: return p.live_before==1 and p.live_after==0),"transient conversation release is measured explicitly")
     check(reports.L13.engine_events.filter(func(e: Dictionary) -> bool: return e.kind=="npc_opener").all(func(e: Dictionary) -> bool: return e.context=="forced_fixture"),"forced NPC openers retain fixture provenance after invitation acceptance")
     check(reports.L16.engine_events.any(func(e: Dictionary) -> bool: return e.kind=="resolved_move" and e.speaker!=reports.L16.roles.player.id and e.listener!=reports.L16.roles.player.id and e.accepted),"normal scheduling generates actual NPC-to-NPC resolver beats")
