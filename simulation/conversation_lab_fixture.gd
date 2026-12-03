@@ -45,9 +45,9 @@ static func catalog() -> SurvivorContestantCatalog:
     file.close()
     return SurvivorContestantCatalog.new(CATALOG_PATH)
 
-static func configuration(cast: SurvivorContestantCatalog, seed_value: int, tribes: int) -> Dictionary:
+static func configuration(cast: SurvivorContestantCatalog, seed_value: int, tribes: int, selected := 1) -> Dictionary:
     var setup := SurvivorNewSeasonSetup.new()
-    setup.selected_id = 1
+    setup.selected_id = selected
     var division := SurvivorSeasonConfiguration.new()
     division.seed_value = seed_value
     division.count = tribes

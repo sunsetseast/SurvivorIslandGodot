@@ -77,6 +77,8 @@ if [[ "${SURVIVOR_V9_TEST_PATHWAY:-0}" == 1 ]]; then
 fi
 # Owner Conversation Laboratory (Phase 5E.1): preview builds only; still needs ?convlab=1.
 if [[ "${SURVIVOR_CONVERSATION_LAB:-0}" == 1 ]]; then
+  mkdir -p "$stage/docs/phase5e1"
+  cp docs/phase5e1/baseline_cedc8f9.json "$stage/docs/phase5e1/"
   printf '\n[survivor_phase5e_lab]\nconversation_lab=true\n' >> "$stage/project.godot"
 fi
 if [[ -n "${SURVIVOR_WSS_ENDPOINT:-}" ]]; then
@@ -86,7 +88,7 @@ if [[ -n "${SURVIVOR_WSS_ENDPOINT:-}" ]]; then
   fi
   printf '\n[survivor]\nmultiplayer/endpoint="%s"\n' "$SURVIVOR_WSS_ENDPOINT" >> "$stage/project.godot"
 fi
-sed -e 's|^include_filter=""|include_filter="tonsai/generated/layout.json,tonsai/generated/heightfield.bin,application/presentation/fonts/LICENSE.txt,private_cast/catalog.json,controllers/third_party/PHANTOM_CAMERA_LICENSE.txt"|' \
+sed -e 's|^include_filter=""|include_filter="docs/phase5e1/baseline_cedc8f9.json,tonsai/generated/layout.json,tonsai/generated/heightfield.bin,application/presentation/fonts/LICENSE.txt,private_cast/catalog.json,controllers/third_party/PHANTOM_CAMERA_LICENSE.txt"|' \
     -e 's|^exclude_filter=""|exclude_filter="tests/*,tools/*,tonsai/generated/server_collision.scn"|' \
     -e 's|html/experimental_virtual_keyboard=false|html/experimental_virtual_keyboard=true|' \
     export_presets.cfg > "$stage/export_presets.cfg"

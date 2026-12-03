@@ -10,7 +10,9 @@ extends RefCounted
 ## Owner-only gate (modeled on V9_TEST_PATHWAY): a preview build flag written
 ## by ci/build-tonsai.sh (SURVIVOR_CONVERSATION_LAB=1) AND ?convlab=1 on the web.
 
-const FORMAT := 1
+const FORMAT := 2
+const ENGINE_COMMIT := "cedc8f96e25514c905f2e447b2ddd4712733cfd9"
+const HARNESS_VERSION := "5E.1-M1-1"
 const SETTING := "survivor_phase5e_lab/conversation_lab"
 const QUERY := "convlab"
 const MAX_STEP_TICKS := 4800
@@ -33,11 +35,20 @@ var _sequence := 0
 var _edges: Dictionary = {}
 var _memory_sizes: Dictionary = {}
 var _claim_sizes: Dictionary = {}
+var observations: Array = []
+var _command_log: Array = []
+var _event_cursor := 0
+var _physical := true
 
 ## Builds the season for `scenario_value` and applies its setup. False on error.
 func start(scenario_value: Dictionary) -> bool:
     scenario = scenario_value.duplicate(true)
     trace.clear()
+    observations.clear()
+    _command_log.clear()
+    _sequence = 0
+    _event_cursor = 0
+    _physical = true
     transcript.clear()
     error = ""
     _previous = []
@@ -47,10 +58,10 @@ func start(scenario_value: Dictionary) -> bool:
     var cast := ConversationLabFixture.catalog()
     if not cast.available:
         return _fail("fixture catalog unavailable")
-    var config := ConversationLabFixture.configuration(cast, seed_value, int(scenario.get("tribes", 2)))
+    var config := ConversationLabFixture.configuration(cast, seed_value, int(scenario.get("tribes", 2)), int(scenario.get("selected_player",1)))
     if config.is_empty():
         return _fail("fixture configuration invalid")
-    sim = SeasonSimulation.new("1".repeat(32), ("%032x" % seed_value).right(32), seed_value)
+    sim = ConversationLabSimulation.new("1".repeat(32), ("%032x" % seed_value).right(32), seed_value)
     sim.configure(config, cast)
     _assign_roles()
     for role: String in scenario.get("cast", {}):
@@ -90,8 +101,48 @@ func run_all() -> Dictionary:
 func apply(step: Dictionary) -> Dictionary:
     var entry := {"index":trace.size(), "op":str(step.get("op", "")), "step":step.duplicate(true)}
     var result := {}
-    var view := sim.conversation_view(sim.player_id)
+    var view := sim.conversation_view(sim.player_id).duplicate(true)
+    entry["opportunities"] = sim.opportunities(player(),str(view.get("with",_id("partner")))).duplicate(true)
+    entry["expected_subjects"] = _owners().filter(func(id: String) -> bool: return id != player() and id != str(view.get("with",_id("partner"))) and sim.roster[id].status == "active")
     match entry.op:
+        "inspect":
+            var owner := _id(step.get("owner","player"))
+            var snapshot := {"projection_audit":_projection_audit(),"label":step.get("label","probe"),"tick":sim.tick,"day":sim.day(),"owner":owner,"view":sim.conversation_view(sim.player_id).duplicate(true),"social_bytes":JSON.stringify(sim.social_exchange).to_utf8_buffer().size(),"history":sim.social_exchange.history.get(owner,[]).duplicate(true),"expectations":sim.social_exchange.expectations.get(owner,[]).duplicate(true),"claims":sim.social_exchange.claims.get(owner,[]).duplicate(true),"projection":SocialExchange.projection(sim.social_exchange,owner),"profile":sim._profiles[owner].duplicate(true),"attributes":sim.roster[owner].attributes.duplicate(true),"opportunities":sim.opportunities(owner,player() if owner != player() else _id("partner")),"social_memories":SocialState.projection(sim.social_state,owner),"presence_context":{"physical":_physical,"player_anchor":sim._social_occupied_anchor(player()),"player_available":SocialInitiative.available(sim,player()),"own_routes":sim.gathering_state.routes.keys().filter(func(id: String) -> bool: return _owners().has(id))}}
+            observations.append(snapshot)
+            result = {"ok":true}
+        "fixture":
+            result = {"ok":_setup(step.fixture)}
+        "forced_approach":
+            var npc := _id(step.get("from","partner"))
+            var target := _id(step.get("to","player"))
+            var observer := sim as ConversationLabSimulation
+            observer.lab_context = "forced_fixture"
+            var subject := _id(step.get("subject",""))
+            if step.get("motive","") == "share_news" and subject.is_empty():
+                for memory: Dictionary in sim.social_state.owners[npc].memories:
+                    if int(memory.kind) <= 4 and memory.subject != target and memory.subject != npc:
+                        subject = str(memory.id)
+                        break
+            sim.social_exchange.intentions[npc] = {"m":step.get("motive","bond"),"to":target,"st":"seek","ev":"lab:"+str(_sequence),"s":subject,"at":sim.tick,"n":0,"r":-1,"day":sim.day()}
+            result = {"ok":sim._intention_try(npc)}
+            observer.lab_context = "scheduled"
+        "restore_probe":
+            var before := JSON.stringify(canonical(sim.snapshot()),"",true)
+            var catalog := ConversationLabFixture.catalog()
+            var envelope := SaveCodec.decode(SaveCodec.encode(sim.snapshot(),maxi(1,sim.revision),1),catalog)
+            var restored := SeasonSimulation.restore(envelope.state,true,9,catalog) if envelope.get("status","") == "valid" else null
+            var same := restored != null and before==JSON.stringify(canonical(restored.snapshot()),"",true)
+            observations.append({"label":"restore","tick":sim.tick,"codec_status":envelope.get("status","unknown"),"snapshot_equal":same,"live_before":sim._live.size(),"live_after":restored._live.size() if restored != null else -1})
+            var differences: Array = []
+            if restored != null:
+                var original := sim.snapshot()
+                var loaded := restored.snapshot()
+                for key: String in original:
+                    if JSON.stringify(canonical(original[key]),"",true) != JSON.stringify(canonical(loaded.get(key)),"",true): differences.append(key)
+                observations.back()["social_equal"] = JSON.stringify(canonical(original.social_exchange),"",true) == JSON.stringify(canonical(loaded.social_exchange),"",true)
+            observations.back()["different_fields"] = differences
+            observations.back()["continuation"] = "Not executed: probe must not mutate the measured live season. Transient live talks are intentionally released on restore."
+            result = {"ok":same}
         "begin":
             result = _send({"kind":"talk.begin", "target":_id(step.get("with", "partner")), "privacy":str(step.get("privacy", "open"))})
         "act":
@@ -115,12 +166,43 @@ func apply(step: Dictionary) -> Dictionary:
             var waited := _advance(int(step.get("max_ticks", 400)), "invitation")
             result = {"ok":sim.conversation_view(sim.player_id).has("invitation"), "ticks":waited}
         "separate", "rejoin":
+            if entry.op == "separate" and step.get("evidence","") == "player":
+                sim.gathering_state.positions[player()] = [100.0,0.0,0.0]
             for pair: String in [_id(step.get("a", "player")) + "|" + _id(step.get("b", "partner")), _id(step.get("b", "partner")) + "|" + _id(step.get("a", "player"))]:
                 if entry.op == "separate": _separated[pair] = true
                 else: _separated.erase(pair)
             result = {"ok":true}
         _:
             result = {"ok":false, "reason":"unknown_op"}
+    return _finish(entry,result,view)
+
+## Same report as apply(), with frame yields only between simulation ticks.
+## Presentation can pause long observation windows without changing simulation.
+var paused := false
+func apply_timed(step: Dictionary, tree: SceneTree) -> Dictionary:
+    if step.get("op","") not in ["advance","wait_invitation"]: return apply(step)
+    var entry := {"index":trace.size(),"op":str(step.op),"step":step.duplicate(true)}
+    var view := sim.conversation_view(sim.player_id).duplicate(true)
+    entry["opportunities"] = sim.opportunities(player(),str(view.get("with",_id("partner")))).duplicate(true)
+    entry["expected_subjects"] = _owners().filter(func(id: String) -> bool: return id != player() and id != str(view.get("with",_id("partner"))) and sim.roster[id].status == "active")
+    var waiting: bool = step.op == "wait_invitation"
+    var limit := clampi(int(step.get("max_ticks",400) if waiting else step.get("ticks",1)),0,MAX_STEP_TICKS)
+    var count := 0
+    while count < limit and sim != null:
+        if paused:
+            await tree.process_frame
+            continue
+        if waiting and sim.conversation_view(sim.player_id).has("invitation"): break
+        count += _advance(mini(16,limit-count),"invitation" if waiting else "")
+        await tree.process_frame
+    if sim == null: return {}
+    return _finish(entry,{"ok":sim.conversation_view(sim.player_id).has("invitation") if waiting else true,"ticks":count},view)
+
+func _finish(entry: Dictionary, result: Dictionary, view: Dictionary) -> Dictionary:
+    entry["before"] = _view_summary(view)
+    entry["commands"] = _command_log.duplicate(true)
+    _command_log.clear()
+    entry["engine_events"] = (sim as ConversationLabSimulation).lab_events.slice(_event_cursor).duplicate(true)
     entry["ok"] = bool(result.get("ok", false))
     entry["reason"] = str(result.get("reason", ""))
     entry["event"] = result.get("event", {})
@@ -130,6 +212,7 @@ func apply(step: Dictionary) -> Dictionary:
     entry["lines"] = _collect_lines(entry)
     entry["view"] = _view_summary(sim.conversation_view(sim.player_id))
     entry["state"] = _state_delta()
+    _event_cursor = (sim as ConversationLabSimulation).lab_events.size()
     trace.append(entry)
     return entry
 
@@ -138,10 +221,11 @@ func report() -> Dictionary:
     var body := {"format":FORMAT, "scenario":scenario.get("id", ""), "title":scenario.get("title", ""),
         "placeholder":bool(scenario.get("placeholder", false)), "error":error,
         "roles":_role_table(), "trace":trace.duplicate(true), "transcript":transcript.duplicate(true),
-        "ruleset":sim.ruleset_version if sim != null else 0}
+        "ruleset":sim.ruleset_version if sim != null else 0,"engine_commit":ENGINE_COMMIT,"harness_version":HARNESS_VERSION,"definition":scenario.duplicate(true),"observations":observations.duplicate(true),"engine_events":(sim as ConversationLabSimulation).lab_events.duplicate(true) if sim is ConversationLabSimulation else []}
     body["metrics"] = ConversationLabMetrics.compute(body)
+    body["assessment"] = ConversationLabAssessment.compute(body)
     body["expectations"] = ConversationLabMetrics.expectations(body, scenario.get("expect", []))
-    body["hash"] = JSON.stringify(body, "", true).sha256_text()
+    body["hash"] = JSON.stringify(canonical(body), "", true).sha256_text()
     return body
 
 ## Releases the season (the presence observer refers back to this Lab).
@@ -197,6 +281,7 @@ func _send(request: Dictionary) -> Dictionary:
     request["actor"] = player()
     request["id"] = ("lab:%s:%d" % [scenario.get("id", ""), _sequence]).md5_text()
     var target: Variant = request.get("target")
+    _command_log.append(request.duplicate(true))
     return sim.command(sim.player_id, request, {"target":target, "location":sim.roster[player()].location, "distance":1.0, "accessible":true})
 
 func _advance(ticks: int, until: String) -> int:
@@ -208,12 +293,16 @@ func _advance(ticks: int, until: String) -> int:
         # thirst alone never removes them from NPC initiative (_practical_safe).
         var me := player()
         if int(sim.conditions[me].hydration) <= 75 * LivingCampRules.SCALE and not sim.camps[location].conversations.has(me): sim.drink_canteen(me)
-        sim.advance_locations([location])
+        var physical: Array[String] = []
+        if _physical: physical.append(location)
+        sim.advance_locations(physical)
         count += 1
     return count
 
 func _pick_intent(view_value: Dictionary, wanted: String) -> String:
     var choices_value: Array = view_value.get("choices", [])
+    if wanted == "@keyed":
+        return str(choices_value[SocialExchange.roll(str(scenario.seed),str(_sequence))%choices_value.size()].intent) if not choices_value.is_empty() else ""
     if wanted == "@follow_up":
         for choice: Dictionary in choices_value:
             if choice.follow_up: return choice.intent
@@ -253,6 +342,9 @@ func _collect_lines(entry: Dictionary) -> Array:
     if not active:
         _exchange = ""
         _previous = []
+    for observed: Dictionary in (sim as ConversationLabSimulation).lab_events.slice(_event_cursor):
+        if observed.kind == "resolved_move" and observed.speaker != player() and observed.listener != player() and not str(observed.result.get("text","")).is_empty():
+            lines.append({"speaker":observed.listener,"role":names.get(observed.listener,""),"name":sim.roster[observed.listener].name,"intent":observed.result.intent,"response":observed.result.response,"text":observed.result.text,"npc_to_npc":true,"listener":observed.speaker})
     for line: Dictionary in lines:
         line["step"] = entry.index
         transcript.append(line)
@@ -260,7 +352,7 @@ func _collect_lines(entry: Dictionary) -> Array:
 
 func _line(row: Dictionary) -> Dictionary:
     var speaker := str(row.get("speaker", ""))
-    return {"speaker":speaker, "role":names.get(speaker, ""), "name":str(sim.roster[speaker].name) if sim.roster.has(speaker) else "",
+    return {"speaker":speaker, "listener":player() if speaker != player() else str(sim.conversation_view(sim.player_id).get("with","")), "role":names.get(speaker, ""), "name":str(sim.roster[speaker].name) if sim.roster.has(speaker) else "",
         "intent":str(row.get("intent", "")), "response":str(row.get("response", "")), "text":str(row.get("text", ""))}
 
 func _view_summary(view_value: Dictionary) -> Dictionary:
@@ -268,7 +360,7 @@ func _view_summary(view_value: Dictionary) -> Dictionary:
     if summary.active:
         summary.merge({"with":names.get(str(view_value.with), str(view_value.with)), "step":int(view_value.step), "beats_left":int(view_value.beats_left),
             "follow_ups":view_value.get("follow_ups", []).duplicate(), "options":view_value.get("options", {}).keys(),
-            "request":view_value.get("request", {}).duplicate(true), "agreement":view_value.get("agreement", {}).duplicate(true)})
+            "choices":view_value.get("choices",[]).duplicate(true),"option_subjects":view_value.get("options",{}).duplicate(true),"request":view_value.get("request", {}).duplicate(true), "agreement":view_value.get("agreement", {}).duplicate(true)})
     for key: String in ["closed", "invitation", "invitation_closed"]:
         if view_value.has(key): summary[key] = view_value[key].duplicate(true)
     return summary
@@ -320,6 +412,48 @@ func _state_delta() -> Dictionary:
 func _setup(step: Dictionary) -> bool:
     var op := str(step.get("op", ""))
     match op:
+        "scheduling":
+            _physical = step.get("mode", "physical") != "abstract"
+            sim.social_physical_locations.clear()
+            if step.get("mode", "physical") != "abstract": sim.social_physical_locations.append(sim.roster[player()].location)
+        "activity":
+            var owner := _id(step.get("owner","player"))
+            var camp: CampSimulation = sim.camps[sim.roster[owner].location]
+            camp.interrupt(owner,sim.tick)
+            camp.start(owner,str(step.get("activity","fire")),sim.tick,sim.rng)
+        "status":
+            sim.roster[_id(step.owner)].status = step.value
+        "position":
+            sim.gathering_state.positions[_id(step.get("owner","player"))] = step.get("value",[0.0,0.0,0.0])
+        "need":
+            sim.water_state.canteens[_id(step.get("owner","partner"))] = 0
+            sim._tick_memo.clear()
+            sim._tick_memo_at = -1
+        "ready":
+            # Explicit test condition, never used by the autonomous scheduling
+            # scenarios unless declared: an idle, rested, empty-handed pair.
+            for role: String in step.get("roles",["player","partner"]):
+                var id := _id(role)
+                sim.camps[sim.roster[id].location].interrupt(id,sim.tick)
+                sim.gathering_state.routes.erase(id)
+                sim.gathering_state.actions.erase(id)
+                sim.water_state.reservations.erase(id)
+                sim.unavailable.erase(id)
+                sim.conditions[id] = {"energy":LivingCampRules.MAXIMUM,"hydration":LivingCampRules.MAXIMUM,"nutrition":LivingCampRules.MAXIMUM,"health":LivingCampRules.MAXIMUM}
+        "profile":
+            var id := _id(step.get("owner","partner"))
+            for key: String in step.get("values",{}): sim._profiles[id][key] = step.values[key]
+        "pressure":
+            # Controlled same-owner capacity stress through the actual retention
+            # API. Seeded rows are labelled, not presented as lived conversations.
+            var owner := _id(step.get("owner","partner"))
+            for i in int(step.get("count",8)):
+                var before := sim.social_exchange.duplicate(true)
+                var row := {"id":SocialExchange.issue(sim.social_exchange),"x":SocialExchange.issue(sim.social_exchange),"speaker":player(),"tick":sim.tick,"day":sim.day(),"sig":int(step.get("sig",5))}
+                SocialExchange.keep(sim.social_exchange,"expectations",owner,row)
+                var history := {"id":SocialExchange.issue(sim.social_exchange),"x":row.x,"with":player(),"speaker":player(),"intent":"check_in","response":"engage","about":"","line":"","tick":sim.tick,"day":sim.day(),"sig":int(step.get("sig",5))}
+                SocialExchange.keep(sim.social_exchange,"history",owner,history)
+                (sim as ConversationLabSimulation).lab_events.append({"kind":"capacity_fixture","owner":owner,"tick":sim.tick,"evictions":ConversationLabSimulation._removed(before,sim.social_exchange)})
         "meet":
             var a := _id(step.get("a", "player"))
             var b := _id(step.get("b", "partner"))
@@ -345,3 +479,40 @@ func _setup(step: Dictionary) -> bool:
         _:
             return _fail("unknown setup op " + op)
     return true
+
+## Field/scope audit only, not a semantic truth detector.
+func _projection_audit() -> Dictionary:
+    var foreign := 0
+    var views: Array = [sim.conversation_view(sim.player_id)]
+    var claims := 0
+    for owner: String in _owners():
+        var projected := SocialExchange.projection(sim.social_exchange,owner)
+        views.append(projected)
+        var ids: Array = sim.social_exchange.claims[owner].map(func(r: Dictionary) -> int: return int(r.id))
+        for row: Dictionary in projected.claims:
+            claims += 1
+            if not ids.has(int(row.id)): foreign += 1
+    return {"views":views.size(),"claims":claims,"foreign_claim_ids":foreign,"forbidden_fields":_forbidden(views)}
+static func _forbidden(value: Variant) -> int:
+    var total := 0
+    if value is Dictionary:
+        for key: Variant in value:
+            if key in ["origin","chain","confidence","truth","is_lie","player_belief"]: total += 1
+            total += _forbidden(value[key])
+    elif value is Array:
+        for row: Variant in value: total += _forbidden(row)
+    return total
+
+## JSON parsers return floating-point numbers for integral JSON literals.
+## Canonicalize representation only; never change measured authoritative state.
+static func canonical(value: Variant) -> Variant:
+    if value is float and is_finite(value) and value == floor(value) and absf(value) < 9007199254740992.0: return int(value)
+    if value is Dictionary:
+        var result := {}
+        for key: Variant in value: result[key] = canonical(value[key])
+        return result
+    if value is Array:
+        var result: Array = []
+        for row: Variant in value: result.append(canonical(row))
+        return result
+    return value

@@ -1,51 +1,59 @@
-# Phase 5E.1 — owner iPhone Conversation Laboratory pathway
+# Owner-only Conversation Laboratory
 
-The Conversation Laboratory runs the real Phase 5E conversation engine on a
-synthetic cast. It is owner-only, stays OFF in normal play, and is modeled on
-`docs/phase5e/V9_TEST_PATHWAY.md`. Nothing is deployed by it.
+M1 runs the existing v9 conversation engine on eighteen synthetic contestants,
+without marooning. [Validation](VALIDATION.md) distinguishes automated evidence,
+confirmed engine limitations and outstanding owner-device acceptance.
 
-**Status: the Lab package has NOT yet been built or verified on a device.**
+Both gates are mandatory: build with
+`SURVIVOR_CONVERSATION_LAB=1 bash ci/build-tonsai.sh`, then open `?convlab=1`.
+The repository project flag stays off. Without the URL flag the normal v8 entry
+remains unchanged. The lab branch creates no identity, save provider, cloud binding
+or normal game session. It only writes `user://conversation-lab/fixture-catalog.json`;
+reports download explicitly through Analysis. Normal and private v9 slots are
+never opened. Synthetic assets require no private staging.
 
-## Two gates, both required
-1. **Build flag.** `ci/build-tonsai.sh` writes
-   `[survivor_phase5e_lab] conversation_lab=true` into the staged project only
-   when `SURVIVOR_CONVERSATION_LAB=1`. The repository `project.godot` never
-   carries it; no push/PR/main workflow sets it.
-2. **URL parameter.** Open the build with `?convlab=1`. Without it the build
-   plays exactly like normal v8.
+Build from the exact committed candidate with Godot 4.7.2 and no private asset
+variables; do not set `SURVIVOR_V9_TEST_PATHWAY` for a lab-only preview. Package:
 
-`ConversationLab.enabled(flag, web, value)` is the single check; the early
-branch in `application/game_app.gd` opens `application/lab/conversation_lab_view.gd`
-and creates no identity, saves, cloud binding or game session.
+```sh
+SURVIVOR_CONVERSATION_LAB=1 bash ci/build-tonsai.sh
+python3 tools/tonsai/package_preview.py build/tonsai /private/dist <full-candidate-sha>
+```
 
-## Cast and data
-- Synthetic contestants only ("Castaway 01".."Castaway 18", neutral ratings,
-  scenario-overridable). **No private assets or private cast are needed**; the
-  Lab never reads `res://private_cast/`.
-- The only file written is `user://conversation-lab/fixture-catalog.json`.
-  No save slot, v9 test namespace or cloud sync is touched.
+Publish only through the existing owner-only Site infrastructure. Prefer an
+isolated `/conversation-lab/` path; retain every existing root game file, private
+continuity download and recoverable build. Verify owner access and anonymous
+page/pack/report denial. Never GitHub Pages or public private-cast artifacts.
 
-## How the owner gets a build
-1. On a checkout of `phase5e1-lab` (no private stage required):
-   `SURVIVOR_CONVERSATION_LAB=1 bash ci/build-tonsai.sh`
-2. Package it:
-   `python3 tools/tonsai/package_preview.py build/tonsai <dist> <sha>`
-3. Upload `<dist>` only to the owner-private Site (`*.peachybeetle18.chatgpt.site`,
-   access-controlled), from the owner's account. Never GitHub Pages.
-4. On the iPhone (landscape), open `<preview-url>/?convlab=1`.
+Play: choose scenario, synthetic player and partner; Talk, choose an actual engine
+response and, when supported, a subject. End, Step, Reset and Replay/Pause/Resume
+are separate controls. Long observation windows yield between tick batches.
+Player choices are labelled actions, not invented spoken lines. NPC-to-NPC
+transcripts appear in L16 and in the full report. Unsupported moves stay absent.
 
-## Using the debug view
-Pick a scenario, then Reset, Play script or Next step. Or talk interactively:
-choose a partner, Talk to, then tap the engine's own choice buttons (follow-ups
-are marked "> "). Wait 80 ticks / Wait for approach advance the real simulation.
-The left pane is the full transcript; the right pane shows each step's result,
-intents, new memories, new claims, relationship deltas, metrics and replay hash.
+Analysis is optional: state/intents, owned memories/provenance, relationships and
+initiative, metrics/baseline, full replay report/hash. Developer fields never enter
+ordinary game views. Partial interactive sessions naturally differ from a full
+scripted baseline. Download report includes definitions, commands, options, event
+stream, complete transcript and state changes.
 
-## Headless runner (tests and CI)
-`tools/conversation_lab/conversation_lab_run.gd -- [--scenario id|all] [--json file] [--out report.json] [--verify]`;
-`tests/conversation_lab_test.gd` runs in `ci/test-simulation.sh`.
+Headless runner (stage root has the script and simulation dependencies):
 
-## Not done yet (M1 partial)
-Scenarios L1-L16 (current scenarios are generic placeholders), the full
-metric set with `baseline_cedc8f9.json` and diff mode, and the dedicated UI shell.
-Owner iPhone acceptance remains OUTSTANDING.
+```sh
+godot --headless --path <stage> --script res://conversation_lab_run.gd -- \
+  --scenario all --quiet --verify --out RUN.json --out-dir reports
+python3 tools/conversation_lab/baseline.py record RUN.json \
+  docs/phase5e1/baseline_cedc8f9.json --harness-commit <exact-harness-sha>
+python3 tools/conversation_lab/baseline.py compare \
+  docs/phase5e1/baseline_cedc8f9.json CANDIDATE.json --out comparison.json
+```
+
+The runner also supports `--json`, `--scenario L1`…`L16`, and `--compare <baseline>`.
+Differences require review; a metric change is not automatically improvement or
+regression. Missing scenarios, incompatible methods and unexpected hash changes
+are flagged. The baseline identifies exact engine and harness provenance, seeds,
+expanded definitions, hashes, counts, methods, limitations and unverified metrics.
+
+Physical iPhone acceptance remains outstanding. On landscape Safari, check
+selection, readable long text, scroll retention, actual responses/subjects,
+request answers, ending, reset, replay/pause and optional Analysis/download.

@@ -10,6 +10,9 @@ func _initialize() -> void:
     var wanted := "all"
     var out := ""
     var verify := false
+    var compare_path := ""
+    var directory := ""
+    var quiet := false
     var scenarios: Array = []
     var i := 0
     while i < args.size():
@@ -18,6 +21,9 @@ func _initialize() -> void:
             "--out": i += 1; out = args[i]
             "--json": i += 1; scenarios.append_array(ConversationLabScenarios.from_json(FileAccess.get_file_as_string(args[i])))
             "--verify": verify = true
+            "--quiet": quiet = true
+            "--out-dir": i += 1; directory = args[i]
+            "--compare": i += 1; compare_path = args[i]
         i += 1
     if scenarios.is_empty():
         scenarios = ConversationLabScenarios.all() if wanted == "all" else [ConversationLabScenarios.find(wanted)]
@@ -37,11 +43,30 @@ func _initialize() -> void:
             failed = true
         print("%s%s  hash=%s" % [scenario.id, " [placeholder]" if report.placeholder else "", str(report.hash).left(12)])
         print("  metrics ", JSON.stringify(report.metrics, "", true))
-        for line: Dictionary in report.transcript:
+        if not directory.is_empty():
+            DirAccess.make_dir_recursive_absolute(directory)
+            var checkpoint := FileAccess.open(directory.path_join(str(scenario.id)+".json"),FileAccess.WRITE)
+            checkpoint.store_string(JSON.stringify(report,"  ",true))
+        for line: Dictionary in ([] if quiet else report.transcript):
             print("  [%d] %s (%s/%s): %s" % [line.step, line.role, line.intent, line.response, line.text])
         reports.append(report)
     if not out.is_empty():
         var file := FileAccess.open(out, FileAccess.WRITE)
         file.store_string(JSON.stringify({"format":ConversationLab.FORMAT, "reports":reports}, "  ", true))
         file.close()
+    if not compare_path.is_empty():
+        var baseline = JSON.parse_string(FileAccess.get_file_as_string(compare_path))
+        if not baseline is Dictionary or not baseline.has("reports"):
+            printerr("FAIL: invalid baseline")
+            failed = true
+        else:
+            for report: Dictionary in reports:
+                var found := false
+                for original: Dictionary in baseline.reports:
+                    if original.scenario != report.scenario: continue
+                    found = true
+                    var comparison := ConversationLabAssessment.compare(report.assessment,original.assessment)
+                    print(report.scenario," comparison ",JSON.stringify(comparison))
+                    if not comparison.identical: failed = true
+                if not found: failed = true
     quit(1 if failed else 0)

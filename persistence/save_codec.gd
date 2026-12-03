@@ -18,7 +18,7 @@ static func encode(state: Dictionary, revision: int, stamp: int) -> String:
         "save_revision": revision, "timestamp": stamp, "state": state}, "", state.get("ruleset") == SurvivorSeasonConfiguration.RULESET, true)
     return JSON.stringify({"payload": payload, "sha256": payload.sha256_text()})
 
-static func decode(raw: String) -> Dictionary:
+static func decode(raw: String, fixture_catalog: SurvivorContestantCatalog = null) -> Dictionary:
     var bad := {"status": "corrupt"}
     if raw.is_empty() or raw.length() > V9_MAX_BYTES:
         return bad
@@ -56,14 +56,14 @@ static func decode(raw: String) -> Dictionary:
         state = SurvivorContestantCatalog._integers(state)
         if state.get("configuration") is Dictionary and state.configuration.get("catalog") is String:
             state.configuration.catalog = SurvivorSeasonConfiguration.migrate_fingerprint(
-                state.configuration.catalog, SurvivorContestantCatalog.new())
+                state.configuration.catalog, fixture_catalog if fixture_catalog != null else SurvivorContestantCatalog.new())
         envelope.state = state
-    if not _valid_state(state):
+    if not _valid_state(state,fixture_catalog):
         return bad
     envelope["status"] = "valid"
     return envelope
 
-static func _valid_state(state: Dictionary) -> bool:
+static func _valid_state(state: Dictionary, fixture_catalog: SurvivorContestantCatalog = null) -> bool:
     if state.get("ruleset_version",1)<7 and state.has("social_state"): return false
     if state.get("ruleset_version",1)<8 and state.has("tribal_dynamics"): return false
     if state.get("ruleset_version",1)<9 and state.has("social_exchange"): return false
@@ -74,7 +74,7 @@ static func _valid_state(state: Dictionary) -> bool:
             or not GameStateData.integer(state.get("revision"), tick, MAX_REVISION):
         return false
     if state.get("ruleset") == SurvivorSeasonConfiguration.RULESET:
-        return _valid_configurable(state)
+        return _valid_configurable(state,fixture_catalog)
     if state.get("controlled") != SeasonCatalog.CONTROLLED or state.get("phase") != "camp" \
             or state.get("day") != floori(float(tick) / SeasonSimulation.TICKS_PER_DAY) + 1 \
             or state.get("tribes") != SeasonCatalog.TRIBES:
@@ -143,12 +143,12 @@ static func _parse(text: String) -> Variant:
     var parser := JSON.new()
     return parser.data if parser.parse(text) == OK else null
 
-static func _valid_configurable(state: Dictionary) -> bool:
+static func _valid_configurable(state: Dictionary, fixture_catalog: SurvivorContestantCatalog = null) -> bool:
     if state.ruleset_version < 7 and state.has("social_state"): return false
     var config: Variant = state.get("configuration")
     if config is not Dictionary or config.get("tribes") is not Array or not GameStateData.integer(config.get("selected"), 1, 18) or config.get("information") not in SurvivorNewSeasonSetup.INFORMATION_MODES or config.get("seed") != state.seed:
         return false
-    var catalog := SurvivorContestantCatalog.new()
+    var catalog := fixture_catalog if fixture_catalog != null else SurvivorContestantCatalog.new()
     if config.get("catalog") != SurvivorSeasonConfiguration.fingerprint(catalog):
         return false
     var setup := SurvivorNewSeasonSetup.new()
