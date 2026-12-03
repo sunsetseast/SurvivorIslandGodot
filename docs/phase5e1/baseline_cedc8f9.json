@@ -1,11 +1,11 @@
 {
   "format": 2,
   "engine_commit": "cedc8f96e25514c905f2e447b2ddd4712733cfd9",
-  "harness_commit": "a69c970a5a11a91a200f7210dfd24add9516bac5",
+  "harness_commit": "ed777ff0e497b09f6e009ab37fb0582ef7c3df2b",
   "harness_version": "5E.1-M1-1",
   "engine_adapter": "Optional fixture catalog injection in restore and SaveCodec validation only; normal default unchanged. Observer overrides delegate exactly once; parity covered by tests.",
   "methodology": "Fixed seeds, expanded explicit command sequences, command IDs, actual engine outcomes. Hashes cover the complete raw trace, all offered options, owner state, event stream and assessment. Every scenario replayed twice. Metrics carry denominators and methods; provisional thresholds are not pass gates.",
-  "raw_run_sha256": "59f234ce67b1ec2d0cd2421182967404c4565d5870e63ffedab7b3bca666f73d",
+  "raw_run_sha256": "d58edd4d068b5e4e476a58905e1b2301df275afd5e8e314b198f32d2f96c4c22",
   "raw_event_streams": "Generate with conversation_lab_run.gd --scenario all --verify --out RUN.json; interactive Analysis downloads complete reports. Baseline retains summaries and definitions rather than duplicating raw streams.",
   "interpretation": {
     "measured": "Observation, not necessarily success",
@@ -867,7 +867,7 @@
       },
       "engine_commit": "cedc8f96e25514c905f2e447b2ddd4712733cfd9",
       "harness_version": "5E.1-M1-1",
-      "hash": "2038514fd98b5645061a16f602c4c932489903dc6a261f03983241b673bb1e0f",
+      "hash": "32df22b11dc47c9456c3d24fd79c891c01a3a12f043172336301408c1ac6d2c2",
       "metrics": {
         "adjacent_repeats": 10,
         "beat_cap_closes": 0,
@@ -1066,40 +1066,52 @@
         },
         "N6": {
           "method": "Jensen-Shannon divergence in bits for matching intent/band across observed styles. Three fixed intents per profile in L14: small samples, descriptive only. Human recognizability unmeasured.",
-          "samples": 14,
+          "samples": 19,
           "status": "measured",
           "value": {
             "pairwise_js_divergence": [],
             "response_histograms_by_style_intent_band": {
               "steady|camp_mood|acquainted": {
                 "brief": 4,
-                "engage": 36
+                "engage": 33
+              },
+              "steady|camp_mood|guarded": {
+                "engage": 3
               },
               "steady|camp|acquainted": {
                 "engage": 1
               },
               "steady|check_in|acquainted": {
                 "brief": 32,
-                "engage": 129
+                "engage": 123
               },
               "steady|check_in|friendly": {
                 "engage": 1
               },
+              "steady|check_in|guarded": {
+                "engage": 6
+              },
               "steady|get_to_know|acquainted": {
                 "brief": 38,
-                "engage": 119
+                "engage": 117
               },
               "steady|get_to_know|friendly": {
                 "brief": 1,
                 "engage": 1
               },
+              "steady|get_to_know|guarded": {
+                "engage": 2
+              },
               "steady|get_to_know|stranger": {
                 "engage": 1
               },
               "steady|joke|acquainted": {
-                "brief": 5,
+                "brief": 1,
                 "engage": 35,
                 "flat": 52
+              },
+              "steady|joke|guarded": {
+                "brief": 4
               },
               "steady|read_person:close_with|acquainted": {
                 "brief": 3,
@@ -1109,8 +1121,10 @@
                 "brief": 42
               },
               "steady|read_person:trust|acquainted": {
-                "deflect": 1,
                 "engage": 9
+              },
+              "steady|read_person:trust|guarded": {
+                "deflect": 1
               },
               "steady|share_observation|acquainted": {
                 "engage": 30
@@ -1359,7 +1373,7 @@
       },
       "engine_commit": "cedc8f96e25514c905f2e447b2ddd4712733cfd9",
       "harness_version": "5E.1-M1-1",
-      "hash": "e6e5782a1c7dda3710d1fd23b652d44c1694a9c87f4a003bc6a9148373fd21cf",
+      "hash": "243954ff5e46635f186bd497dd7b7a626b8dc8f32187b24b8fa2ffb09cab9e1d",
       "metrics": {
         "adjacent_repeats": 0,
         "beat_cap_closes": 0,
@@ -9461,7 +9475,7 @@
       },
       "engine_commit": "cedc8f96e25514c905f2e447b2ddd4712733cfd9",
       "harness_version": "5E.1-M1-1",
-      "hash": "7921b24cf32c6191e622f60836edf75c8f60c1250ec1dfe4c223c8caee10d792",
+      "hash": "c7f9a3eca237e99568169da6a13d4386a7331747c90a71d968ba80479b0fe57e",
       "metrics": {
         "adjacent_repeats": 156,
         "beat_cap_closes": 67,
@@ -10177,44 +10191,60 @@
         },
         "N6": {
           "method": "Jensen-Shannon divergence in bits for matching intent/band across observed styles. Three fixed intents per profile in L14: small samples, descriptive only. Human recognizability unmeasured.",
-          "samples": 8,
+          "samples": 14,
           "status": "measured",
           "value": {
             "pairwise_js_divergence": [],
             "response_histograms_by_style_intent_band": {
               "steady|camp_mood|friendly": {
-                "brief": 20,
                 "engage": 1
+              },
+              "steady|camp_mood|guarded": {
+                "brief": 20
               },
               "steady|camp|friendly": {
-                "brief": 13,
+                "brief": 1,
                 "engage": 1
               },
+              "steady|camp|guarded": {
+                "brief": 12
+              },
               "steady|check_in|friendly": {
-                "brief": 197,
+                "brief": 179,
                 "engage": 1,
                 "leave": 60
               },
-              "steady|encourage|friendly": {
+              "steady|check_in|guarded": {
+                "brief": 18
+              },
+              "steady|encourage|guarded": {
                 "brief": 16,
                 "engage": 1
               },
               "steady|get_to_know|friendly": {
-                "brief": 199,
-                "engage": 1,
+                "brief": 179,
+                "engage": 1
+              },
+              "steady|get_to_know|guarded": {
+                "brief": 20,
                 "leave": 1
               },
               "steady|joke|friendly": {
-                "brief": 14,
                 "flat": 1
               },
-              "steady|water|friendly": {
+              "steady|joke|guarded": {
+                "brief": 14
+              },
+              "steady|water|guarded": {
                 "brief": 15,
                 "engage": 1
               },
               "steady|what_needs_doing|friendly": {
-                "brief": 19,
+                "brief": 1,
                 "engage": 1
+              },
+              "steady|what_needs_doing|guarded": {
+                "brief": 18
               }
             }
           }
@@ -12204,7 +12234,7 @@
       },
       "engine_commit": "cedc8f96e25514c905f2e447b2ddd4712733cfd9",
       "harness_version": "5E.1-M1-1",
-      "hash": "90569eea320056718bede702dfbdc9fb7ed5077d8744a34e18468048e3634b25",
+      "hash": "d0148ca5a42d75e36bc078e8685f40c9f77a5169ca0bd02882b5a3055dfae422",
       "metrics": {
         "adjacent_repeats": 10,
         "beat_cap_closes": 0,
@@ -12473,43 +12503,57 @@
         },
         "N6": {
           "method": "Jensen-Shannon divergence in bits for matching intent/band across observed styles. Three fixed intents per profile in L14: small samples, descriptive only. Human recognizability unmeasured.",
-          "samples": 14,
+          "samples": 18,
           "status": "measured",
           "value": {
             "pairwise_js_divergence": [],
             "response_histograms_by_style_intent_band": {
               "steady|camp_mood|acquainted": {
                 "brief": 3,
-                "engage": 54
+                "engage": 53
+              },
+              "steady|camp_mood|guarded": {
+                "engage": 1
               },
               "steady|check_in|acquainted": {
                 "brief": 56,
-                "engage": 177
+                "engage": 171
               },
               "steady|check_in|friendly": {
-                "brief": 30,
+                "brief": 18,
                 "engage": 11
+              },
+              "steady|check_in|guarded": {
+                "brief": 12,
+                "engage": 6
               },
               "steady|get_to_know|acquainted": {
                 "brief": 23,
-                "engage": 115
+                "engage": 113
               },
               "steady|get_to_know|friendly": {
-                "brief": 30,
+                "brief": 18,
                 "engage": 11
+              },
+              "steady|get_to_know|guarded": {
+                "brief": 12,
+                "engage": 2
               },
               "steady|get_to_know|stranger": {
                 "engage": 1
               },
               "steady|joke|acquainted": {
-                "brief": 12,
+                "brief": 2,
                 "engage": 32,
                 "flat": 66
               },
               "steady|joke|friendly": {
-                "brief": 30,
+                "brief": 18,
                 "engage": 6,
                 "flat": 4
+              },
+              "steady|joke|guarded": {
+                "brief": 22
               },
               "steady|read_person:close_with|acquainted": {
                 "brief": 1,
@@ -12944,7 +12988,7 @@
       },
       "engine_commit": "cedc8f96e25514c905f2e447b2ddd4712733cfd9",
       "harness_version": "5E.1-M1-1",
-      "hash": "6846e8f932ac0ef1731d1995fa925199202132bad2ee1d22f3100480ef17da6c",
+      "hash": "76abf54689ebf3b02fdc8724204c55d1fd61fad34a0792dc0fbba3bf29a19180",
       "metrics": {
         "adjacent_repeats": 11,
         "beat_cap_closes": 0,
@@ -13368,30 +13412,43 @@
         },
         "N6": {
           "method": "Jensen-Shannon divergence in bits for matching intent/band across observed styles. Three fixed intents per profile in L14: small samples, descriptive only. Human recognizability unmeasured.",
-          "samples": 11,
+          "samples": 17,
           "status": "measured",
           "value": {
             "pairwise_js_divergence": [],
             "response_histograms_by_style_intent_band": {
               "steady|camp_mood|acquainted": {
                 "brief": 9,
-                "engage": 56
+                "engage": 55
+              },
+              "steady|camp_mood|guarded": {
+                "engage": 1
               },
               "steady|check_in|acquainted": {
-                "brief": 56,
-                "engage": 171
+                "brief": 54,
+                "engage": 165
+              },
+              "steady|check_in|guarded": {
+                "brief": 2,
+                "engage": 6
               },
               "steady|get_to_know|acquainted": {
                 "brief": 30,
-                "engage": 107
+                "engage": 106
+              },
+              "steady|get_to_know|guarded": {
+                "engage": 1
               },
               "steady|get_to_know|stranger": {
                 "engage": 1
               },
               "steady|joke|acquainted": {
-                "brief": 9,
+                "brief": 5,
                 "engage": 43,
                 "flat": 59
+              },
+              "steady|joke|guarded": {
+                "brief": 4
               },
               "steady|keep_between_us|friendly": {
                 "engage": 1
@@ -13401,7 +13458,10 @@
                 "engage": 12
               },
               "steady|read_person:helping|acquainted": {
-                "brief": 51
+                "brief": 50
+              },
+              "steady|read_person:helping|guarded": {
+                "brief": 1
               },
               "steady|read_person:trust|acquainted": {
                 "engage": 8
@@ -13410,7 +13470,10 @@
                 "engage": 1
               },
               "steady|share_observation|acquainted": {
-                "engage": 32
+                "engage": 30
+              },
+              "steady|share_observation|guarded": {
+                "engage": 2
               }
             }
           }
@@ -13765,7 +13828,7 @@
       },
       "engine_commit": "cedc8f96e25514c905f2e447b2ddd4712733cfd9",
       "harness_version": "5E.1-M1-1",
-      "hash": "41178d5edb3fc5d7577cfc573c0a04e6a025b6f7336be25c951235b6f90c7711",
+      "hash": "99b4bcda757e9825bc6c309554215ce6d0d67f570264edff41af08312ec9dc4b",
       "metrics": {
         "adjacent_repeats": 2,
         "beat_cap_closes": 0,
@@ -14842,7 +14905,7 @@
       },
       "engine_commit": "cedc8f96e25514c905f2e447b2ddd4712733cfd9",
       "harness_version": "5E.1-M1-1",
-      "hash": "6c0dcbb95f9eaca72206a26e6e7916899d4fb8ba35c7aa68daf0334b75405849",
+      "hash": "d7293ea258572c756ccd188a89f2ed01915da47d06400469da395052bd5c29e6",
       "metrics": {
         "adjacent_repeats": 0,
         "beat_cap_closes": 0,
@@ -17028,7 +17091,7 @@
       },
       "engine_commit": "cedc8f96e25514c905f2e447b2ddd4712733cfd9",
       "harness_version": "5E.1-M1-1",
-      "hash": "e112df9615608caeda359616f7bc57a55ead783f02b1e28548d5dd8deec7f0a4",
+      "hash": "2d0bf8f6bd77a1bbe351cd05fc6c414e4f84e6d0d45d72655e7b42f93336b3ec",
       "metrics": {
         "adjacent_repeats": 0,
         "beat_cap_closes": 0,
@@ -18345,7 +18408,7 @@
       },
       "engine_commit": "cedc8f96e25514c905f2e447b2ddd4712733cfd9",
       "harness_version": "5E.1-M1-1",
-      "hash": "52f890370a5beb903b410464c18bc097e87e6ec725b2d44758c6cf80836222f1",
+      "hash": "607b22b0cb29a4ba321fa3de08cab82ae992a62ba4825722f122deca4748b3ce",
       "metrics": {
         "adjacent_repeats": 0,
         "beat_cap_closes": 0,
@@ -18549,7 +18612,7 @@
         },
         "N6": {
           "method": "Jensen-Shannon divergence in bits for matching intent/band across observed styles. Three fixed intents per profile in L14: small samples, descriptive only. Human recognizability unmeasured.",
-          "samples": 8,
+          "samples": 10,
           "status": "measured",
           "value": {
             "pairwise_js_divergence": [],
@@ -18558,7 +18621,10 @@
                 "engage": 2
               },
               "steady|check_in|acquainted": {
-                "engage": 14
+                "engage": 13
+              },
+              "steady|check_in|guarded": {
+                "engage": 1
               },
               "steady|get_to_know|acquainted": {
                 "brief": 9,
@@ -18571,9 +18637,11 @@
                 "engage": 1
               },
               "steady|joke|acquainted": {
-                "brief": 1,
                 "engage": 8,
                 "flat": 9
+              },
+              "steady|joke|guarded": {
+                "brief": 1
               },
               "steady|read_person:helping|acquainted": {
                 "brief": 2
@@ -18771,7 +18839,7 @@
       },
       "engine_commit": "cedc8f96e25514c905f2e447b2ddd4712733cfd9",
       "harness_version": "5E.1-M1-1",
-      "hash": "d4f287d914f08f1ea20ce5accc901a1f140cdca41a0d04fdab61bb3426d8e030",
+      "hash": "8fa1f9967966022ce19901b7c86e110655ec184c74f0c8aa9be9f1c5a3983287",
       "metrics": {
         "adjacent_repeats": 0,
         "beat_cap_closes": 0,
@@ -18932,7 +19000,7 @@
         },
         "N6": {
           "method": "Jensen-Shannon divergence in bits for matching intent/band across observed styles. Three fixed intents per profile in L14: small samples, descriptive only. Human recognizability unmeasured.",
-          "samples": 5,
+          "samples": 6,
           "status": "measured",
           "value": {
             "pairwise_js_divergence": [],
@@ -18941,7 +19009,10 @@
                 "engage": 1
               },
               "steady|check_in|acquainted": {
-                "engage": 6
+                "engage": 5
+              },
+              "steady|check_in|guarded": {
+                "engage": 1
               },
               "steady|get_to_know|acquainted": {
                 "brief": 2,
