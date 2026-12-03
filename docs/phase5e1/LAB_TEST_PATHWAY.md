@@ -7,7 +7,8 @@ confirmed engine limitations and outstanding owner-device acceptance.
 Both gates are mandatory: build with
 `SURVIVOR_CONVERSATION_LAB=1 bash ci/build-tonsai.sh`, then open `?convlab=1`.
 The repository project flag stays off. Without the URL flag the normal v8 entry
-remains unchanged. The lab branch creates no identity, save provider, cloud binding
+remains unchanged. The isolated synthetic lab package contains no private cast;
+the existing playable private game remains at its original path. The lab branch creates no identity, save provider, cloud binding
 or normal game session. It only writes `user://conversation-lab/fixture-catalog.json`;
 reports download explicitly through Analysis. Normal and private v9 slots are
 never opened. Synthetic assets require no private staging.

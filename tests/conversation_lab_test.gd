@@ -57,6 +57,7 @@ func _initialize() -> void:
     check(reports.L2.assessment.evidence.explicit_practical_answer_options>=3,"practical question exposes agree, decline and defer")
     check(reports.L15.observations.all(func(p: Dictionary) -> bool: return p.snapshot_equal and p.social_equal),"synthetic catalog JSON reload preserves canonical persisted state")
     check(reports.L15.observations.any(func(p: Dictionary) -> bool: return p.live_before==1 and p.live_after==0),"transient conversation release is measured explicitly")
+    check(reports.L13.engine_events.filter(func(e: Dictionary) -> bool: return e.kind=="npc_opener").all(func(e: Dictionary) -> bool: return e.context=="forced_fixture"),"forced NPC openers retain fixture provenance after invitation acceptance")
     check(reports.L16.engine_events.any(func(e: Dictionary) -> bool: return e.kind=="resolved_move" and e.speaker!=reports.L16.roles.player.id and e.listener!=reports.L16.roles.player.id and e.accepted),"normal scheduling generates actual NPC-to-NPC resolver beats")
     check(not reports.L16.trace.any(func(e: Dictionary) -> bool: return e.op=="forced_approach"),"autonomous scenario uses no forced intentions")
     var alternative := ConversationLabScenarios.find("L3")
@@ -102,6 +103,17 @@ func _parity() -> void:
             var response := plain.command(plain.player_id,command,{"target":command.target,"location":plain.roster[lab.player()].location,"distance":1.0,"accessible":true})
             check(equal(response.get("event",{}),entry.event),"observer returns exactly the engine event")
         check(equal(plain.snapshot(),lab.sim.snapshot()),"observer adds no authoritative state or RNG changes")
+    lab.sim.social_state.owners[lab.roles.partner].edges[lab.player()].negative[0] = 1
+    lab.sim.social_state.owners[lab.roles.partner].edges[lab.player()].day = lab.sim.day()
+    lab.apply({"op":"begin"})
+    lab.apply({"op":"act","intent":"check_in"})
+    check((lab.sim as ConversationLabSimulation).lab_events.back().band=="guarded","observer band includes actual negative-today input")
+    # Reset parity copies after the deliberately injected metadata test condition.
+    lab.close()
+    lab = ConversationLab.new()
+    lab.start(ConversationLabScenarios.find("L3"))
+    plain = SeasonSimulation.restore(lab.sim.snapshot(),true,9,ConversationLabFixture.catalog())
+    plain.dynamics_observer = lab.sim.dynamics_observer
     var physical: Array[String] = [lab.sim.roster[lab.player()].location]
     for i in 80:
         plain.advance_locations(physical)
