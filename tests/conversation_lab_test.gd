@@ -37,6 +37,8 @@ func _initialize() -> void:
         check(report.placeholder, scenario.id + ": placeholder scenarios are labelled")
         check(ConversationLabScenarios.run(scenario).hash == report.hash, scenario.id + ": deterministic replay")
         check(report.metrics.keys() == ConversationLabMetrics.METRICS.keys(), scenario.id + ": every baseline metric reported")
+        var captured := report.transcript.map(func(l: Dictionary) -> String: return l.text)
+        check(report.trace.all(func(e: Dictionary) -> bool: return str(e.event.get("reply", "")).is_empty() or captured.has(str(e.event.reply))), scenario.id + ": every engine reply is captured (12-row transcript cap safe)")
         check(int(report.metrics.slot_leaks) == 0, scenario.id + ": no unfilled template slots")
         check(report.trace.all(func(e: Dictionary) -> bool: return e.state.has("relationship_deltas") and e.state.has("new_memories") and e.state.has("new_claims") and e.state.has("intentions")), scenario.id + ": each step carries the state inspector")
     var small := ConversationLabScenarios.run(ConversationLabScenarios.find("placeholder.small_talk"))
@@ -51,6 +53,19 @@ func _initialize() -> void:
     var imported := ConversationLabScenarios.from_json(JSON.stringify({"scenarios":[ConversationLabScenarios.find("placeholder.third_party")]}))
     check(imported.size() == 1 and ConversationLabScenarios.run(imported[0]).hash == ConversationLabScenarios.run(ConversationLabScenarios.find("placeholder.third_party")).hash, "JSON scenarios replay like built-in rows")
     check(ConversationLabScenarios.from_json("{bad").is_empty(), "malformed scenario JSON is ignored")
+    # ---- The owner debug view drives the same Lab (interactive choices, script, reset).
+    var view_node: CanvasLayer = load("res://application/lab/conversation_lab_view.gd").new()
+    view_node._ready() # headless: built outside the tree, same code path
+    view_node.play_script()
+    check(not view_node.lab.transcript.is_empty() and view_node.lab.error.is_empty(), "debug view plays the selected scenario")
+    view_node._do({"op":"begin", "with":"partner"})
+    var picks: Array = view_node.lab.choices()
+    if not picks.is_empty(): view_node._do({"op":"act", "intent":picks[0].intent})
+    check(view_node.lab.trace.back().op == "act" and view_node.lab.trace.back().ok, "debug view takes an engine choice interactively")
+    view_node.reset()
+    check(view_node.lab.trace.is_empty() and view_node.lab.transcript.is_empty(), "reset starts a fresh season")
+    view_node.lab.close()
+    view_node.free()
     print("conversation_lab_test: %d checks, %d failures" % [checks, failures])
     finished = true
     quit(1 if failures > 0 else 0)

@@ -14,7 +14,7 @@ cp tests/conversation_lab_test.gd tests/exchange_engine_test.gd tests/exchange_i
 # Phase 5E conversation UI components (UI-owned) and their theme dependencies.
 mkdir -p "$stage/tonsai/conversation" "$stage/application/presentation/fonts"
 cp tonsai/conversation/*.gd "$stage/tonsai/conversation/"
-cp application/presentation/island_theme.gd "$stage/application/presentation/"
+cp application/presentation/island_theme.gd "$stage/application/presentation/"; mkdir -p "$stage/application/lab"; cp application/lab/*.gd "$stage/application/lab/"
 cp application/presentation/fonts/NotoSans-Regular.ttf application/presentation/fonts/NotoSerifDisplay-Regular.ttf "$stage/application/presentation/fonts/"
 printf 'config_version=5\n[application]\nconfig/name="Survivor Simulation Test"\n' > "$stage/project.godot"
 "$godot" --headless --path "$stage" --editor --import --quit 2>&1 | tee "$stage/import.log"

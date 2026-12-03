@@ -27,7 +27,7 @@ var trace: Array = []
 var transcript: Array = []
 var error := ""
 var _separated: Dictionary = {} # "a|b" -> true while the pair cannot see each other
-var _seen_lines := 0
+var _previous: Array = []
 var _exchange := ""
 var _sequence := 0
 var _edges: Dictionary = {}
@@ -40,6 +40,9 @@ func start(scenario_value: Dictionary) -> bool:
     trace.clear()
     transcript.clear()
     error = ""
+    _previous = []
+    _exchange = ""
+    _separated.clear()
     var seed_value := int(scenario.get("seed", 42))
     var cast := ConversationLabFixture.catalog()
     if not cast.available:
@@ -224,23 +227,32 @@ func _pick_subject(view_value: Dictionary, intent: String, wanted: String) -> St
     if wanted == "@first": return str(offered[0]) if not offered.is_empty() else ""
     return _id(wanted) if not wanted.is_empty() else ""
 
+## Every beat is captured as it happens: the engine keeps only the last 12
+## transcript rows, so each step takes the rows after the longest overlap with
+## the previous capture (cap-safe), never the transcript at the end.
 func _collect_lines(entry: Dictionary) -> Array:
     var view_value := sim.conversation_view(sim.player_id)
     var lines: Array = []
-    var live: Array = view_value.get("transcript", []) if view_value.get("active", false) else []
-    if view_value.get("active", false) and str(view_value.exchange) != _exchange:
+    var active: bool = view_value.get("active", false)
+    var live: Array = view_value.get("transcript", []) if active else []
+    if active and str(view_value.exchange) != _exchange:
         _exchange = str(view_value.exchange)
-        _seen_lines = 0
-    for i in range(_seen_lines, live.size()):
+        _previous = []
+    var overlap := mini(_previous.size(), live.size())
+    while overlap > 0 and _previous.slice(_previous.size() - overlap) != live.slice(0, overlap):
+        overlap -= 1
+    for i in range(overlap, live.size()):
         lines.append(_line(live[i]))
-    _seen_lines = live.size()
-    # A closing reply is reported only on the event once the live record is gone.
+    _previous = live.duplicate(true)
+    # A closing reply exists only on the event once the live record is gone.
     var event: Dictionary = entry.get("event", {})
-    if not view_value.get("active", false) and event.get("type", "") == "conversation_closed" and not str(event.get("reply", "")).is_empty():
-        lines.append({"speaker":str(event.with), "role":names.get(str(event.with), ""), "intent":"_close", "response":"", "text":str(event.reply)})
-    if not view_value.get("active", false):
+    if not active and str(event.get("type", "")) in ["conversation_closed", "conversation_beat"] and not str(event.get("reply", "")).is_empty() \
+            and not lines.any(func(l: Dictionary) -> bool: return l.text == str(event.reply)):
+        lines.append({"speaker":str(event.with), "role":names.get(str(event.with), ""), "name":str(sim.roster[str(event.with)].name) if sim.roster.has(str(event.with)) else "",
+            "intent":str(event.get("intent", "_close")), "response":str(event.get("response", "")), "text":str(event.reply)})
+    if not active:
         _exchange = ""
-        _seen_lines = 0
+        _previous = []
     for line: Dictionary in lines:
         line["step"] = entry.index
         transcript.append(line)
