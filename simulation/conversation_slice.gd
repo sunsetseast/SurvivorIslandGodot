@@ -288,6 +288,13 @@ func own_record(kind: String, channel := "") -> Dictionary:
         if channel.is_empty() or row.channel==channel: return row
     return {}
 
+## The NPC's own view of a tribemate: "trusts" (same trust band as
+## npc_trusted_other), "seen" (owned evidence) or "unknown".
+func npc_view_of(subject: String) -> String:
+    var live: Dictionary = state.live
+    if sim.roster.has(subject) and subject != live.npc and int(sim.social_state.owners[live.npc].edges[subject].scores[1]) > 550: return "trusts"
+    return "seen" if not ConversationSelect.evidence(self, live.npc, subject).is_empty() else "unknown"
+
 func npc_trusted_other() -> String:
     var live: Dictionary = state.live
     var best := ""

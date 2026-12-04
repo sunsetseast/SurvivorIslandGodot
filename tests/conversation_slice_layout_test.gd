@@ -27,7 +27,7 @@ func _run()->void:
         ui._back();ui.session.choose("leave");ui.refresh()
     ui._start("B1");ui.session.answer_invitation("accept");ui.session.choose("answer_trust",ui.session.lab.roles.third);ui.refresh()
     check(ui._controls(ui.root).has("change_person"),"T8 bound subject can deliberately change through an offered question")
-    check(ui.session.slice.state.live.history.slice(-2).all(func(h:Dictionary)->bool:return h.npc and ui.current.text.contains(h.text)),"M2 prominent dialogue shows complete NPC answer and follow-up question")
+    check(ui.session.slice.state.live.history.slice(-1).all(func(h:Dictionary)->bool:return h.npc and ui.current.text.contains(h.text)) and ui.current.text.contains("?"),"M2 prominent dialogue shows the single NPC reaction with its follow-up question")
     ui.busy=true;ui.refresh()
     check(ui.scene_picker.disabled and ui.person_picker.disabled,"M2 scene/partner cannot reset while scheduler is advancing")
     ui.queue_free()
