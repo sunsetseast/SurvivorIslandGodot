@@ -25,6 +25,9 @@ func _init(sim_value: SeasonSimulation, saved: Dictionary = {}) -> void:
     state = saved.duplicate(true) if not saved.is_empty() else {"format":FORMAT, "ruleset":SLICE_RULESET, "seq":0, "memory":ConversationMemory.initial(), "shown":{}, "live":{}, "archive":[], "receipts":{}}
 
     if not state.has("receipts"): state["receipts"] = {}
+    # M3: additive tiers for M2 states; indexes are always rebuilt, never loaded.
+    state.memory.erase("_index")
+    ConversationMemory.ensure(state.memory)
     sim.slice_command = command
     sim.slice_view = selection
 
@@ -42,7 +45,9 @@ func command(request: Dictionary) -> Dictionary:
 
 ## Plain-data state for the v10 pathway only (never written into a v9 slot).
 func to_dict() -> Dictionary:
-    return state.duplicate(true)
+    var result := state.duplicate(true)
+    result.memory = ConversationMemory.saved(state.memory)
+    return result
 
 func player() -> String:
     return sim.contestant_for(sim.player_id)
