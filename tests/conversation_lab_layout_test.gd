@@ -25,6 +25,17 @@ func _run() -> void:
         await process_frame
         check(ui._inspector.visible and not ui._action_scroll.visible,"analysis is an optional separate view")
         ui._analysis.button_pressed = false
+        ui._open_picker(ui._picker)
+        await process_frame
+        await process_frame
+        var menu: Dictionary = ui._picker.menu_info()
+        check(menu.items.size()==16 and menu.bounds[1]+menu.bounds[3]<=dimensions.y-8 and ui._picker._rows.all(func(b: Button) -> bool: return b.size.y>=48),"all scenario choices have full-size targets in a bounded scroll list at "+str(dimensions))
+        ui._picker.close_choices()
+    ui._open_picker(ui._picker)
+    ui._picker._rows[15].pressed.emit()
+    check(ui.lab.scenario.id=="L16" and ui._picker.menu_info().is_empty(),"scenario choice resets the real laboratory and closes its menu")
+    ui._picker.select(11)
+    ui.reset()
     ui._do({"op":"begin","with":"partner"})
     await process_frame
     await process_frame

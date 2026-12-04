@@ -10,7 +10,7 @@ Completed local checks:
   replayed twice with identical complete report hashes. Actual accepted beats,
   bounded full capture, synthetic selection, state/RNG observer parity, rejection
   handling, fixture catalog isolation and nonvacuous detector status checked.
-- `conversation_lab_layout_test.gd`: 18 checks, 0 failures. Geometry at 956×440,
+- `conversation_lab_layout_test.gd`: 22 checks, 0 failures. Geometry at 956×440,
   812×375, 667×320, optional Analysis, long transcript scroll preservation and
   synchronous/frame-yield report parity, including the active-player proxy. This is not physical device evidence.
 - Real SaveCodec reload succeeds at all L7 pressure checkpoints and L15 invitation,
@@ -22,6 +22,12 @@ Baseline findings (expected limitations are observations, not test passes):
 - L3 initially offers five of seven independently expected known tribemates.
   Further status/encounter probes expose selector limitations without implementing
   the proposed subject resolver.
+- L5 records 61 partner-wrapped closes and 29 explicit player closes across
+  ninety samples. The recorded engine event step is seven on those cap closes;
+  this is the actual emitted step, not a fabricated natural-ending score.
+- L6 exact normalized repeats occur on 353/792 NPC lines (44.57%) within each
+  recipient's previous twenty lines. Mean reused trigram share is 46.83% across
+  747 eligible lines. Structural repetition still requires human annotation.
 - L7 accepts a real secrecy promise. Its original expectation survives four new
   same-owner class-5 records and is gone after eight; history reaches its 24-row
   bound. This is confirmed retention loss, not a global-volume approximation.
@@ -57,8 +63,12 @@ practical request answers worked. Targeted long-text checks verified touch scrol
 settled scroll retention, 956×440/812×375 geometry, browser-chrome height resize
 and replay pause/reset. Pending request answers now precede optional topics.
 The reusable Web driver waits for native scrolling to settle and accounts for
-this pinned PopupMenu's initial unfocused keyboard state. Final consolidated
-exported verification and exact candidate CI remain pending.
+the actual visible scroll bounds. The full required Lab build passed at `68e6a6b` (all gameplay regressions and Web
+export). Subsequent touch QA demonstrated that native PopupMenu finger swipes
+select a row rather than scroll. Lab-only selectors now use ordinary bounded
+scroll lists with 48-pixel rows and resize with the safe content area. The
+conversation engine and definitions are unchanged. Consolidated exported checks
+and exact candidate CI are recorded with the release evidence in PR #29.
 Owner physical iPhone Safari acceptance remains outstanding.
 
 An initial broad build hit the existing three-tribe physical arrival deadline

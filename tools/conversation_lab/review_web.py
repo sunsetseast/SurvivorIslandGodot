@@ -33,17 +33,29 @@ with sync_playwright() as automation:
   page.goto(a.url.rstrip('/')+'/?convlab=1&review');page.wait_for_function('window.conversationLab')
   page.wait_for_function('JSON.parse(window.conversationLab).controls.Talk.center[1]>80')
   def state():return page.evaluate('JSON.parse(window.conversationLab)')
+  client=context.new_cdp_session(page)
+  def swipe(x,start,end):
+   client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':start}]})
+   for i in range(1,9):
+    client.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':start+(end-start)*i/8}]});page.wait_for_timeout(25)
+   client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});page.wait_for_timeout(200)
   def tap(key):
-   for attempt in range(20):
+   for attempt in range(30):
     s=state();row=s.get('controls',{}).get(key)
     if row:
-     x,y=row['center'];height=page.viewport_size['height']
-     toolbar=key in ('scenario','player','partner','analysis','Reset','Talk','End','Wait','Step','Replay','Pause','Resume')
+     x,y=row['center'];height=page.viewport_size['height'];menu=s.get('menu',{})
+     toolbar=key in ('scenario','player','partner','analysis','Reset','Talk','End','Wait','Step','Replay','Pause','Resume','Back')
      top=6 if toolbar else s['controls']['Talk']['center'][1]+s['controls']['Talk']['size'][1]/2+20
      bottom=height-6 if toolbar else height-48
-     if 5<x<page.viewport_size['width']-5 and top<y<bottom and not row['disabled']:
-      page.touchscreen.tap(x,y);page.wait_for_timeout(140);return
-     page.mouse.move(page.viewport_size['width']*.82,height*.65);page.mouse.wheel(0,150 if y>bottom else -150)
+     if menu and not toolbar:
+      bounds=menu['bounds'];top=bounds[1]+row['size'][1]/2;bottom=bounds[1]+bounds[3]-row['size'][1]/2
+     if 5<x<page.viewport_size['width']-5 and top<=y<=bottom and not row['disabled']:
+      page.touchscreen.tap(x,y);page.wait_for_timeout(180);return
+     if menu:
+      bounds=menu['bounds'];start=bounds[1]+bounds[3]*.8;end=bounds[1]+bounds[3]*.2
+      swipe(page.viewport_size['width']*.5,start if y>bottom else end,end if y>bottom else start)
+     else:
+      page.mouse.move(page.viewport_size['width']*.82,height*.65);page.mouse.wheel(0,150 if y>bottom else -150)
     page.wait_for_timeout(80)
    raise AssertionError('UI action not reachable: '+key)
   def settle_scroll():
@@ -55,12 +67,9 @@ with sync_playwright() as automation:
     previous=value;page.wait_for_timeout(100)
    raise AssertionError('Transcript scrolling did not settle')
   def select(key,index):
-   tap(key);page.mouse.move(930,420);page.wait_for_timeout(200);page.keyboard.press('Home');page.wait_for_timeout(250)
-   # Popup starts unfocused after moving the pointer away; the first Down
-   # focuses item zero. Home is ignored by this pinned PopupMenu.
-   for _ in range(index+1):
-    page.keyboard.press('ArrowDown',delay=150);page.wait_for_timeout(250)
-   page.keyboard.press('Enter');page.wait_for_timeout(300)
+   tap(key);page.wait_for_function('Object.keys(JSON.parse(window.conversationLab).menu).length>0')
+   label=state()['menu']['items'][index];tap(label)
+   page.wait_for_function('Object.keys(JSON.parse(window.conversationLab).menu).length===0')
   def scenario(n):
    select('scenario',n-1);page.wait_for_function('(id)=>JSON.parse(window.conversationLab).scenario===id',arg='L'+str(n))
    if state()['trace_count']>0:tap('Reset')
@@ -89,8 +98,6 @@ with sync_playwright() as automation:
   for n in range(1,17):
    scenario(n);print('SCENARIO',n,flush=True)
   results['all16_accessible']=True
-  # Native PopupMenu must accept actual touch, not only keyboard/mouse.
-  scenario(1);tap('scenario');page.touchscreen.tap(200,211);page.wait_for_function('JSON.parse(window.conversationLab).scenario==="L5"',timeout=5000)
   results['scenario_touch_selection']=True
   scenario(3);tap('Replay');page.wait_for_function('(n)=>{let x=JSON.parse(window.conversationLab);return !x.playing&&!x.busy&&x.cursor===n}',arg=len(definitions['L3']['steps']))
   tap('analysis')
@@ -117,13 +124,7 @@ with sync_playwright() as automation:
   scenario(12)
   assert len(state()['play_text'])>300 and not state()['layout_overflow']
   tap('Talk');choice('check_in')
-  # Touch drag is a real browser input sequence; telemetry is read-only.
-  client=context.new_cdp_session(page)
-  def swipe(x,start,end):
-   client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':start}]})
-   for i in range(1,9):
-    client.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':start+(end-start)*i/8}]});page.wait_for_timeout(25)
-   client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});page.wait_for_timeout(200)
+  # Real browser touch input; telemetry remains read-only.
   before=state()['transcript_scroll']['value'];swipe(240,330,190);after=state()['transcript_scroll']['value']
   results['touch_scroll_delta']=after-before
   assert abs(after-before)>5,'Touch scrolling did not move transcript'
@@ -144,6 +145,19 @@ with sync_playwright() as automation:
   assert state()['tick']==stopped
   tap('Reset');assert state()['trace_count']==0
   results['pause_reset']=True
+  # Selection must change the real synthetic season, not just labels.
+  select('player',17);select('partner',1);tap('Talk')
+  page.wait_for_function('JSON.parse(window.conversationLab).active')
+  choice('check_in');tap('analysis')
+  with page.expect_download() as pending:tap('Download report')
+  pending.value.save_as(str(a.out/'selection-web-report.json'))
+  selection=json.loads((a.out/'selection-web-report.json').read_text())
+  assert selection['roles']['player']['id']=='18'
+  assert selection['definition']['selected_player']==18
+  assert selection['trace'][0]['step']['with']!='partner' and selection['trace'][0]['ok']
+  assert selection['trace'][1]['ok']
+  results['player_and_partner_selection']=True
+  tap('analysis');select('player',0)
   assert original==page.evaluate('JSON.stringify(Object.fromEntries(Object.entries(localStorage).sort()))'),'normal/v9 storage changed'
   assert not blocked,blocked
   results['normal_and_v9_storage_untouched']=True;results['no_external_requests']=True

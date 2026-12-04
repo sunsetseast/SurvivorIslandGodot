@@ -2,9 +2,9 @@ extends CanvasLayer
 ## Isolated synthetic laboratory. No save provider, identity or cloud is created.
 var lab: ConversationLab
 var scenarios: Array = []
-var _picker := OptionButton.new()
-var _player := OptionButton.new()
-var _partner := OptionButton.new()
+var _picker := ConversationLabPicker.new()
+var _player := ConversationLabPicker.new()
+var _partner := ConversationLabPicker.new()
 var _actions := VBoxContainer.new()
 var _transcript := RichTextLabel.new()
 var _inspector := RichTextLabel.new()
@@ -13,7 +13,7 @@ var _description := Label.new()
 var _root := Control.new()
 var _column := VBoxContainer.new()
 var _analysis := CheckButton.new()
-var _tool := OptionButton.new()
+var _tool := ConversationLabPicker.new()
 var _action_scroll := ScrollContainer.new()
 var _cursor := 0
 var _playing := false
@@ -32,7 +32,7 @@ var _previous_mouse_emulation := false
 func _ready() -> void:
     layer = 10
     # Normal gameplay disables emulation for simultaneous movement/camera touch.
-    # PopupMenu needs mouse events; this isolated, menu-only lab has no such input.
+    # This isolated menu-only lab uses ordinary GUI controls instead.
     _previous_mouse_emulation = Input.emulate_mouse_from_touch
     Input.emulate_mouse_from_touch = true
     if OS.has_feature("web"): _review_enabled = bool(JavaScriptBridge.eval("new URLSearchParams(location.search).has('review')"))
@@ -61,18 +61,15 @@ func _ready() -> void:
     _column.add_theme_constant_override("separation",6)
     var top := HBoxContainer.new()
     _column.add_child(top)
-    _picker.fit_to_longest_item = false
     _picker.clip_text = true
     _picker.custom_minimum_size = Vector2(238,44)
     _picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     for scenario: Dictionary in scenarios: _picker.add_item(str(scenario.id)+" · "+str(scenario.title))
     _picker.item_selected.connect(func(_i: int) -> void: reset())
-    _picker.get_popup().add_theme_constant_override("v_separation",22)
     top.add_child(_picker)
     for i in 18: _player.add_item("Play as %02d" % (i+1),i+1)
     _player.custom_minimum_size.y = 44
     _player.item_selected.connect(func(_i: int) -> void: reset())
-    _player.get_popup().add_theme_constant_override("v_separation",22)
     top.add_child(_player)
     _analysis.text = "Analysis"
     _analysis.custom_minimum_size.y = 44
@@ -85,11 +82,9 @@ func _ready() -> void:
     _column.add_child(_description)
     var controls := HBoxContainer.new()
     _column.add_child(controls)
-    _partner.fit_to_longest_item = false
     _partner.clip_text = true
     _partner.custom_minimum_size = Vector2(140,44)
     _partner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _partner.get_popup().add_theme_constant_override("v_separation",22)
     controls.add_child(_partner)
     _button(controls,"Talk",func() -> void: _do({"op":"begin","with":_partner.get_item_metadata(_partner.selected)}))
     _button(controls,"End",func() -> void: _do({"op":"end"}))
@@ -115,7 +110,6 @@ func _ready() -> void:
     side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     body.add_child(side)
     for item: String in ["State & intents","Memories & provenance","Relationships & initiative","Metrics & baseline","Replay & full report"]: _tool.add_item(item)
-    _tool.get_popup().add_theme_constant_override("v_separation",22)
     _tool.custom_minimum_size.y = 44
     _download_button = _button(side,"Download report",_download)
     _tool.item_selected.connect(func(_i: int) -> void: _inspect())
@@ -131,8 +125,15 @@ func _ready() -> void:
     side.add_child(_inspector)
     _status.add_theme_font_size_override("font_size",14)
     _column.add_child(_status)
+    for picker: ConversationLabPicker in [_picker,_player,_partner,_tool]:
+        picker.pressed.connect(_open_picker.bind(picker))
     reset()
     if is_inside_tree(): set_process(true)
+
+func _open_picker(picker: ConversationLabPicker) -> void:
+    for other: ConversationLabPicker in [_picker,_player,_partner,_tool]: other.close_choices()
+    var title := "Choose scenario" if picker==_picker else "Choose player" if picker==_player else "Choose conversation partner" if picker==_partner else "Choose analysis tool"
+    picker.show_choices(_root,_column.get_rect(),title)
 
 func _exit_tree() -> void:
     Input.emulate_mouse_from_touch = _previous_mouse_emulation
@@ -154,6 +155,9 @@ func _process(_delta: float) -> void:
         _qa.merge({"busy":_busy,"cursor":_cursor,"playing":_playing,"tick":lab.sim.tick},true)
         # Read-only diagnostics, scoped to this gated lab. No gameplay commands.
         _qa["controls"] = _control_positions(_root)
+        _qa["menu"] = {}
+        for picker: ConversationLabPicker in [_picker,_player,_partner,_tool]:
+            if not picker.menu_info().is_empty(): _qa["menu"] = picker.menu_info()
         var scroll := _transcript.get_v_scroll_bar()
         _qa["transcript_scroll"] = {"value":scroll.value,"max":scroll.max_value,"page":scroll.page}
         _qa["play_text"] = _transcript.get_parsed_text()
@@ -180,6 +184,7 @@ func _layout() -> void:
         if values is Array and values.size()==4: insets = Vector4(maxf(12,values[0]),maxf(8,values[1]),maxf(12,values[2]),maxf(8,values[3]))
     _column.position = Vector2(insets.x,insets.y)
     _column.size = css-Vector2(insets.x+insets.z,insets.y+insets.w)
+    for picker: ConversationLabPicker in [_picker,_player,_partner,_tool]: picker.resize_choices(_column.get_rect())
     _qa["css_size"] = [css.x,css.y]
 
 func _button(parent: Control, text: String, action: Callable) -> Button:
