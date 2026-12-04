@@ -191,7 +191,7 @@ static func compute(report: Dictionary) -> Dictionary:
 static func compare(candidate: Dictionary, baseline: Dictionary) -> Dictionary:
     var changes := {}
     for key: String in candidate:
-        if JSON.stringify(candidate[key],"",true) != JSON.stringify(baseline.get(key),"",true): changes[key] = {"baseline":baseline.get(key),"candidate":candidate[key]}
+        if JSON.stringify(ConversationLab.canonical(candidate[key]),"",true) != JSON.stringify(ConversationLab.canonical(baseline.get(key)),"",true): changes[key] = {"baseline":baseline.get(key),"candidate":candidate[key]}
     return {"changed_metrics":changes,"identical":changes.is_empty(),"interpretation":"Differences are observations, not automatic improvements or regressions. Review status, denominator and methodology before judging."}
 
 static func _trigrams(line: String) -> Array[String]:

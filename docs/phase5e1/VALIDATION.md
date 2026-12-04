@@ -6,11 +6,11 @@ Godot: `4.7.2.stable.official.ed1daf0bf`, Compatibility renderer.
 
 Completed local checks:
 
-- `conversation_lab_test.gd`: 185 checks, 0 failures (including saved baseline hashes); all sixteen scenarios
+- `conversation_lab_test.gd`: 186 checks, 0 failures (including saved baseline hashes); all sixteen scenarios
   replayed twice with identical complete report hashes. Actual accepted beats,
   bounded full capture, synthetic selection, state/RNG observer parity, rejection
   handling, fixture catalog isolation and nonvacuous detector status checked.
-- `conversation_lab_layout_test.gd`: 13 checks, 0 failures. Geometry at 956×440,
+- `conversation_lab_layout_test.gd`: 17 checks, 0 failures. Geometry at 956×440,
   812×375, 667×320, optional Analysis, long transcript scroll preservation and
   synchronous/frame-yield report parity, including the active-player proxy. This is not physical device evidence.
 - Real SaveCodec reload succeeds at all L7 pressure checkpoints and L15 invitation,
@@ -36,8 +36,22 @@ Baseline findings (expected limitations are observations, not test passes):
   direct player social assertion, or autonomous in-exchange NPC development is
   credited. Meaningful-question response gaps remain future-engine defects.
 
-Full private build, exported Web checks, required CI runs, isolated publication,
-anonymous denial checks and screenshots: pending at this implementation checkpoint.
+The required synthetic Lab build completed with
+`SURVIVOR_CONVERSATION_LAB=1 bash ci/build-tonsai.sh` at `ff5637d`.
+All three workflows passed there: Tonsai Camp 47196953451, Web Preview
+47196953378, Character Lab 47196953368. The actual exported PCK contains all
+sixteen scenarios and the saved baseline; every packed scenario reproduced its
+baseline hash. The pack has no private contestant catalog.
+
+Initial isolated owner-private Web publication preserved all fifteen existing
+root game/archive files byte-for-byte. Owner retrieval matched all 28 hosted
+files; forty anonymous GET/Range probes were denied, including pages, pack parts
+and the continuity archive. Exported touch QA then found native popup selection
+needed mouse emulation, which normal gameplay disables for two-thumb input.
+The Lab enables/restores it only during its own lifetime, adds transcript touch
+scrolling, resets subject-menu scroll, and locks manual actions during replay.
+Baseline comparison now normalizes persisted JSON integer/float representations.
+Final corrected exported touch QA and candidate CI remain pending below.
 Owner physical iPhone Safari acceptance remains outstanding.
 
 An initial broad build hit the existing three-tribe physical arrival deadline

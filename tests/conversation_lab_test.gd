@@ -71,6 +71,7 @@ func _initialize() -> void:
     check(imported.size()==1 and ConversationLabScenarios.run(imported[0]).hash==l3.hash,"JSON scenario replay matches built-in definition")
     check(ConversationLabScenarios.from_json("{bad").is_empty(),"malformed JSON rejected")
     check(ConversationLabAssessment.compare(l3.assessment,l3.assessment).identical,"baseline self comparison has no changes")
+    check(ConversationLabAssessment.compare(l3.assessment,JSON.parse_string(JSON.stringify(l3.assessment))).identical,"baseline comparison normalizes JSON integer/float representation")
     var changed: Dictionary = l3.assessment.duplicate(true)
     changed.S1.value.invalid += 1
     check(not ConversationLabAssessment.compare(changed,l3.assessment).identical,"comparison detects a changed measurement")

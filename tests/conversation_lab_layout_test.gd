@@ -8,8 +8,10 @@ func check(ok: bool,label: String) -> void:
     checks += 1
     if not ok: failures += 1; printerr("FAIL: ",label)
 func _run() -> void:
+    var previous_emulation := Input.emulate_mouse_from_touch
     var ui: CanvasLayer = load("res://application/lab/conversation_lab_view.gd").new()
     root.add_child(ui)
+    check(Input.emulate_mouse_from_touch,"lab enables touch selection for native popup menus")
     for dimensions: Vector2i in [Vector2i(956,440),Vector2i(812,375),Vector2i(667,320)]:
         root.size = dimensions
         ui._picker.select(11)
@@ -34,8 +36,18 @@ func _run() -> void:
     await process_frame
     await process_frame
     check(previous>0 and absf(bar.value-previous)<1,"refresh preserves position while reviewing long transcript")
+    var drag := InputEventScreenDrag.new()
+    drag.relative = Vector2(0,-25)
+    var before_drag := bar.value
+    ui._transcript_input(drag)
+    check(absf(bar.value-before_drag-25)<1,"touch drag scrolls the transcript")
+    ui._playing = true
+    ui.refresh()
+    check(ui._manual_buttons.all(func(b: Button) -> bool: return b.disabled),"manual conversation controls cannot contaminate automated replay")
     ui.lab.close()
     ui.queue_free()
+    await process_frame
+    check(Input.emulate_mouse_from_touch==previous_emulation,"lab restores normal gameplay touch policy when closed")
     for step: Dictionary in [{"op":"advance","ticks":80},{"op":"wait_invitation","max_ticks":32},{"op":"advance","ticks":80,"proxy":true}]:
         var definition := ConversationLabScenarios.find("L3")
         if step.get("proxy",false): definition.setup.append_array([{"op":"scheduling","mode":"abstract"},{"op":"player_proxy","enabled":true,"seed":9042}])

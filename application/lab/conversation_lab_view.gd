@@ -26,9 +26,15 @@ var _download_button: Button
 var _qa: Dictionary = {}
 var _replay_button: Button
 var _review_enabled := false
+var _manual_buttons: Array[Button] = []
+var _previous_mouse_emulation := false
 
 func _ready() -> void:
     layer = 10
+    # Normal gameplay disables emulation for simultaneous movement/camera touch.
+    # PopupMenu needs mouse events; this isolated, menu-only lab has no such input.
+    _previous_mouse_emulation = Input.emulate_mouse_from_touch
+    Input.emulate_mouse_from_touch = true
     if OS.has_feature("web"): _review_enabled = bool(JavaScriptBridge.eval("new URLSearchParams(location.search).has('review')"))
     scenarios = ConversationLabScenarios.all()
     add_child(_root)
@@ -97,7 +103,8 @@ func _ready() -> void:
     _transcript.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _transcript.size_flags_stretch_ratio = 1.3
     _transcript.bbcode_enabled = true
-    _transcript.selection_enabled = true
+    _transcript.selection_enabled = false
+    _transcript.gui_input.connect(_transcript_input)
     _transcript.scroll_following = false
     _transcript.add_theme_font_size_override("normal_font_size",20)
     _transcript.add_theme_font_size_override("bold_font_size",20)
@@ -126,6 +133,14 @@ func _ready() -> void:
     _column.add_child(_status)
     reset()
     if is_inside_tree(): set_process(true)
+
+func _exit_tree() -> void:
+    Input.emulate_mouse_from_touch = _previous_mouse_emulation
+
+func _transcript_input(event: InputEvent) -> void:
+    if event is InputEventScreenDrag:
+        _transcript.get_v_scroll_bar().value -= event.relative.y
+        _transcript.accept_event()
 
 func _process(_delta: float) -> void:
     _layout()
@@ -172,6 +187,7 @@ func _button(parent: Control, text: String, action: Callable) -> Button:
     button.custom_minimum_size = Vector2(44,44)
     button.pressed.connect(action)
     parent.add_child(button)
+    if text in ["Talk","End","Wait","Step"]: _manual_buttons.append(button)
     return button
 
 func reset() -> void:
@@ -210,6 +226,7 @@ func next_step() -> void:
             _busy = true
             var current := lab
             current.paused = false
+            refresh()
             await current.apply_timed(step,get_tree())
             if current != lab: return
             _busy = false
@@ -231,10 +248,11 @@ func _response(label: String, step: Dictionary) -> void:
     button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     button.alignment = HORIZONTAL_ALIGNMENT_LEFT
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    button.disabled = _playing
+    button.disabled = _playing or _busy
 
 func _subjects(choice: Dictionary) -> void:
     _clear_actions()
+    _action_scroll.scroll_vertical = 0
     _button(_actions,"Back to responses",refresh)
     for subject: Dictionary in choice.subjects:
         _response(str(subject.label),{"op":"act","intent":choice.intent,"subject":subject.ref})
@@ -242,6 +260,9 @@ func _subjects(choice: Dictionary) -> void:
 func refresh() -> void:
     if lab.sim == null: _status.text = lab.error; return
     _description.text = lab.scenario.description
+    for button: Button in _manual_buttons: button.disabled = _playing or _busy
+    _partner.disabled = _playing or _busy
+    _download_button.disabled = _playing or _busy
     _download_button.visible = _analysis.button_pressed
     _tool.visible = _analysis.button_pressed
     _inspector.visible = _analysis.button_pressed
@@ -255,6 +276,7 @@ func refresh() -> void:
             var button := _button(_actions,str(choice.label).replace("{subject}","someone"),_subjects.bind(choice))
             button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
             button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+            button.disabled = _playing or _busy
     for answer: String in view.get("request",{}).get("answers",[]): _response("Request: "+answer,{"op":"answer_request","answer":answer})
     if view.has("invitation"):
         for answer: String in SocialInitiative.ANSWERS: _response(str(view.invitation.label)+" · "+answer,{"op":"answer_invitation","answer":answer})
