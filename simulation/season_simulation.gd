@@ -461,10 +461,10 @@ static func normal_play_admits(data: Variant, test_pathway := false) -> bool:
     if version is not int and version is not float: return false
     return test_pathway or int(version)<=NORMAL_PLAY_MAX_RULESET
 
-static func restore(data: Dictionary, upgrade := true, target_version := 7) -> SeasonSimulation:
+static func restore(data: Dictionary, upgrade := true, target_version := 7, fixture_catalog: SurvivorContestantCatalog = null) -> SeasonSimulation:
     var sim := SeasonSimulation.new(data.player_id, data.season_id, int(data.seed))
     if data.get("ruleset") == SurvivorSeasonConfiguration.RULESET:
-        sim.configure(data.configuration, SurvivorContestantCatalog.new())
+        sim.configure(data.configuration, fixture_catalog if fixture_catalog != null else SurvivorContestantCatalog.new())
     sim.ruleset_version = int(data.ruleset_version)
     if sim.ruleset_version >= 2:
         for key: String in ["inventory_version", "tribal_inventory", "opening_history", "initialization"]:

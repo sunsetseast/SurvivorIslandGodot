@@ -10,15 +10,16 @@ if [[ -z "${TONSAI_SERVER_BAKE:-}" ]]; then
 fi
 stage="$PWD/build/server"
 rm -rf "$stage"
-mkdir -p "$stage"/{application/connected,controllers,server,simulation,multiplayer,world,tonsai/generated}
+mkdir -p "$stage"/{application/connected,controllers,server,persistence,simulation,multiplayer,world,tonsai/generated}
 # Shared simulation has typed configurable-rule dependencies. Code only: never stage
 # private_cast/private_brand, portraits, models, fonts or selection UI on the host.
 mkdir -p "$stage/application/selection"
 cp application/selection/{catalog,setup,season_configuration}.gd "$stage/application/selection/"
 cp server/*.gd "$stage/server/"
+cp persistence/save_codec.gd "$stage/persistence/"
 cp application/connected/supabase_transport.gd "$stage/application/connected/"
 cp controllers/physical_motor.gd "$stage/controllers/"
-cp simulation/{camp_simulation,game_state_data,season_catalog,season_simulation,living_camp_rules,camp_resources,opening_handoff,personal_water,gathering,harvesting,gathering_jobs,gathering_paths,social_visibility,social_state,tribal_dynamics,social_exchange,social_initiative,conversation_catalog,conversation_templates,conversation_tuning,conversation_lines}.gd "$stage/simulation/"
+cp simulation/{camp_simulation,game_state_data,season_catalog,season_simulation,living_camp_rules,camp_resources,opening_handoff,personal_water,gathering,harvesting,gathering_jobs,gathering_paths,social_visibility,social_state,tribal_dynamics,social_exchange,social_initiative,conversation_catalog,conversation_templates,conversation_tuning,conversation_lines,conversation_lab,conversation_lab_fixture,conversation_lab_metrics,conversation_lab_scenarios,conversation_lab_simulation,conversation_lab_assessment,conversation_lab_baseline}.gd "$stage/simulation/"
 # Opening validation references these pure data/rule classes transitively.
 mkdir -p "$stage/marooning"
 cp marooning/{session,race,scramble,supply_catalog}.gd "$stage/marooning/"

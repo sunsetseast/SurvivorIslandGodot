@@ -63,6 +63,13 @@ func _ready() -> void:
         add_child(load("res://diagnostics/mobile_benchmark.gd").new())
         set_physics_process(false)
         return
+    # Owner Conversation Laboratory (Phase 5E.1): preview build flag AND ?convlab=1.
+    # Synthetic cast only; no identity, saves, cloud or session are created.
+    if ConversationLab.enabled(bool(ProjectSettings.get_setting(ConversationLab.SETTING, false)), OS.has_feature("web"),
+            str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('convlab')??''")) if OS.has_feature("web") else ""):
+        add_child(load("res://application/lab/conversation_lab_view.gd").new())
+        set_physics_process(false)
+        return
     get_tree().auto_accept_quit = false
     identity = SurvivorIdentityService.new()
     profile = PlayerProfile.new(identity.guest_store)
