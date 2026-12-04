@@ -85,6 +85,47 @@ static func fixture_view(transcript_rows := 2) -> Dictionary:
         "knowledge": {"history": [{"id": "SECRET_MEMORY", "text": "SECRET_KNOWLEDGE"}]},
     }
 
+const M2_NAMES := ["Ana", "Ben", "Cole", "Dara", "Eli", "Fay", "Gus", "Hana", "Ivo", "Jun", "Kai", "Lena", "Milo", "Nia", "Omar", "Pia", "Rex"]
+
+## Phase 5E.1 M2 view.selection fixture (M2_CONTRACT §1.3), with a few traps:
+## a sixth primary, an empty and an omitted category, a category without moves.
+static func m2_view(step := 5, history_rows := 6) -> Dictionary:
+    var refs: Array = []
+    for i in M2_NAMES.size():
+        refs.append({"ref": "p-%02d" % i, "label": M2_NAMES[i], "met": true})
+    var history: Array = []
+    for i in history_rows - 1:
+        history.append({"speaker": "c_you" if i % 2 == 0 else "c_mara", "text": "Earlier line %s about the shelter and the rain." % i if i % 2 else "My reply %s, short." % i, "day": 2, "tick": i})
+    history.append({"speaker": "c_mara", "text": "So who do you actually trust out here, if you had to pick?", "day": 2, "tick": 99})
+    return {
+        "active": true, "phase": "camp_life", "exchange": TOKEN, "step": step, "with": "c_mara", "privacy": "aside",
+        "selection": {
+            "speaker": "c_mara", "line": history.back(),
+            "expectation": {"id": "x1", "kind": "question", "from": "c_mara", "text": "trust question"},
+            "primary": [
+                {"key": "k_redirect", "label": "I'd rather hear about you first.", "intent": "redirect_intent", "subject": null, "category": "connect", "why": ["C"]},
+                {"key": "k_answer", "label": "Honestly? Nobody yet.", "intent": "answer_trust_intent", "subject": null, "category": "read", "why": ["E"]},
+                {"key": "k_unsure", "label": "I'm still working that out.", "intent": "answer_unsure_intent", "subject": null, "category": "read", "why": ["E"]},
+                {"key": "k_ask", "label": "Who do you trust?", "intent": "ask_trust_intent", "subject": null, "category": "read", "why": ["A"]},
+                {"key": "k_joke", "label": "Is this an interview?", "intent": "joke_intent", "subject": null, "category": "connect", "why": []},
+                {"key": "k_sixth", "label": "A sixth suggestion.", "intent": "sixth_intent", "subject": null, "category": "connect", "why": []},
+            ],
+            "categories": [
+                {"id": "connect", "label": "Connect", "count": 2, "options": [
+                    {"key": "k_thank", "label": "Thanks for the help earlier.", "intent": "thank_intent"},
+                    {"key": "k_check", "label": "How are you holding up?", "intent": "check_in_intent"}]},
+                {"id": "camp", "label": "Camp", "count": 0, "options": []},
+                {"id": "person", "label": "Talk About Someone", "count": 2, "groups": [{"id": "ask", "label": "Ask", "count": 2, "options": [
+                    {"key": "k_about", "label": "What do you make of…", "intent": "discuss_person_intent", "needs_subject": true},
+                    {"key": "k_bound", "label": "Still thinking about Cole?", "intent": "discuss_bound_intent", "subject": "p-02", "needs_subject": true}]}]},
+                {"id": "idols", "label": "Idols & Advantages", "count": 1, "options": [{"key": "k_idol", "label": "Found anything?", "intent": "idol_intent"}]},
+                {"id": "earlier", "label": "Earlier", "count": 1},
+            ],
+            "pending": {"need": "subject", "picker": {"kind": "tribemate", "refs": refs}},
+            "history": history,
+        },
+    }
+
 func texts(node: Node, out: PackedStringArray) -> PackedStringArray:
     if node is CanvasItem and not (node as CanvasItem).is_visible_in_tree():
         return out
@@ -115,14 +156,13 @@ func check_targets(node: Control, label: String, window: Vector2i, viewport: Vec
     check(rect.position.x >= viewport.x * ConversationStyle.CLAIM_SPLIT, "%s: left edge clear of the move-stick claim split" % label)
     var stick_zone := Rect2(0, viewport.y * .39, viewport.x * .47, viewport.y * .61)
     check(not stick_zone.intersects(rect), "%s: does not cover the stick zone" % label)
-    # Orbit (x >= 47%): the dock may not take the whole zone. A free band above it,
-    # and the strip between the claim split and the dock, stay live for new look fingers.
-    var orbit := Rect2(viewport.x * ConversationStyle.CLAIM_SPLIT, 0, viewport.x * (1.0 - ConversationStyle.CLAIM_SPLIT), viewport.y)
-    var band_above := (rect.position.y - orbit.position.y) / viewport.y
-    check(band_above >= .25, "%s: at least 25%% of the height stays free above the dock for camera orbit (%.2f)" % [label, band_above])
-    check(rect.size.y <= viewport.y * .72, "%s: dock is at most 72%% of the screen height (%.2f)" % [label, rect.size.y / viewport.y])
-    check(rect.position.x - orbit.position.x >= 0.0 and orbit.intersection(rect).get_area() < orbit.get_area() * .62, "%s: dock covers under 62%% of the orbit zone (%.2f)" % [label, orbit.intersection(rect).get_area() / orbit.get_area()])
+    # M2 right-side sheet: the top HUD row stays reachable above it, and a camera
+    # lane stays live between the claim split and the sheet (UI_UX.md §7).
     check(rect.position.y >= 104.0, "%s: clear of the top-right HUD row" % label)
+    var lane := (rect.position.x - viewport.x * ConversationStyle.CLAIM_SPLIT) / viewport.x
+    check(node is not ConversationPanel or not (node as ConversationPanel).expanded or lane >= 0.0, "%s: reading mode stays right of the claim split" % label)
+    check(node is not ConversationPanel or (node as ConversationPanel).expanded or lane >= .08, "%s: camera lane of at least 8%% width beside the sheet (%.2f)" % [label, lane])
+    check(rect.size.y <= viewport.y * .86, "%s: sheet is at most 86%% of the screen height (%.2f)" % [label, rect.size.y / viewport.y])
 
 ## TonsaiCampHud._layout passes touch.safe.grow(-16) to layout_in.
 static func padded(viewport: Vector2) -> Rect2:
@@ -165,17 +205,19 @@ func run() -> void:
         check(panel.visible and panel.state == "active", tag + ": opens on an active view")
         check(panel.size.x <= ConversationStyle.DOCK_WIDTH + .5, tag + ": dock width capped at 700")
         check_targets(panel, tag, window, viewport)
-        var scroll_rect := panel.choices.get_global_rect()
-        var shown := 0
-        for row in panel.choices.rows:
-            if row.is_visible_in_tree() and scroll_rect.encloses(row.get_global_rect().grow(-1)):
-                shown += 1
-        check(shown <= ConversationStyle.VISIBLE_ROWS, tag + ": at most four visible choice rows (%s)" % shown)
-        panel.choices.mode = "categories"
-        panel.choices._rebuild()
+        check(panel.size.x >= viewport.x * .35 and panel.size.x <= viewport.x * .45, tag + ": sheet is about 40%% of the width (%.2f)" % (panel.size.x / viewport.x))
+        var inner := panel.transcript.size.x
+        check(inner / (ConversationStyle.DIALOGUE * .5) <= 62.0, tag + ": about 60 characters per line at most (%.0f)" % (inner / (ConversationStyle.DIALOGUE * .5)))
+        var scroll_rect := panel.choices.scroll.get_global_rect()
+        check(panel.get_global_rect().encloses(scroll_rect.grow(-1)) and panel.get_global_rect().encloses(panel.end_button.get_global_rect()), tag + ": replies and × inside the sheet")
+        panel.choices.activate(panel.choices.visible_labels().size() - 1)
         await frames(1)
-        check_targets(panel, tag + " categories", window, viewport)
+        check_targets(panel, tag + " category", window, viewport)
         panel.choices.reset()
+        panel.set_expanded(true)
+        await frames(2)
+        check_targets(panel, tag + " reading mode", window, viewport)
+        panel.set_expanded(false)
         card.layout_in(padded(viewport), viewport)
         card.show_invitation({"token": "tok-1", "from": "c_mara", "label": "Got a minute? I want to ask you something."}, "Mara")
         card.layout_in(padded(viewport), viewport)
@@ -190,7 +232,8 @@ func run() -> void:
     var viewport0 := root.get_visible_rect().size
     panel.layout_in(padded(viewport0), viewport0)
 
-    # Opening: follow-ups first, then "More topics"; never more than four rows.
+    # Opening (v9 adapter): follow-ups first, padded to three primaries; the rest
+    # sit under non-empty category chips in CATEGORIES order.
     var seen_acts: Array = []
     panel.act_requested.connect(func(i: String, r: String) -> void: seen_acts.append([i, r]))
     var ends := [0]
@@ -200,40 +243,32 @@ func run() -> void:
     var view := fixture_view()
     panel.render(view)
     var opening := panel.choices.visible_labels()
-    check(opening.size() == 3 and opening[0] == "Get to know them" and opening[1] == "Make a joke" and opening[2].begins_with("More topics"), "opening shows follow-ups then More topics: %s" % opening)
+    check(opening == PackedStringArray(["Get to know them", "Make a joke", "Check in", "Connect", "Camp", "Read the Game"]), "opening shows primaries then category chips: %s" % opening)
     # Arming: an immediate tap is ignored.
     panel.choices.activate(0)
     check(seen_acts.is_empty(), "taps inside the 150 ms arming window are ignored")
     panel.arm(Time.get_ticks_msec() - 1000)
-    # Every offered entry is reachable through categories, in contract order.
-    panel.choices.activate(2)
-    var cats := panel.choices.visible_labels()
-    check(cats.size() == 3 and cats[0].begins_with("Connect") and cats[1].begins_with("Camp & Work") and cats[2].begins_with("Read the Camp"), "categories in CATEGORIES order, only offered ones: %s" % cats)
-    check(panel.back_button.visible, "Back is shown below the first level")
-    var reachable: Array[String] = []
+    var reachable: Array[String] = ["get_to_know", "joke", "check_in"]
     for c in 3:
-        panel.choices.mode = "categories"
-        panel.choices._rebuild()
-        panel.choices.activate(c)
+        panel.choices.reset()
+        panel.choices.activate(3 + c)
         for i in panel.choices._actions.size():
             reachable.append(str(panel.choices._actions[i].choice.intent))
     var offered: Array[String] = []
     for entry: Dictionary in view.choices:
         offered.append(str(entry.intent))
     check(reachable == offered, "no entry hidden or reordered: %s" % [reachable])
-    # Subject picker renders the engine's subject labels and submits the ref.
-    panel.choices.mode = "categories"
-    panel.choices._rebuild()
-    panel.choices.activate(2)
-    check(panel.choices.visible_labels()[0] == "Do you trust …?  ›", "subject intent shows a drill-in row")
+    check(panel.choices.back_button.is_visible_in_tree(), "Back is shown below the first level")
+    # Subject picker: the row keeps its label, the picker shows the engine's names and submits the ref.
+    check(panel.choices.visible_labels()[0] == "Do you trust …?", "subject move label (legacy {subject} placeholder): %s" % [panel.choices.visible_labels()])
     panel.choices.activate(0)
-    check(panel.choices.visible_labels() == PackedStringArray(["Do you trust Jon?", "Do you trust Ana?"]), "subject labels come from subjects[].label")
+    check(panel.choices.mode == "subjects" and panel.choices.visible_labels() == PackedStringArray(["Jon", "Ana"]) and panel.choices.title.text == "Do you trust …?", "picker shows names under the move: %s" % [panel.choices.visible_labels()])
     panel.choices.activate(1)
     panel.choices.activate(0)
     check(seen_acts == [["read_person:trust", "r-42"]], "one commit with the subject ref; double tap ignored: %s" % [seen_acts])
-    check(panel.choices.rows[0].disabled, "rows lock until the next view")
+    check(panel.choices.chips[0].disabled, "rows lock until the next view")
     panel.render(view)
-    check(panel.choices.rows[0].disabled, "re-reading the same beat does not unlock a committed row")
+    check(panel.choices.chips[0].disabled, "re-reading the same beat does not unlock a committed row")
     view.step = int(view.step) + 1
     panel.render(view)
     check(not panel.choices.rows[0].disabled and panel.choices.mode == "opening", "the next beat unlocks and returns to the opening list")
@@ -257,11 +292,12 @@ func run() -> void:
     panel.render(view)
     check(panel.mode_chip.word.text == "Aside", "privacy mode chip")
 
-    # Transcript recycles a fixed pool of 12 rows.
-    var before := panel.transcript.get_child(0).get_child_count()
+    # Full history (M2 §1.3): no 12-row cap; rows are pooled and only grow.
     panel.render(fixture_view(20))
-    check(panel.transcript.get_child(0).get_child_count() == before and before == 12, "transcript pool stays at 12 rows")
-    check(panel.transcript.visible_texts().size() == 12 and panel.transcript.visible_texts()[11].contains("19"), "latest 12 lines shown")
+    check(panel.transcript.visible_texts().size() == 20 and panel.transcript.visible_texts()[19].contains("19"), "all 20 history lines shown")
+    var pool := panel.transcript.rows.size()
+    panel.render(fixture_view(4))
+    check(panel.transcript.rows.size() == pool and panel.transcript.visible_texts().size() == 4, "pool reused for a shorter history")
 
     # End is visible in every state, collapsed included.
     panel._toggle_collapse()
@@ -359,12 +395,10 @@ func run() -> void:
     panel.dismiss()
     panel.render(fixture_view())
     panel.arm(Time.get_ticks_msec() - 1000)
-    panel.choices.activate(2)
-    panel.choices.activate(0)
+    panel.choices.activate(4)
     check(panel.choices.mode == "category", "drilled into a category")
     panel.render(fixture_view())
     check(panel.choices.mode == "category", "re-reading the same beat keeps the category")
-    panel.choices.back()
     panel.choices.back()
     panel.pace_button.pressed.emit()
     panel.render(fixture_view())
@@ -515,7 +549,7 @@ func run() -> void:
     camp3.distance = 0.0
     ctlr.refresh()
     var req_labels := panel4.choices.visible_labels()
-    check(panel4.is_open() and req_labels.size() == 4 and req_labels[0] == "I'll get water" and req_labels[1] == "Not this time" and req_labels[2] == "Maybe later" and req_labels[3].begins_with("More topics"), "request rows take priority in the 4-row cap: %s" % [req_labels])
+    check(panel4.is_open() and req_labels.size() == 9 and req_labels[0] == "I'll get water" and req_labels[1] == "Not this time" and req_labels[2] == "Maybe later" and req_labels[3] == "Get to know them", "request answers come first, before the primaries: %s" % [req_labels])
     check(panel4.choices.rows[0].custom_minimum_size.y == ConversationStyle.TOUCH_MIN, "request rows keep the 88-unit target")
     var req_acts: Array = []
     panel4.request_chosen.connect(func(ex: String, ans: String) -> void: req_acts.append([ex, ans]))
@@ -557,6 +591,105 @@ func run() -> void:
     card3.show_invitation({"token": "tok-check", "from": "c_mara", "label": "Did you get to that water?", "progress": 0.2}, "Mara", false, "met")
     check(card3.state == "waiting" and card3.opener.text == "Did you get to that water?" and card3.buttons.size() == 3, "check_in already renders on the ordinary card")
     card3.hide_card()
+
+
+    # ---- Phase 5E.1 M2: view.selection presentation (M2_CONTRACT §3, §5) ----
+    root.size = SIZES[0]
+    await frames(2)
+    var vp5 := root.get_visible_rect().size
+    var panel5 := ConversationPanel.new()
+    panel5.reduced_motion = true
+    panel5.name_resolver = func(id: String) -> String: return {"c_mara": "Mara"}.get(id, "")
+    host.add_child(panel5)
+    var camp5 := FakeCamp.new()
+    var session5 := FakeSession.new()
+    var ctl5 := ConversationController.new()
+    root.add_child(ctl5)
+    ctl5.setup(camp5, session5, panel5)
+    var emitted: Array = []
+    panel5.act_requested.connect(func(i: String, r: String) -> void: emitted.append(["act", i, r]))
+    panel5.request_chosen.connect(func(e: String, a: String) -> void: emitted.append(["request", a]))
+    panel5.clock_mode_requested.connect(func(m: String) -> void: emitted.append(["clock", m]))
+    panel5.end_requested.connect(func() -> void: emitted.append(["end"]))
+    panel5.layout_in(padded(vp5), vp5)
+    camp5.views = [m2_view()]
+    ctl5.refresh()
+    panel5.arm(Time.get_ticks_msec() - 1000)
+    await frames(3)
+    var home := panel5.choices.visible_labels()
+    check(home.slice(0, 5) == PackedStringArray(["Honestly? Nobody yet.", "I'm still working that out.", "I'd rather hear about you first.", "Who do you trust?", "Is this an interview?"]), "M2: direct responses first, then the engine order, capped at five: %s" % [home])
+    check(not home.has("A sixth suggestion."), "M2: a sixth primary is never shown")
+    check(home.slice(5) == PackedStringArray(["Connect", "Talk About Someone"]), "M2: empty, move-less and Idols categories are hidden: %s" % [home.slice(5)])
+    # Labels verbatim; no intent id, key, ref, token or contestant id on screen.
+    var shown := " ".join(texts(panel5, PackedStringArray()))
+    for label in ["Honestly? Nobody yet.", "So who do you actually trust out here, if you had to pick?", "Mara"]:
+        check(shown.contains(label), "M2: shows %s verbatim" % label)
+    for hidden in ["_intent", "k_", "p-0", "p-1", TOKEN, "c_mara", "c_you", "x1", "tribemate", "question"]:
+        check(not shown.contains(hidden), "M2: never displays %s" % hidden)
+    # Back navigation is UI-local: nothing is emitted or sent, nothing is re-read.
+    var reads5 := camp5.reads
+    panel5.choices.activate(5)
+    check(panel5.choices.mode == "category" and panel5.choices.visible_labels() == PackedStringArray(["Thanks for the help earlier.", "How are you holding up?"]), "M2: a category opens its moves")
+    panel5.choices.back_button.pressed.emit()
+    check(panel5.choices.mode == "opening" and emitted.is_empty() and camp5.acts.is_empty() and camp5.reads == reads5, "M2: Back sends nothing and reads nothing: %s" % [emitted])
+    # Subject picker: paged name chips in the engine's order, paging sends nothing.
+    panel5.choices.activate(6)
+    panel5.choices.activate(0)
+    check(panel5.choices.mode == "subjects" and panel5.choices.title.text == "What do you make of…" and panel5.choices.page_count() == 3, "M2: the picker opens under the move label")
+    check(panel5.choices.visible_labels() == PackedStringArray(M2_NAMES.slice(0, 6)), "M2: first page of six names: %s" % [panel5.choices.visible_labels()])
+    check(panel5.choices.prev_button.disabled and not panel5.choices.next_button.disabled, "M2: page arrows at the first page")
+    panel5.choices.next_button.pressed.emit()
+    check(panel5.choices.visible_labels() == PackedStringArray(M2_NAMES.slice(6, 12)), "M2: second page: %s" % [panel5.choices.visible_labels()])
+    panel5.choices.next_button.pressed.emit()
+    check(panel5.choices.visible_labels() == PackedStringArray(M2_NAMES.slice(12)) and panel5.choices.next_button.disabled, "M2: last page holds the rest: %s" % [panel5.choices.visible_labels()])
+    panel5.choices.prev_button.pressed.emit()
+    check(panel5.choices.page == 1 and emitted.is_empty(), "M2: paging back sends nothing")
+    await frames(1)
+    check_targets(panel5, "M2 picker", SIZES[0], vp5)
+    panel5.choices.back()
+    check(panel5.choices.mode == "category" and panel5.choices.category == "person", "M2: Back from the picker returns to the move list")
+    panel5.choices.activate(0)
+    panel5.choices.next_button.pressed.emit()
+    panel5.choices.activate(2)
+    check(emitted == [["act", "discuss_person_intent", "p-08"]] and camp5.acts == [["discuss_person_intent", "p-08"]], "M2: a picked name sends the move with its ref: %s" % [emitted])
+    # A bound subject is reused without asking again.
+    emitted.clear()
+    camp5.views = [m2_view(6)]
+    ctl5.refresh()
+    panel5.choices.activate(6)
+    panel5.choices.activate(1)
+    check(emitted == [["act", "discuss_bound_intent", "p-02"]], "M2: a bound subject is sent without the picker: %s" % [emitted])
+    # History: auto-follow, stop on scroll-up with a Latest pill, never reset to the top.
+    emitted.clear()
+    camp5.views = [m2_view(7, 30)]
+    ctl5.refresh()
+    await frames(4)
+    var bar := panel5.transcript.scroll.get_v_scroll_bar()
+    check(bar.max_value > bar.page and panel5.transcript.scroll.scroll_vertical >= int(bar.max_value - bar.page) - 2, "M2: history follows the newest line")
+    check(not panel5.transcript.latest_button.visible, "M2: no Latest pill while following")
+    panel5.transcript.scroll.scroll_vertical = 40
+    await frames(1)
+    check(not panel5.transcript.following and panel5.transcript.latest_button.visible, "M2: scrolling up stops following and shows Latest")
+    camp5.views = [m2_view(8, 31)]
+    ctl5.refresh()
+    await frames(3)
+    check(panel5.transcript.scroll.scroll_vertical == 40 and panel5.transcript.latest_button.visible, "M2: a refresh never resets the scroll position (%s)" % panel5.transcript.scroll.scroll_vertical)
+    panel5.transcript.latest_button.pressed.emit()
+    await frames(3)
+    check(panel5.transcript.following and not panel5.transcript.latest_button.visible and panel5.transcript.scroll.scroll_vertical >= int(bar.max_value - bar.page) - 2, "M2: Latest jumps to the newest line and resumes following")
+    var compact_width := panel5.size.x
+    panel5.history_button.pressed.emit()
+    await frames(2)
+    check(panel5.expanded and not panel5.choices.visible and panel5.size.x > compact_width, "M2: History opens a wider reading mode")
+    check_targets(panel5, "M2 reading", SIZES[0], vp5)
+    panel5.history_button.pressed.emit()
+    check(not panel5.expanded and panel5.choices.visible, "M2: Replies returns to the options")
+    check(emitted.is_empty(), "M2: history and reading mode send nothing")
+    panel5.end_button.pressed.emit()
+    check(camp5.ends == 1, "M2: × ends the conversation")
+    panel5.queue_free()
+    ctl5.queue_free()
+    await frames(1)
 
     print("conversation_ui_test: ", "PASS" if failures == 0 else "FAIL (%s)" % failures)
     quit(1 if failures else 0)

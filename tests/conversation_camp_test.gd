@@ -167,7 +167,8 @@ func run() -> void:
     check(not camp.local_host.paused, "no world pause in v9")
     check(camp.hud.dialog.visible == false, "legacy v8 dialog stays hidden")
     check(panel.end_button.is_visible_in_tree(), "End visible")
-    check(panel.choices.visible_labels().size() >= 1 and panel.choices.visible_labels().size() <= 4, "1-4 choice rows from the real view")
+    var entries := panel.choices._actions.filter(func(a: Dictionary) -> bool: return a.kind == "entry")
+    check(entries.size() >= 1 and entries.size() <= ConversationSelectionAdapter.PRIMARY_MAX, "1-5 primary suggestions from the real view (%s)" % entries.size())
     var view := camp.conversation_view()
     check(view.get("active", false) and view.has("choices") and not view.has("invitation"), "real view carries choices")
     check(view.get("transcript", []) is Array and (view.transcript as Array).size() >= 1, "the view opens with a transcript row")
@@ -188,15 +189,16 @@ func run() -> void:
     check(rect.position.x >= viewport.x * .47, "panel left edge right of the 47%% claim split (%s)" % rect)
     check(Rect2(0, viewport.y * .39, viewport.x * .47, viewport.y * .61).intersects(rect) == false, "panel clear of the stick zone")
 
-    # Camera orbit above the dock still works with the panel open.
+    # Camera orbit still works with the M2 sheet open: a look finger in the lane
+    # between the claim split and the sheet (UI_UX.md §7).
     var yaw_before: float = camp.player.rendered_yaw()
-    var orbit_point := Vector2(viewport.x * .64, 120.0)
-    check(not rect.has_point(orbit_point), "orbit start point is above the dock")
+    var orbit_point := Vector2((viewport.x * .47 + rect.position.x) * .5, viewport.y * .25)
+    check(not rect.has_point(orbit_point) and orbit_point.x > viewport.x * .47, "orbit start point is in the camera lane beside the sheet")
     touch(7, orbit_point, true)
-    check(camp.hud.touch.look_finger == 7, "CampTouch claims the look finger above the dock")
+    check(camp.hud.touch.look_finger == 7, "CampTouch claims the look finger beside the sheet")
     drag(7, orbit_point + Vector2(60, 0), Vector2(60, 0))
     await frames(4)
-    check(not is_equal_approx(camp.player.rendered_yaw(), yaw_before), "a look finger above the dock orbits the camera while talking")
+    check(not is_equal_approx(camp.player.rendered_yaw(), yaw_before), "a look finger beside the sheet orbits the camera while talking")
     touch(7, orbit_point + Vector2(60, 0), false)
     # A look finger that starts in the orbit area keeps ownership across the panel.
     yaw_before = camp.player.rendered_yaw()
@@ -227,7 +229,7 @@ func run() -> void:
     var subjectless := -1
     for i in panel.choices._actions.size():
         var action: Dictionary = panel.choices._actions[i]
-        if action.get("kind", "") == "entry" and (action.choice.get("subjects", []) as Array).is_empty():
+        if action.get("kind", "") == "entry" and not bool(action.choice.get("needs_subject", false)):
             subjectless = i
             break
     check(subjectless >= 0, "opening list has a subject-less choice to submit in one tap")
@@ -414,7 +416,7 @@ func run() -> void:
         var category: String = opened.category
         var labels := panel.choices.visible_labels()
         var agree_text := str(expected_labels.get(category, "I'll help"))
-        check(labels.size() >= 3 and labels.size() <= 4 and labels[0] == agree_text and labels[1] == "Not this time" and labels[2] == "Maybe later", "request shown for %s (%s): %s" % [answer, category, labels])
+        check(labels.size() >= 3 and labels[0] == agree_text and labels[1] == "Not this time" and labels[2] == "Maybe later", "request shown for %s (%s): %s" % [answer, category, labels])
         check(panel.choices.rows[0].custom_minimum_size.y == ConversationStyle.TOUCH_MIN, "request rows keep the 88-unit target")
         var request_step := int(opened.step)
         var lines_before := (camp.conversation_view().get("transcript", []) as Array).size()
