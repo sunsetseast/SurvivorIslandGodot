@@ -41,6 +41,9 @@ var _event_cursor := 0
 var _physical := true
 var _player_proxy := false
 var _proxy_rng := RandomNumberGenerator.new()
+## Phase 5E.1 M2: experimental slice (ruleset 10) on the same real season.
+var slice: ConversationSlice
+var _slice_cursor := 0
 
 ## Builds the season for `scenario_value` and applies its setup. False on error.
 func start(scenario_value: Dictionary) -> bool:
@@ -57,6 +60,8 @@ func start(scenario_value: Dictionary) -> bool:
     _previous = []
     _exchange = ""
     _separated.clear()
+    slice = null
+    _slice_cursor = 0
     var seed_value := int(scenario.get("seed", 42))
     var cast := ConversationLabFixture.catalog()
     if not cast.available:
@@ -176,9 +181,51 @@ func apply(step: Dictionary) -> Dictionary:
                 if entry.op == "separate": _separated[pair] = true
                 else: _separated.erase(pair)
             result = {"ok":true}
+        "slice_begin":
+            var npc := _id(step.get("with", "partner"))
+            result = _send({"kind":"talk.begin", "target":npc, "privacy":str(step.get("privacy", "open"))})
+            if result.get("ok", false) and not _slice().open(npc, "player", "", str(step.get("privacy", "open"))): result = {"ok":false, "reason":"slice_open_failed"}
+        "slice_approach":
+            # Real initiative path: held intention -> _intention_try -> consent card -> talk.answer.
+            var npc := _id(step.get("from", "partner"))
+            var motive := str(step.get("motive", "bond"))
+            sim.social_exchange.intentions[npc] = {"m":motive, "to":player(), "st":"seek", "ev":"lab:" + str(_sequence), "s":"", "at":sim.tick, "n":0, "r":-1, "day":sim.day()}
+            var invited := sim._intention_try(npc)
+            var card: Dictionary = sim.conversation_view(sim.player_id).get("invitation", {})
+            result = {"ok":false, "reason":"no_invitation"} if not invited or card.is_empty() else _send({"kind":"talk.answer", "target":card.from, "token":card.token, "answer":"accept"})
+            if result.get("ok", false) and not _slice().open(npc, "npc", motive, "aside"): result = {"ok":false, "reason":"slice_open_failed"}
+        "choose":
+            var key := str(step.get("key", ""))
+            if key.contains(":@"): key = key.get_slice(":@", 0) + ":" + _id(key.get_slice(":@", 1))
+            if key.begins_with("@"):
+                var sel := _slice().selection()
+                var pool: Array = sel.get("primary", [])
+                key = str(pool[clampi(int(key.substr(1)), 0, pool.size() - 1)].key) if not pool.is_empty() else ""
+            entry["chosen"] = {"key":key, "subject":_id(step.get("subject", "")) if not str(step.get("subject", "")).is_empty() else ""}
+            result = _slice().choose(key, entry.chosen.subject)
+        "play_until_close":
+            # Harness loop (not a gameplay cap): take primary[policy] until the
+            # exchange closes; reaching `max` is reported as an engine gap.
+            var count := 0
+            result = {"ok":true, "reason":""}
+            while _slice().active() and count < int(step.get("max", 40)):
+                var sel := _slice().selection()
+                var pool: Array = sel.get("primary", [])
+                if pool.is_empty(): pool = sel.get("free", [])
+                var index := int(step.get("index", 0)) % pool.size()
+                result = _slice().choose(str(pool[index].key))
+                count += 1
+            if _slice().active(): _slice().gaps.append({"reason":"harness_bound", "exchange":int(_slice().state.live.id), "tick":sim.tick})
+            result["choices"] = count
+        "slice_leave":
+            result = _slice().leave()
         _:
             result = {"ok":false, "reason":"unknown_op"}
     return _finish(entry,result,view)
+
+func _slice() -> ConversationSlice:
+    if slice == null: slice = ConversationSlice.new(sim)
+    return slice
 
 ## Same report as apply(), with frame yields only between simulation ticks.
 ## Presentation can pause long observation windows without changing simulation.
@@ -214,6 +261,13 @@ func _finish(entry: Dictionary, result: Dictionary, view: Dictionary) -> Diction
     entry["tick"] = sim.tick
     entry["day"] = sim.day()
     entry["lines"] = _collect_lines(entry)
+    if slice != null:
+        entry["slice"] = {"selection":slice.selection(), "gaps":slice.gaps.duplicate(true), "closed":result.get("closed", "")}
+        for line: Dictionary in slice.line_log.slice(_slice_cursor):
+            var row := {"step":entry.index, "speaker":str(line.speaker), "role":names.get(str(line.speaker), ""), "name":str(line.name), "intent":str(line.move), "response":"slice", "text":str(line.text)}
+            entry.lines.append(row)
+            transcript.append(row)
+        _slice_cursor = slice.line_log.size()
     entry["view"] = _view_summary(sim.conversation_view(sim.player_id))
     entry["state"] = _state_delta()
     if scenario.get("id","") == "L11":
@@ -238,6 +292,7 @@ func report() -> Dictionary:
 ## Releases the season (the presence observer refers back to this Lab).
 func close() -> void:
     if sim != null: sim.dynamics_observer = Callable()
+    slice = null
     sim = null
 
 ## Interactive helper for the shell: the engine's own choices right now.
