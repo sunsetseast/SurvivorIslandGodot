@@ -19,7 +19,7 @@ The figures are provisional. T3 is never trimmed to hit a size.
 ## Decision
 
 - A single `localStorage` item (the M2 slot) cannot hold a full season. WebKit caps an origin at about 5 MB of UTF-16, roughly 2.5 M characters, and two generations double the size.
-- IndexedDB spike: Godot Web mounts `user://` on IDBFS, which is persisted to IndexedDB and synced when a file closes. The native `FileAccess` path therefore covers both Web and desktop with no JS bridge. This is the simplest reliable option.
+- IndexedDB spike: Godot Web mounts `user://` on IDBFS, which is persisted to IndexedDB and synced when a file closes. FileAccess readback alone is not a durability acknowledgement. The corrective Web build serializes an explicit Godot IDBFS sync with autosync and awaits its actual completion before reporting success. A rejected or unavailable IndexedDB flush reports failure. The pinned bridge is installed by tools/conversation_m2/patch_durable_sync.py; native saves keep their existing path. This is the simplest reliable option.
 - Chunking is not needed at the measured size. Generation safety is (`simulation/conversation_season_store.gd`):
   1. Write `gen-N.json` (the existing checksummed envelope).
   2. Read it back and verify the per-tier record counts.
@@ -37,3 +37,7 @@ The figures are provisional. T3 is never trimmed to hit a size.
   - `social_exchange.sightings` → T1 firsthand observations
 - The v9 save is never modified.
 - Exact limitations: v9 holds no conversation content (disclosures, commitments, intros), no place for a sighting, and only a count for repeated sightings. Its claim and sighting lists were already bounded. SocialState and TribalDynamics stay authoritative in the snapshot.
+
+## Independent publication verification
+
+Targeted memory/storage/Day-39 tests pass (24/28/20 checks). Exported Chromium testing delays the real flush, confirms no early success message, closes the entire browser after acknowledgement, relaunches the same disk profile and verifies exact mid-conversation state. An injected rejected flush reports failure. Both requested landscape sizes fit. Physical Safari acceptance remains outstanding. Complete export/import remains available through the existing store API outside Play Mode; adding asynchronous file-management UI is deferred while the durability correction is verified.

@@ -340,8 +340,19 @@ func _later(ticks: int) -> void:
 var _recovery_offer := 0
 
 func _save() -> void:
+    if busy:return
+    busy=true
+    status.text="Keeping conversation…"
+    refresh()
     var written := ConversationSeasonStore.write(ConversationSliceSave.encode(session))
-    status.text = "Conversation and its history kept on this device." if written.ok else "The conversation could not be kept (%s). Your previous save is unchanged." % str(written.reason)
+    if written.ok and OS.has_feature("web"):
+        JavaScriptBridge.eval("window.m3FlushResult='pending';Promise.resolve().then(()=>{if(!window.survivorM3Flush)throw Error('Durable save bridge unavailable');return window.survivorM3Flush()}).then(()=>window.m3FlushResult='ok').catch(()=>window.m3FlushResult='failed')")
+        while str(JavaScriptBridge.eval("window.m3FlushResult"))=="pending":await get_tree().process_frame
+        written.ok=str(JavaScriptBridge.eval("window.m3FlushResult"))=="ok"
+        if not written.ok:written["reason"]="IndexedDB synchronization failed"
+    busy=false
+    status.text = "Conversation and its history kept on this device." if written.ok else "The conversation could not be kept (%s)." % str(written.reason)
+    refresh()
 
 func _load() -> void:
     var raw := ""
@@ -388,7 +399,7 @@ func _process(_delta: float) -> void:
     if _review:
         var selection := session.slice.selection() if session.slice.active() else {}
         var rect := scroll.get_global_rect()
-        var data := {"build_sha":ProjectSettings.get_setting("marooning_build/implementation_sha",""),"ruleset":10,"active":session.slice.active(),"demo":session.demo,"tick":session.lab.sim.tick,"busy":busy,"page":page.kind,"selection":selection,"roles":session.lab.roles,"controls":_controls(root),"bounds":[rect.position.x/root.scale.x,rect.position.y/root.scale.y,rect.size.x/root.scale.x,rect.size.y/root.scale.y],"history":session.history(),"dialogue":{"text":current.text,"bounds":_css_rect(current),"scroll":current.get_v_scroll_bar().value,"maximum":current.get_v_scroll_bar().max_value-current.get_v_scroll_bar().page},"history_scroll":{"value":history.get_v_scroll_bar().value,"maximum":history.get_v_scroll_bar().max_value-history.get_v_scroll_bar().page},"gaps":session.slice.gaps,"save_namespace":ConversationSliceSave.SLOT,"season_store":ConversationSeasonStore.ROOT,"cloud":false,"layout_overflow":column.get_combined_minimum_size().y>column.size.y+.5,"menu":scene_picker.menu_info() if not scene_picker.menu_info().is_empty() else person_picker.menu_info(),"state_hash":JSON.stringify(ConversationLab.canonical({"engine":session.lab.sim.snapshot(),"slice":session.slice.to_dict()}),"",true).sha256_text()}
+        var data := {"build_sha":ProjectSettings.get_setting("marooning_build/implementation_sha",""),"ruleset":10,"active":session.slice.active(),"demo":session.demo,"tick":session.lab.sim.tick,"busy":busy,"save_status":status.text,"page":page.kind,"selection":selection,"roles":session.lab.roles,"controls":_controls(root),"bounds":[rect.position.x/root.scale.x,rect.position.y/root.scale.y,rect.size.x/root.scale.x,rect.size.y/root.scale.y],"history":session.history(),"dialogue":{"text":current.text,"bounds":_css_rect(current),"scroll":current.get_v_scroll_bar().value,"maximum":current.get_v_scroll_bar().max_value-current.get_v_scroll_bar().page},"history_scroll":{"value":history.get_v_scroll_bar().value,"maximum":history.get_v_scroll_bar().max_value-history.get_v_scroll_bar().page},"gaps":session.slice.gaps,"save_namespace":ConversationSliceSave.SLOT,"season_store":ConversationSeasonStore.ROOT,"cloud":false,"layout_overflow":column.get_combined_minimum_size().y>column.size.y+.5,"menu":scene_picker.menu_info() if not scene_picker.menu_info().is_empty() else person_picker.menu_info(),"state_hash":JSON.stringify(ConversationLab.canonical({"engine":session.lab.sim.snapshot(),"slice":session.slice.to_dict()}),"",true).sha256_text()}
         JavaScriptBridge.get_interface("window").conversationM2=JSON.stringify(data)
 
 func _css_rect(control: Control) -> Array:

@@ -185,3 +185,8 @@ PY
 touch "$output/.nojekyll"
 cp controllers/third_party/PHANTOM_CAMERA_LICENSE.txt "$output/third-party-notices.txt"
 cat marooning/assets/PROVENANCE.txt >> "$output/third-party-notices.txt"
+
+# M3: expose the actual IndexedDB transaction completion, serialized with Godot's autosync.
+if [[ "${SURVIVOR_CONVERSATION_SLICE:-0}" == 1 ]]; then
+python3 tools/conversation_m2/patch_durable_sync.py "$output/index.js"
+fi
