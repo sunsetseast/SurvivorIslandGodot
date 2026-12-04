@@ -10,7 +10,7 @@ Completed local checks:
   replayed twice with identical complete report hashes. Actual accepted beats,
   bounded full capture, synthetic selection, state/RNG observer parity, rejection
   handling, fixture catalog isolation and nonvacuous detector status checked.
-- `conversation_lab_layout_test.gd`: 22 checks, 0 failures. Geometry at 956×440,
+- `conversation_lab_layout_test.gd`: 25 checks, 0 failures. Geometry at 956×440,
   812×375, 667×320, optional Analysis, long transcript scroll preservation and
   synchronous/frame-yield report parity, including the active-player proxy. This is not physical device evidence.
 - Real SaveCodec reload succeeds at all L7 pressure checkpoints and L15 invitation,
@@ -66,7 +66,9 @@ The reusable Web driver waits for native scrolling to settle and accounts for
 the actual visible scroll bounds. The full required Lab build passed at `68e6a6b` (all gameplay regressions and Web
 export). Subsequent touch QA demonstrated that native PopupMenu finger swipes
 select a row rather than scroll. Lab-only selectors now use ordinary bounded
-scroll lists with 48-pixel rows and resize with the safe content area. The
+scroll lists with 48-pixel rows and resize with the safe content area. Explicit
+touch drag handling covers selectors, responses, transcript and Analysis; swipe
+release guards prevent accidental selection or conversation commands. The
 conversation engine and definitions are unchanged. Consolidated exported checks
 and exact candidate CI are recorded with the release evidence in PR #29.
 Owner physical iPhone Safari acceptance remains outstanding.

@@ -11,6 +11,9 @@ var _overlay: Control
 var _scroll: ScrollContainer
 var _rows: Array[Button] = []
 var _column: VBoxContainer
+var _touch_index := -1
+var _touch_delta := Vector2.ZERO
+var _dragged := false
 
 func add_item(label: String, id := -1) -> void:
     _items.append({"label":label,"id":_items.size() if id<0 else id,"metadata":null})
@@ -91,6 +94,11 @@ func _show_selected() -> void:
     if is_instance_valid(_overlay) and selected>=0: _scroll.ensure_control_visible(_rows[selected])
 
 func _choose(index: int) -> void:
+    # Some Web devices expose touch events without advertising a touchscreen to
+    # ScrollContainer. A swipe must never turn its release into a row selection.
+    if _dragged:
+        for i in _rows.size(): _rows[i].set_pressed_no_signal(i==selected)
+        return
     select(index)
     close_choices()
     item_selected.emit(index)
@@ -101,6 +109,30 @@ func close_choices() -> void:
         _overlay.queue_free()
     _overlay = null
     _rows.clear()
+    _touch_index = -1
+    _dragged = false
+
+func _input(event: InputEvent) -> void:
+    if not is_instance_valid(_overlay): return
+    if event is InputEventMouseButton and event.pressed and event.device>=0 or event is InputEventKey and event.pressed:
+        _dragged = false
+    if event is InputEventScreenTouch:
+        if event.pressed:
+            _touch_index = event.index if _scroll.get_global_rect().has_point(event.position) else -1
+            _touch_delta = Vector2.ZERO
+            _dragged = false
+        elif event.index==_touch_index:
+            _touch_index = -1
+            # Keep the guard until the next press: emulated mouse release can
+            # follow the touch release in the same input batch.
+    elif event is InputEventScreenDrag and event.index==_touch_index:
+        var scale := _overlay.get_global_transform().get_scale()
+        var delta: Vector2 = event.relative/scale
+        _touch_delta += delta
+        if _touch_delta.length()>=8: _dragged = true
+        if _dragged:
+            _scroll.get_v_scroll_bar().value -= delta.y
+            get_viewport().set_input_as_handled()
 
 func menu_info() -> Dictionary:
     if not is_instance_valid(_overlay): return {}

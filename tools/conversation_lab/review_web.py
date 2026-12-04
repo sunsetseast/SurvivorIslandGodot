@@ -47,6 +47,8 @@ with sync_playwright() as automation:
      toolbar=key in ('scenario','player','partner','analysis','Reset','Talk','End','Wait','Step','Replay','Pause','Resume','Back')
      top=6 if toolbar else s['controls']['Talk']['center'][1]+s['controls']['Talk']['size'][1]/2+20
      bottom=height-6 if toolbar else height-48
+     if not toolbar and not menu:
+      bounds=s['action_bounds'];top=bounds[1]+row['size'][1]/2;bottom=bounds[1]+bounds[3]-row['size'][1]/2
      if menu and not toolbar:
       bounds=menu['bounds'];top=bounds[1]+row['size'][1]/2;bottom=bounds[1]+bounds[3]-row['size'][1]/2
      if 5<x<page.viewport_size['width']-5 and top<=y<=bottom and not row['disabled']:
@@ -55,7 +57,8 @@ with sync_playwright() as automation:
       bounds=menu['bounds'];start=bounds[1]+bounds[3]*.8;end=bounds[1]+bounds[3]*.2
       swipe(page.viewport_size['width']*.5,start if y>bottom else end,end if y>bottom else start)
      else:
-      page.mouse.move(page.viewport_size['width']*.82,height*.65);page.mouse.wheel(0,150 if y>bottom else -150)
+      bounds=s['action_bounds'];start=bounds[1]+bounds[3]*.8;end=bounds[1]+bounds[3]*.2
+      swipe(bounds[0]+bounds[2]*.5,start if y>bottom else end,end if y>bottom else start)
     page.wait_for_timeout(80)
    raise AssertionError('UI action not reachable: '+key)
   def settle_scroll():
@@ -110,6 +113,9 @@ with sync_playwright() as automation:
   inspection=json.loads(state()['inspection_text'])
   assert inspection['comparison']['identical'],'Complete exported replay differs from saved baseline'
   results['embedded_baseline_comparison']=True
+  swipe(740,380,290)
+  assert state()['inspection_scroll']['value']>0,'Analysis touch scrolling did not move'
+  results['analysis_touch_scroll']=True
   capture('analysis-956x440')
   tap('analysis');tap('Reset');assert state()['trace_count']==0 and state()['transcript_lines']==0
   # Practical responses use the actual request branch, never scripted fake lines.

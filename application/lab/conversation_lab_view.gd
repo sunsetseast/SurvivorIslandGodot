@@ -28,6 +28,9 @@ var _replay_button: Button
 var _review_enabled := false
 var _manual_buttons: Array[Button] = []
 var _previous_mouse_emulation := false
+var _action_touch := -1
+var _action_motion := Vector2.ZERO
+var _action_dragged := false
 
 func _ready() -> void:
     layer = 10
@@ -121,6 +124,10 @@ func _ready() -> void:
     _action_scroll.add_child(_actions)
     _inspector.size_flags_vertical = Control.SIZE_EXPAND_FILL
     _inspector.selection_enabled = true
+    _inspector.gui_input.connect(func(event: InputEvent) -> void:
+        if event is InputEventScreenDrag:
+            _inspector.get_v_scroll_bar().value -= event.relative.y
+            _inspector.accept_event())
     _inspector.add_theme_font_size_override("normal_font_size",16)
     side.add_child(_inspector)
     _status.add_theme_font_size_override("font_size",14)
@@ -131,6 +138,8 @@ func _ready() -> void:
     if is_inside_tree(): set_process(true)
 
 func _open_picker(picker: ConversationLabPicker) -> void:
+    _action_touch = -1
+    _action_dragged = false
     for other: ConversationLabPicker in [_picker,_player,_partner,_tool]: other.close_choices()
     var title := "Choose scenario" if picker==_picker else "Choose player" if picker==_player else "Choose conversation partner" if picker==_partner else "Choose analysis tool"
     picker.show_choices(_root,_column.get_rect(),title)
@@ -142,6 +151,24 @@ func _transcript_input(event: InputEvent) -> void:
     if event is InputEventScreenDrag:
         _transcript.get_v_scroll_bar().value -= event.relative.y
         _transcript.accept_event()
+
+func _input(event: InputEvent) -> void:
+    if [_picker,_player,_partner,_tool].any(func(p: ConversationLabPicker) -> bool: return not p.menu_info().is_empty()): return
+    if event is InputEventMouseButton and event.pressed and event.device>=0 or event is InputEventKey and event.pressed:
+        _action_dragged = false
+    if event is InputEventScreenTouch:
+        if event.pressed:
+            _action_touch = event.index if _action_scroll.is_visible_in_tree() and _action_scroll.get_global_rect().has_point(event.position) else -1
+            _action_motion = Vector2.ZERO
+            _action_dragged = false
+        elif event.index==_action_touch: _action_touch = -1
+    elif event is InputEventScreenDrag and event.index==_action_touch:
+        var delta: Vector2 = event.relative/_root.scale
+        _action_motion += delta
+        if _action_motion.length()>=8: _action_dragged = true
+        if _action_dragged:
+            _action_scroll.get_v_scroll_bar().value -= delta.y
+            get_viewport().set_input_as_handled()
 
 func _process(_delta: float) -> void:
     _layout()
@@ -162,6 +189,10 @@ func _process(_delta: float) -> void:
         _qa["transcript_scroll"] = {"value":scroll.value,"max":scroll.max_value,"page":scroll.page}
         _qa["play_text"] = _transcript.get_parsed_text()
         _qa["inspection_text"] = _inspector.get_parsed_text() if _analysis.button_pressed else ""
+        var inspection_scroll := _inspector.get_v_scroll_bar()
+        _qa["inspection_scroll"] = {"value":inspection_scroll.value,"max":inspection_scroll.max_value,"page":inspection_scroll.page}
+        var action_rect := _action_scroll.get_global_rect()
+        _qa["action_bounds"] = [action_rect.position.x/_root.scale.x,action_rect.position.y/_root.scale.y,action_rect.size.x/_root.scale.x,action_rect.size.y/_root.scale.y]
         _qa["layout_overflow"] = _column.get_combined_minimum_size().y > _column.size.y+.5
         _qa["build_sha"] = str(ProjectSettings.get_setting("marooning_build/implementation_sha","unknown"))
         JavaScriptBridge.get_interface("window").conversationLab = JSON.stringify(_qa)
@@ -191,7 +222,9 @@ func _button(parent: Control, text: String, action: Callable) -> Button:
     var button := Button.new()
     button.text = text
     button.custom_minimum_size = Vector2(44,44)
-    button.pressed.connect(action)
+    button.pressed.connect(func() -> void:
+        if parent==_actions and _action_dragged: return
+        action.call())
     parent.add_child(button)
     if text in ["Talk","End","Wait","Step"]: _manual_buttons.append(button)
     return button

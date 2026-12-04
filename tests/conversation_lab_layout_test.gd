@@ -9,7 +9,12 @@ func check(ok: bool,label: String) -> void:
     if not ok: failures += 1; printerr("FAIL: ",label)
 func _run() -> void:
     var previous_emulation := Input.emulate_mouse_from_touch
-    var ui: CanvasLayer = load("res://application/lab/conversation_lab_view.gd").new()
+    var script: Script = load("res://application/lab/conversation_lab_view.gd")
+    if script==null or not script.can_instantiate():
+        printerr("FAIL: laboratory view did not compile")
+        quit(1)
+        return
+    var ui: CanvasLayer = script.new()
     root.add_child(ui)
     check(Input.emulate_mouse_from_touch,"lab enables touch selection for native popup menus")
     for dimensions: Vector2i in [Vector2i(956,440),Vector2i(812,375),Vector2i(667,320)]:
@@ -32,6 +37,23 @@ func _run() -> void:
         check(menu.items.size()==16 and menu.bounds[1]+menu.bounds[3]<=dimensions.y-8 and ui._picker._rows.all(func(b: Button) -> bool: return b.size.y>=48),"all scenario choices have full-size targets in a bounded scroll list at "+str(dimensions))
         ui._picker.close_choices()
     ui._open_picker(ui._picker)
+    await process_frame
+    await process_frame
+    ui._picker._scroll.scroll_vertical = 0
+    var touch := InputEventScreenTouch.new()
+    touch.pressed = true
+    touch.position = ui._picker._scroll.get_global_rect().get_center()
+    ui._picker._input(touch)
+    var menu_drag := InputEventScreenDrag.new()
+    menu_drag.relative = Vector2(0,-60)
+    ui._picker._input(menu_drag)
+    check(ui._picker._scroll.scroll_vertical==60,"selector explicitly scrolls real touch events even without native touchscreen detection")
+    ui._picker._rows[15].pressed.emit()
+    check(ui.lab.scenario.id=="L12" and not ui._picker.menu_info().is_empty(),"swipe release cannot select a different scenario")
+    touch.pressed = false
+    ui._picker._input(touch)
+    touch.pressed = true
+    ui._picker._input(touch)
     ui._picker._rows[15].pressed.emit()
     check(ui.lab.scenario.id=="L16" and ui._picker.menu_info().is_empty(),"scenario choice resets the real laboratory and closes its menu")
     ui._picker.select(11)
@@ -52,6 +74,21 @@ func _run() -> void:
     var before_drag := bar.value
     ui._transcript_input(drag)
     check(absf(bar.value-before_drag-25)<1,"touch drag scrolls the transcript")
+    var action_touch := InputEventScreenTouch.new()
+    action_touch.pressed = true
+    action_touch.position = ui._action_scroll.get_global_rect().get_center()
+    ui._input(action_touch)
+    var action_drag := InputEventScreenDrag.new()
+    action_drag.relative = Vector2(0,-40)
+    var action_before: float = ui._action_scroll.get_v_scroll_bar().value
+    var trace_before: int = ui.lab.trace.size()
+    ui._input(action_drag)
+    ui._actions.get_child(0).pressed.emit()
+    check(ui._action_scroll.get_v_scroll_bar().value>action_before and ui.lab.trace.size()==trace_before,"response list touch drag scrolls without submitting an accidental command")
+    action_touch.pressed = false
+    ui._input(action_touch)
+    action_touch.pressed = true
+    ui._input(action_touch)
     ui._playing = true
     ui.refresh()
     check(ui._manual_buttons.all(func(b: Button) -> bool: return b.disabled),"manual conversation controls cannot contaminate automated replay")
