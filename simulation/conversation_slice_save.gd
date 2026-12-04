@@ -1,8 +1,8 @@
 class_name ConversationSliceSave
 extends RefCounted
-## M2-only checksummed envelope. The existing engine snapshot is still checked
+## Checksummed v10 envelope (M2; M3 adds memory tiers and a consistency check). The existing engine snapshot is still checked
 ## by SaveCodec. The slice ledger and transient exchange are separate; normal
-## v8/v9 formats, slots and migration do not change. No M3 archive or indexing.
+## v8/v9 formats, slots and migration do not change. M3 generations: ConversationSeasonStore.
 const MAX_BYTES := 16*1024*1024
 
 static func encode(session: ConversationSliceSession) -> String:
@@ -39,6 +39,8 @@ static func decode(raw: String) -> Dictionary:
             if not sim.roster.has(owner) or state.memory[lane][owner] is not Array: return {"ok":false,"reason":"memory_owner"}
             for row: Variant in state.memory[lane][owner]:
                 if row is not Dictionary or row.get("owner")!=owner or row.get("kind") not in ConversationMemory.KINDS or row.get("channel") not in ConversationMemory.CHANNELS or row.get("visibility")!="owner" or row.get("prop") is not Dictionary: return {"ok":false,"reason":"memory_record"}
+    var consistency := ConversationMemory.validate(state.memory)
+    if not consistency.is_empty(): return {"ok":false,"reason":consistency}
     if not state.live.is_empty():
         var me := sim.contestant_for(sim.player_id)
         var npc: String = str(state.live.get("npc",""))

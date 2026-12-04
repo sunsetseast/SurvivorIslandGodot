@@ -63,7 +63,7 @@ static func remember(memory: Dictionary, owner: String, rec: Dictionary) -> int:
     if not memory[lane].has(owner): memory[lane][owner] = []
     memory[lane][owner].append(row)
     _index_row(memory, owner, row, lane)
-    if lane == "ring" and memory.ring[owner].size() > RING: _overflow(memory, owner)
+    if lane == "ring" and int(memory._index[owner].chatter) > RING: _overflow(memory, owner)
     if lane == "ledger" and explicit: _promote_related(memory, owner, row)
     return int(row.id)
 
@@ -76,14 +76,16 @@ static func prop_key(prop: Dictionary) -> String:
     if prop.is_empty(): return ""
     return str(prop.get("pred", "")) + "(" + ",".join(prop.get("args", []).map(func(a: Variant) -> String: return str(a))) + ")"
 
-## T1 overflow: only routine chatter leaves the ring (into T2). Promotable
-## rows stay, so no identity, timing or provenance is ever lost.
+## T1 overflow: when more than RING routine-chatter rows are waiting, the
+## oldest are digested (batch, amortized). Only chatter leaves the ring;
+## promotable rows stay, so no identity, timing or provenance is ever lost.
 static func _overflow(memory: Dictionary, owner: String) -> void:
     var ring: Array = memory.ring[owner]
-    var excess := ring.size() - RING
+    var excess := int(memory._index[owner].chatter) - RING / 2
     var keep: Array = []
+    var promoted: Dictionary = memory._index.get(owner, {}).get("promoted", {})
     for row: Dictionary in ring:
-        if excess > 0 and _compactable(row):
+        if excess > 0 and _compactable(row) and not promoted.has(int(row.id)):
             _digest(memory, owner, row)
             excess -= 1
         else:
@@ -112,8 +114,9 @@ static func compact_day(memory: Dictionary, owner: String, day: int) -> int:
     ensure(memory)
     var keep: Array = []
     var moved := 0
+    var promoted: Dictionary = memory._index.get(owner, {}).get("promoted", {})
     for row: Dictionary in memory.ring.get(owner, []):
-        if int(row.day) < day and _compactable(row):
+        if int(row.day) < day and _compactable(row) and not promoted.has(int(row.id)):
             _digest(memory, owner, row)
             moved += 1
         else:
@@ -142,14 +145,12 @@ static func promote(memory: Dictionary, owner: String, id: int, reason: String, 
     memory._index[owner]["promoted"][id] = new_id
     return new_id
 
+## Later evidence about the same pair or the same proposition promotes the
+## earlier T1 observations (contract §2). A single shared name is not enough.
 static func _promote_related(memory: Dictionary, owner: String, row: Dictionary) -> void:
     var index: Dictionary = memory._index[owner]
     var related := {}
-    for key: String in ["subject", "counterparty"]:
-        var value := str(row[key])
-        if value.is_empty(): continue
-        for other: Dictionary in index.by_subject.get(value, []) + index.by_counterparty.get(value, []):
-            related[int(other.id)] = other
+    for other: Dictionary in index.by_pair.get(pair_key(row), []): related[int(other.id)] = other
     var pk := prop_key(row.prop)
     if not pk.is_empty():
         for other: Dictionary in index.by_prop.get(pk, []): related[int(other.id)] = other
@@ -160,6 +161,12 @@ static func _promote_related(memory: Dictionary, owner: String, row: Dictionary)
         if id == int(row.id) or index.lane.get(id, "") != "ring" or str(other.get("class", "")) != "observation" or int(other.day) > int(row.day): continue
         if int(other.get("prop", {}).get("promoted_from", 0)) != 0: continue
         promote(memory, owner, id, "linked:%d" % int(row.id))
+
+static func pair_key(row: Dictionary) -> String:
+    var a := str(row.get("counterparty", ""))
+    var b := str(row.get("subject", ""))
+    if a.is_empty() or b.is_empty() or a == b: return ""
+    return a + "|" + b if a < b else b + "|" + a
 
 ## T4: a derived belief citing its support (T2/T3 ids). Never a fact lane.
 static func believe(memory: Dictionary, owner: String, rec: Dictionary) -> int:
@@ -173,6 +180,35 @@ static func believe(memory: Dictionary, owner: String, rec: Dictionary) -> int:
 
 static func beliefs_about(memory: Dictionary, owner: String, subject: String) -> Array:
     return memory.get("beliefs", {}).get(owner, []).filter(func(b: Dictionary) -> bool: return b.subject == subject).map(func(b: Dictionary) -> Dictionary: return b.duplicate(true))
+
+## Consistency check for loaded memory: "" when sound, else the first problem.
+## Detects duplicate or future ids, dangling links/corrections/supports and
+## misfiled owners, so a historically incomplete season is never used silently.
+static func validate(memory: Dictionary) -> String:
+    var seq := int(memory.get("seq", -1))
+    var seen := {}
+    for lane: String in ["ledger", "ring"]:
+        if memory.get(lane) is not Dictionary: return "memory_schema"
+        for owner: String in memory[lane]:
+            for row: Variant in memory[lane][owner]:
+                if row is not Dictionary or str(row.get("owner")) != owner: return "memory_owner"
+                var id := int(row.get("id", 0))
+                if id <= 0 or id > seq or seen.has(id): return "memory_ids"
+                if row.has("class") and str(row["class"]) not in CLASSES: return "memory_class"
+                seen[id] = owner
+    for lane: String in ["digests", "beliefs"]:
+        if memory.get(lane, {}) is not Dictionary: return "memory_schema"
+    for owner: String in memory.get("beliefs", {}):
+        for b: Variant in memory.beliefs[owner]:
+            if b is not Dictionary or int(b.get("id", 0)) > seq or b.get("support", []).is_empty(): return "memory_beliefs"
+            for ref: Variant in b.support:
+                if int(ref) <= 0 or int(ref) > seq: return "memory_beliefs"
+    for lane: String in ["ledger", "ring"]:
+        for owner: String in memory[lane]:
+            for row: Dictionary in memory[lane][owner]:
+                for ref: Variant in row.get("links", []) + row.get("corrections", []):
+                    if seen.get(int(ref), "") != owner: return "memory_links"
+    return ""
 
 # ------------------------------------------------------------------ indexes
 
@@ -188,7 +224,7 @@ static func reindex(memory: Dictionary, only := "") -> void:
             for row: Dictionary in memory[lane].get(owner, []): _index_row(memory, owner, row, lane)
 
 static func _empty_index() -> Dictionary:
-    return {"rows":{}, "lane":{}, "by_subject":{}, "by_counterparty":{}, "by_kind":{}, "by_prop":{}, "by_class":{}, "by_day":{}, "open_commitments":[], "open_unanswered":[], "promoted":{}}
+    return {"rows":{}, "lane":{}, "by_subject":{}, "by_counterparty":{}, "by_kind":{}, "by_prop":{}, "by_class":{}, "by_day":{}, "by_pair":{}, "open_commitments":[], "open_unanswered":[], "promoted":{}, "chatter":0}
 
 static func _index_row(memory: Dictionary, owner: String, row: Dictionary, lane: String) -> void:
     if not memory.has("_index"): memory["_index"] = {}
@@ -198,10 +234,11 @@ static func _index_row(memory: Dictionary, owner: String, row: Dictionary, lane:
     index.rows[id] = row
     index.lane[id] = lane
     for pair: Array in [["by_subject", str(row.subject)], ["by_counterparty", str(row.counterparty)], ["by_kind", str(row.kind)], ["by_prop", prop_key(row.prop)],
-            ["by_class", str(row.get("class", derive_class(row)))], ["by_day", int(row.day)]]:
+            ["by_class", str(row.get("class", derive_class(row)))], ["by_day", int(row.day)], ["by_pair", pair_key(row)]]:
         if str(pair[1]).is_empty(): continue
         if not index[pair[0]].has(pair[1]): index[pair[0]][pair[1]] = []
         index[pair[0]][pair[1]].append(row)
+    if lane == "ring" and _compactable(row): index.chatter = int(index.chatter) + 1
     if row.kind == "commitment" and row.status == "open": index.open_commitments.append(row)
     if row.kind == "unanswered" and row.status == "open": index.open_unanswered.append(row)
     var from := int(row.get("prop", {}).get("promoted_from", 0))
