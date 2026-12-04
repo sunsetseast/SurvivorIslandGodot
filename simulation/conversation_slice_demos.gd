@@ -65,15 +65,18 @@ static func run(scenario: Dictionary) -> Dictionary:
     var error: String=""
     for step: Dictionary in scenario.steps:
         var result: Dictionary={"ok":true,"reason":""}
+        var attempts: Array=[]
         match str(step.op):
             "slice_approach": result=session.answer_invitation("accept")
             "slice_begin":
                 session.approach(str(step["with"]))
                 result=session.begin(bool(step.get("quiet_request",false)))
+                attempts.append({"tick":session.lab.sim.tick,"command_id":result.get("id",""),"ok":result.ok,"reason":result.get("reason","")})
                 for retry in 80:
                     if result.ok:break
                     session.later(8)
                     result=session.begin(bool(step.get("quiet_request",false)))
+                    attempts.append({"tick":session.lab.sim.tick,"command_id":result.get("id",""),"ok":result.ok,"reason":result.get("reason","")})
             "advance":session.later(int(step.ticks))
             "choose":
                 var key: String=str(step.key)
@@ -83,7 +86,7 @@ static func run(scenario: Dictionary) -> Dictionary:
                 result=session.choose(key,str(session.lab.roles.get(step.get("subject",""),"")))
             "slice_leave":
                 if session.slice.active():result=session.choose("leave")
-        trace.append({"index":trace.size(),"op":step.op,"input":step.duplicate(true),"tick":session.lab.sim.tick,"ok":result.ok,"reason":result.get("reason","")})
+        trace.append({"index":trace.size(),"op":step.op,"input":step.duplicate(true),"command_id":result.get("id",""),"availability_attempts":attempts,"tick":session.lab.sim.tick,"ok":result.ok,"reason":result.get("reason","")})
         if not result.ok:error=str(result.get("reason","unknown"));break
     var report: Dictionary={"id":scenario.id,"definition":scenario,"trace":trace,"error":error,"transcript":session.history().duplicate(true),"slice_state":session.slice.to_dict(),"slice_gaps":session.slice.gaps.duplicate(true),"engine_tick":session.lab.sim.tick}
     report["hash"]=JSON.stringify(ConversationLab.canonical(report),"",true).sha256_text()

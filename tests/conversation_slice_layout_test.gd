@@ -23,8 +23,12 @@ func _run()->void:
         var after:=JSON.stringify(ConversationLab.canonical({"engine":ui.session.lab.sim.snapshot(),"slice":ui.session.slice.to_dict()}),"",true)
         check(before==after,"T7 Back changes no tick, RNG, memory or game state")
         ui._show_history()
-        check(ui.history.visible and not ui.body.visible,"expandable full history is separate from current dialogue")
+        check(ui.history.visible and not ui.body.visible and ui.history_button.text=="Back","expandable full history has a clear reachable Back control")
         ui._back();ui.session.choose("leave");ui.refresh()
+    ui._start("B1");ui.session.answer_invitation("accept");ui.session.choose("answer_trust",ui.session.lab.roles.third);ui.refresh()
+    check(ui._controls(ui.root).has("change_person"),"T8 bound subject can deliberately change through an offered question")
+    ui.busy=true;ui.refresh()
+    check(ui.scene_picker.disabled and ui.person_picker.disabled,"M2 scene/partner cannot reset while scheduler is advancing")
     ui.queue_free()
     await process_frame
     print("conversation_slice_layout_test: %d checks, %d failures"%[checks,failures])

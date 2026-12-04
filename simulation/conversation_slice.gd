@@ -334,7 +334,7 @@ func _effects(move: String, subject: String, option: Dictionary) -> void:
             remember(n, "opinion", p, 4, {"pred":"says_trusts", "args":[p, n]}, "told", n)
             edge(n, p, [4, 3, 0, 6])
         "give_reason", "share_observation":
-            remember(n, "opinion", p, 3, {"pred":"says_works_hard", "args":[subject], "evidence":int(option.get("evidence", 0)), "event":str(option.get("evidence_key",""))}, "told", subject)
+            remember(n, "opinion", p, 3, {"pred":"reports_observed_event", "args":[subject,str(option.get("evidence_key",""))], "evidence":int(option.get("evidence", 0)), "event":str(option.get("evidence_key",""))}, "told", subject)
             sim._claim(n, p, subject, "assessment", "slice:%d:%s" % [int(live.id), move], 1, "", 350)
             edge(n, p, [2, 1, 0, 6])
         "agree_request", "decline_request", "defer_request":

@@ -46,6 +46,13 @@ This is not a full-season memory or persistence architecture.
 Physical iPhone Safari acceptance remains unverified. Export, CI, hosted byte
 integrity and touch evidence are recorded after those checks complete.
 
+Targeted engine checks: 75 passed; flow checks: 880 passed; landscape checks:
+10 passed. M1/core regression script completed successfully (including unchanged
+186 scenario / 25 UI baseline checks, 184 initiative and 26 initiative-report
+checks). The export review found and corrected a missing subject-switch
+affordance and invitation decline/defer using the wrong core command names.
+Scene/person selection is locked while elapsed-time scheduling runs.
+
 ## Remaining scope limits
 
 The supported slice is authored and finite, with explicit response branches;

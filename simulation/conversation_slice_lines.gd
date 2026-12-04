@@ -635,6 +635,10 @@ static func errors() -> Array:
     var problems: Array = []
     var allowed := ["player", "npc", "subject", "other", "evidence", "when", "place", "story", "need"]
     for key: String in LINES:
+        var variants: Dictionary={}
+        for family: Array in LINES[key].values():
+            for text: String in family:variants[text]=true
+        if variants.size()<2:problems.append(key+": fewer than two distinct authored variants")
         for style: String in LINES[key]:
             for text: String in LINES[key][style]:
                 var rest := text

@@ -167,6 +167,7 @@ func _populate_people() -> void:
         if role==session.selected: person_picker.select(person_picker.item_count-1)
 
 func _scene_menu() -> void:
+    if busy:return
     if session.slice.active():
         status.text = "End this conversation before starting another scene."
         return
@@ -174,7 +175,7 @@ func _scene_menu() -> void:
     _style_picker(scene_picker)
 
 func _person_menu() -> void:
-    if session.slice.active(): return
+    if busy or session.slice.active(): return
     person_picker.show_choices(root,column.get_rect(),"Who would you like to talk with?")
     _style_picker(person_picker)
 
@@ -235,12 +236,15 @@ func refresh() -> void:
     var calendar := LivingCampRules.calendar(sim.calendar_seconds)
     context.text = "Day %d · %s · %s" % [sim.day(),"Camp", "A quiet conversation" if active and session.slice.private_enough() else "Other people are nearby" if active else "Life at camp continues between conversations"]
     end_button.visible = active
-    person_picker.disabled = active
-    scene_picker.disabled = active
+    for index in person_picker.item_count:
+        if person_picker.get_item_metadata(index)==session.selected:person_picker.select(index);break
+    person_picker.disabled = active or busy
+    scene_picker.disabled = active or busy
     save_button.disabled = busy
     load_button.disabled = busy
     body.visible = page.kind!="history"
     history.visible = page.kind=="history"
+    history_button.text="Back" if history.visible else "History"
     if history.visible:
         var text := PackedStringArray()
         for row: Dictionary in rows: text.append("%s · Day %d\n%s" % [row.name,int(row.day),row.text])
@@ -259,7 +263,8 @@ func refresh() -> void:
             for answer: String in ["accept","decline","defer"]:
                 var label: String = {"accept":"Of course. What's on your mind?","decline":"Not right now, sorry.","defer":"Can we talk a little later?"}[answer]
                 button(options,label,func() -> void:
-                    session.answer_invitation(answer)
+                    var result:=session.answer_invitation(answer)
+                    status.text="They’ll catch you another time." if result.ok and answer!="accept" else "" if result.ok else "That invitation is no longer available."
                     refresh(),"invite:"+answer)
         else:
             button(options,"Talk with "+speaker.text,func() -> void:
@@ -296,13 +301,19 @@ func refresh() -> void:
                 button(options,str(ref.label),_choose.bind(str(page.option.key),str(ref.ref)),"subject:"+str(ref.ref))
     if page.kind=="home" and session.slice.state.live.topic.has("subject"):
         var option := {}
-        for candidate: Dictionary in selection.primary:
-            if candidate.has("picker"): option=candidate;break
-        if not option.is_empty(): button(options,"Choose someone else",_navigate.bind({"kind":"subject","option":option}),"change_person","pill")
+        var available: Array=selection.primary.duplicate()
+        for category: Dictionary in selection.categories:
+            for group: Dictionary in category.groups:available.append_array(group.options)
+        # A bound answer needs no repeated picker. A deliberate topic change
+        # uses an actually offered question and may choose another tribemate.
+        for candidate: Dictionary in available:
+            if candidate.move=="ask_about_person" and candidate.has("picker"):option=candidate;break
+        if not option.is_empty(): button(options,"Ask about someone else",_navigate.bind({"kind":"subject","option":option}),"change_person","pill")
 
 func _later(ticks: int) -> void:
     if busy: return
     busy = true
+    refresh()
     session.lab.sim.gathering_state.positions[session.lab.player()]=CampGathering.STOCKPILE.duplicate()
     for i in range(0,ticks,16):
         session.later(mini(16,ticks-i))
@@ -310,6 +321,7 @@ func _later(ticks: int) -> void:
         status.text = "Time passes at camp…"
         await get_tree().process_frame
     busy = false
+    status.text="Someone wants to talk." if not session.lab.sim.conversation_view(session.lab.sim.player_id).get("invitation",{}).is_empty() else "You’re back at camp. Choose who you’d like to visit."
     refresh()
 
 func _save() -> void:

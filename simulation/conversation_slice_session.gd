@@ -111,8 +111,12 @@ func answer_invitation(answer: String) -> Dictionary:
     var card: Dictionary = lab.sim.conversation_view(lab.sim.player_id).get("invitation",{})
     if card.is_empty(): return {"ok":false,"reason":"no_invitation"}
     var motive: String = lab.sim.social_exchange.invitations[lab.player()].m
-    var result := send({"kind":"talk.answer","target":card.from,"token":card.token,"answer":answer})
-    if result.ok and answer=="accept": slice.open(card.from,"npc",motive)
+    var engine_answer: String={"decline":"brush_off","defer":"later"}.get(answer,answer)
+    var result := send({"kind":"talk.answer","target":card.from,"token":card.token,"answer":engine_answer})
+    if result.ok and answer=="accept":
+        for role: String in lab.roles:
+            if lab.roles[role]==card.from:selected=role;break
+        slice.open(card.from,"npc",motive)
     return result
 
 func choose(key: String,subject := "") -> Dictionary:

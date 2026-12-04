@@ -67,6 +67,7 @@ func _run() -> void:
         close(loaded)
     check(not ConversationSliceSave.decode(raw+"x").ok,"T13 damaged envelope rejected")
     check(b.slice.gaps.is_empty(),"B no missing response or engine gap")
+    check(b.slice.state.memory.ring.get(b.lab.roles.partner,[]).any(func(r:Dictionary)->bool:return r.prop.get("pred","")=="reports_observed_event" and r.channel=="told" and r.prop.event==reason.evidence_key),"T8/T16 reported evidence remains a sourced claim, not a broader invented work assessment")
     check(not b.slice.selection().has("ledger") and not JSON.stringify(b.slice.selection()).contains('"chain"'),"T16 no private provenance/ledger in player view")
     var owner: String=b.lab.roles.partner
     var seed:=ConversationMemory.remember(b.slice.state.memory,owner,{"kind":"commitment","channel":"told","counterparty":b.lab.player(),"day":1,"tick":0,"sig":4,"prop":{"pred":"promise"}})
@@ -97,6 +98,14 @@ func _run() -> void:
         check(d.slice.gaps.is_empty(),"T14/D no unanswered NPC question "+role)
         close(d)
     check(not equal(responses[0],responses[1]) and not equal(responses[1],responses[2]),"T15 personalities differ in substantive response, not just wording")
+    var other_inviter:=ConversationSliceSession.new();other_inviter.start("C");other_inviter.approach("third")
+    check(other_inviter.invite("third","bond").ok and other_inviter.answer_invitation("accept").ok and other_inviter.selected=="third","T14 accepted different NPC becomes actual selected conversation partner")
+    close(other_inviter)
+    for answer: String in ["decline","defer"]:
+        var invited:=ConversationSliceSession.new();invited.start("B1")
+        check(invited.answer_invitation(answer).ok and invited.lab.sim.conversation_view(invited.lab.sim.player_id).get("invitation",{}).is_empty(),"T14 invitation "+answer+" reaches actual engine answer enum")
+        check(invited.lab.sim._invite_closed[invited.lab.player()].status=={"decline":"brush_off","defer":"later"}[answer],"T14 real rejection/defer outcome retained")
+        close(invited)
     var natural:=ConversationSliceSession.new();natural.start("C")
     natural.lab.sim.gathering_state.positions[natural.lab.player()]=CampGathering.STOCKPILE.duplicate()
     var arrived:=false
@@ -127,6 +136,13 @@ func _run() -> void:
     if restored.ok:
         check(restored.session.slice.command(request).ok and equal(snapshot,restored.session.slice.to_dict()),"T13 receipt survives reload without repeating effects")
         close(restored.session)
+    var repeated:=fresh()
+    repeated.slice.command(request)
+    check(equal(snapshot,repeated.slice.to_dict()),"T13 identical seed and explicit command replay identically")
+    close(repeated)
+    var alternative:=fresh()
+    check(alternative.choose("decline").ok and not equal(snapshot,alternative.slice.to_dict()),"T13 different choice produces different state/hash")
+    close(alternative)
     var cats: Array=replay.slice.selection().categories
     check(cats.all(func(cat:Dictionary)->bool:return not cat.groups.is_empty() and cat.groups.all(func(g:Dictionary)->bool:return not g.options.is_empty())),"T5 no empty categories or groups")
     check(not cats.any(func(cat:Dictionary)->bool:return cat.id=="idols"),"T5 unsupported categories absent")
