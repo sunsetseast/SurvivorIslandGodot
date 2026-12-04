@@ -41,3 +41,5 @@ The figures are provisional. T3 is never trimmed to hit a size.
 ## Independent publication verification
 
 Targeted memory/storage/Day-39 tests pass (24/28/20 checks). Exported Chromium testing delays the real flush, confirms no early success message, closes the entire browser after acknowledgement, relaunches the same disk profile and verifies exact mid-conversation state. An injected rejected flush reports failure. Both requested landscape sizes fit. Physical Safari acceptance remains outstanding. Complete export/import remains available through the existing store API outside Play Mode; adding asynchronous file-management UI is deferred while the durability correction is verified.
+
+The explicit week action advances all 20,160 ticks; intermediate invitation cards can lapse through normal scheduling. The previously approved shorter waits retain their invitation-stop behavior. `verify_m3_week_web.py` exercises this through exported UI input.

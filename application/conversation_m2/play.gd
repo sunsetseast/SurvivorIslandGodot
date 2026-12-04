@@ -328,7 +328,7 @@ func _later(ticks: int) -> void:
     session.lab.sim.gathering_state.positions[session.lab.player()]=CampGathering.STOCKPILE.duplicate()
     for i in range(0,ticks,16):
         session.later(mini(16,ticks-i))
-        if not session.lab.sim.conversation_view(session.lab.sim.player_id).get("invitation",{}).is_empty(): break
+        if ticks<2880*7 and not session.lab.sim.conversation_view(session.lab.sim.player_id).get("invitation",{}).is_empty(): break
         status.text = "Time passes at camp…"
         await get_tree().process_frame
     busy = false
