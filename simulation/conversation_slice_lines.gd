@@ -7,6 +7,17 @@ extends RefCounted
 ## Slots: {player} {npc} {subject} {other} {evidence} {when} {place}.
 
 const LINES := {
+    "reciprocate_you": {"warm":["For what it's worth, I trust you more than most people here.","Since you were honest with me: you're one of the people I feel good about."],
+        "any":["For what it's worth, you're one of the people I feel good about here.","I'll say it plainly: I trust you more than most."]},
+    "reciprocate_early": {"any":["I'd like to get to know you better.","I don't have a list yet. I'd like to get to know you better, though."]},
+    "ask_reason_agree": {"warm":["{subject}? Me too, actually. What made you notice?"],"direct":["{subject}. Same here. What's yours based on?"],"reserved":["{subject}. I'd lean the same way. What have you seen?"],
+        "any":["{subject}? I feel similarly. What makes you say that?"]},
+    "ask_reason_unknown": {"warm":["I haven't seen much of {subject} myself yet. What makes you feel that way?"],"direct":["I don't know {subject} well enough to agree yet. Why them?"],
+        "reserved":["I don't know {subject} well enough to say. What have you seen?"],"any":["I haven't seen much of {subject} myself. What makes you say that?"]},
+    "answer_settling_night": {"warm":["Up and down. The nights are rough.","Better in the daytime. The nights are rough."],"direct":["Tired. Last night was cold.","Fine. I didn't sleep much."],
+        "any":["I'm getting there. Sleeping out here takes some getting used to."]},
+    "share_light": {"any":["Short version: I wanted to see if I could do this. The long version can wait until we know each other a bit.","I'll tell you the real story once we've spent more time together. For now, I'm just glad to be here."]},
+    "strategy_deflect": {"any":["Let's get the shelter up first. The rest can wait.","Shelter first. Then we can talk about everything else."]},
     "open_practical":{"any":["Could you help me with {need} when you have a moment?","I could use a hand with {need}. Are you free to help?"]},
     "practical_agreed":{"any":["Thanks. Let's see how it goes; we can check back when it's done.","I appreciate the offer. Let me know how you get on."]},
     "practical_unable":{"any":["It looks like that won't work right now. No need to promise something you can't do.","Never mind for now. We can try again when it makes sense."]},
@@ -208,8 +219,8 @@ const LINES := {
     },
     "reciprocate": {
         "warm": [
-            "For what it's worth, I trust you more than most people here.",
-            "Since you were honest with me: you're one of the people I feel good about."
+            "For what it's worth, I feel good about {other}.",
+            "Since you were honest with me: {other} is someone I feel good about."
         ],
         "direct": [
             "Here's mine: I trust {other}, and I'm not sure about the rest.",
@@ -220,8 +231,8 @@ const LINES := {
             "I'm careful. {other}, maybe. That's all I'll say."
         ],
         "playful": [
-            "Okay, fair's fair. You and {other} are on my list. Tiny list.",
-            "My list? You, {other}, and the crab that lives by the shelter."
+            "Okay, fair's fair. {other} is on my list. Tiny list.",
+            "My list? {other}, and the crab that lives by the shelter."
         ],
         "any": [
             "For what it's worth, I think {other} is solid.",
@@ -299,7 +310,7 @@ const LINES := {
     "answer_settling": {
         "warm": [
             "Honestly? Better now. I was nervous this morning.",
-            "Up and down. The nights are rough."
+            "Up and down. Today's been a lot."
         ],
         "direct": [
             "Fine. Tired. Hungry. The usual.",
@@ -552,8 +563,8 @@ const LINES := {
     },
     "guarded_view_question": {
         "any": [
-            "Before I give you my read on {subject}, are you looking for someone to work with or just getting impressions?",
-            "You want my view on {subject}. What are you hoping to figure out?"
+            "Fair, I asked first. I'm still reading people, {subject} included.",
+            "That's fair, since I asked you first. Honestly, I'm still reading people. {subject} too."
         ]
     },
     "caution_ack": {
@@ -612,7 +623,7 @@ const LINES := {
     }
 }
 const RHETORICAL := ["greet_known","reply_strategy_direct","react_trust_you","reciprocate","answer_settling"]
-const QUESTIONS := {"open_practical":"practical_request","reply_observation_unseen":"confirm_observation","open_trust": "trust_who", "ask_reason": "trust_reason", "react_ask_why": "guarded_motive", "guarded_view_question": "guarded_motive", "reply_intro": "how_settling", "reply_settling_q": "how_settling", "recall_prior_meeting": "how_settling", "callback_disclosure": "personal_check", "reply_check_in": "how_settling", "reply_recall_disclosure": "personal_check", "reply_strategy_warm": "strategy_target"}
+const QUESTIONS := {"ask_reason_agree":"trust_reason","ask_reason_unknown":"trust_reason","open_practical":"practical_request","reply_observation_unseen":"confirm_observation","open_trust": "trust_who", "ask_reason": "trust_reason", "react_ask_why": "guarded_motive", "guarded_view_question": "guarded_motive", "reply_intro": "how_settling", "reply_settling_q": "how_settling", "recall_prior_meeting": "how_settling", "callback_disclosure": "personal_check", "reply_check_in": "how_settling", "reply_recall_disclosure": "personal_check", "reply_strategy_warm": "strategy_target"}
 
 ## When phrases from the day/tick of a stored record (no host truth).
 static func when_phrase(record_day: int, today: int) -> String:

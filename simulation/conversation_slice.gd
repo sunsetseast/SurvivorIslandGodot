@@ -25,6 +25,9 @@ func _init(sim_value: SeasonSimulation, saved: Dictionary = {}) -> void:
     state = saved.duplicate(true) if not saved.is_empty() else {"format":FORMAT, "ruleset":SLICE_RULESET, "seq":0, "memory":ConversationMemory.initial(), "shown":{}, "live":{}, "archive":[], "receipts":{}}
 
     if not state.has("receipts"): state["receipts"] = {}
+    # M3: additive tiers for M2 states; indexes are always rebuilt, never loaded.
+    state.memory.erase("_index")
+    ConversationMemory.ensure(state.memory)
     sim.slice_command = command
     sim.slice_view = selection
 
@@ -42,7 +45,9 @@ func command(request: Dictionary) -> Dictionary:
 
 ## Plain-data state for the v10 pathway only (never written into a v9 slot).
 func to_dict() -> Dictionary:
-    return state.duplicate(true)
+    var result := state.duplicate(true)
+    result.memory = ConversationMemory.saved(state.memory)
+    return result
 
 func player() -> String:
     return sim.contestant_for(sim.player_id)
@@ -87,6 +92,7 @@ func open(npc: String, initiator: String, motive := "", privacy := "open") -> bo
             say("callback_disclosure", {"when":ConversationSliceLines.when_phrase(int(disclosure.day), sim.day())}, "callback")
             remember(npc, "callback_used", me, 2, {"pred":"recalled", "args":[int(disclosure.id)]})
             ConversationFlow.mark(live, "callback")
+            _personal_callback_affinity(npc, me, int(disclosure.id))
         elif not intro.is_empty() and _prior_exchanges()==1:
             say("recall_prior_meeting", {"when":_when_where(intro)}, "callback")
             remember(npc, "callback_used", me, 2, {"pred":"recalled", "args":[int(intro.id)]})
@@ -248,6 +254,16 @@ func edge(owner: String, subject: String, delta: Array) -> void:
     if not ConversationCatalog.INTENTS.has(topic): topic="check_in"
     sim._remember(owner, subject, 5, sim._talk_key("slice:%d" % int(state.seq)), sim.tick, sim.day(), sim.roster[owner].location, "participant", 0, "", 0, topic, 0, delta)
 
+## M3 (contract §5, O2): remembering a personal disclosure may warm liking
+## once, for an owner whose own attributes value personal bonds. Affinity
+## only; never trust. Guarded so reconnecting or reloading cannot repeat it.
+func _personal_callback_affinity(owner: String, about: String, record: int) -> void:
+    var traits: Dictionary = sim.roster[owner].get("attributes", {})
+    if int(traits.get("connections", 5)) + int(traits.get("likeability", 5)) < 14: return
+    if ConversationMemory.settled(state.memory, owner, about, "callback_affinity", str(record)): return
+    ConversationMemory.settle(state.memory, owner, about, "callback_affinity", str(record))
+    edge(owner, about, [3, 0, 0, 0])
+
 func introduced(a: String, b: String) -> bool:
     return ConversationMemory.count(state.memory, a, "intro", b) > 0
 
@@ -271,6 +287,13 @@ func own_record(kind: String, channel := "") -> Dictionary:
     for row: Dictionary in ConversationMemory.recall(state.memory,player(),{"partner":state.live.npc,"kinds":[kind]},sim.day()):
         if channel.is_empty() or row.channel==channel: return row
     return {}
+
+## The NPC's own view of a tribemate: "trusts" (same trust band as
+## npc_trusted_other), "seen" (owned evidence) or "unknown".
+func npc_view_of(subject: String) -> String:
+    var live: Dictionary = state.live
+    if sim.roster.has(subject) and subject != live.npc and int(sim.social_state.owners[live.npc].edges[subject].scores[1]) > 550: return "trusts"
+    return "seen" if not ConversationSelect.evidence(self, live.npc, subject).is_empty() else "unknown"
 
 func npc_trusted_other() -> String:
     var live: Dictionary = state.live

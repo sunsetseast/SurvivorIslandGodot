@@ -287,6 +287,7 @@ func refresh() -> void:
                 refresh(),"private_begin")
             button(options,"Spend a little time at camp",_later.bind(64),"later")
             button(options,"Return tomorrow",_later.bind(2880),"tomorrow")
+            button(options,"Come back next week",_later.bind(2880*7),"week")
         return
     match str(page.kind):
         "home":
@@ -327,19 +328,48 @@ func _later(ticks: int) -> void:
     session.lab.sim.gathering_state.positions[session.lab.player()]=CampGathering.STOCKPILE.duplicate()
     for i in range(0,ticks,16):
         session.later(mini(16,ticks-i))
-        if not session.lab.sim.conversation_view(session.lab.sim.player_id).get("invitation",{}).is_empty(): break
+        if ticks<2880*7 and not session.lab.sim.conversation_view(session.lab.sim.player_id).get("invitation",{}).is_empty(): break
         status.text = "Time passes at camp…"
         await get_tree().process_frame
     busy = false
     status.text="Someone wants to talk." if not session.lab.sim.conversation_view(session.lab.sim.player_id).get("invitation",{}).is_empty() else "You’re back at camp. Choose who you’d like to visit."
     refresh()
 
+## M3: kept scenes go to the generation-safe season store (user://, which
+## Godot Web keeps in IndexedDB). A published M2 slot is read, never rewritten.
+var _recovery_offer := 0
+
 func _save() -> void:
-    var error := ConversationSliceSave.store(ConversationSliceSave.encode(session))
-    status.text = "Conversation kept on this device." if error.is_empty() else error
+    if busy:return
+    busy=true
+    status.text="Keeping conversation…"
+    refresh()
+    var written := ConversationSeasonStore.write(ConversationSliceSave.encode(session))
+    if written.ok and OS.has_feature("web"):
+        JavaScriptBridge.eval("window.m3FlushResult='pending';Promise.resolve().then(()=>{if(!window.survivorM3Flush)throw Error('Durable save bridge unavailable');return window.survivorM3Flush()}).then(()=>window.m3FlushResult='ok').catch(()=>window.m3FlushResult='failed')")
+        while str(JavaScriptBridge.eval("window.m3FlushResult"))=="pending":await get_tree().process_frame
+        written.ok=str(JavaScriptBridge.eval("window.m3FlushResult"))=="ok"
+        if not written.ok:written["reason"]="IndexedDB synchronization failed"
+    busy=false
+    status.text = "Conversation and its history kept on this device." if written.ok else "The conversation could not be kept (%s)." % str(written.reason)
+    refresh()
 
 func _load() -> void:
-    var result := ConversationSliceSave.decode(ConversationSliceSave.load_slot())
+    var raw := ""
+    if _recovery_offer > 0:
+        raw = str(ConversationSeasonStore.recover(_recovery_offer).get("raw", ""))
+        _recovery_offer = 0
+    else:
+        var stored := ConversationSeasonStore.load()
+        if stored.ok: raw = stored.raw
+        elif stored.reason == "none": raw = ConversationSliceSave.load_slot()
+        else:
+            var usable: Array = stored.recovery.filter(func(r: Dictionary) -> bool: return r.state != "damaged")
+            if usable.is_empty(): status.text = "The kept conversation is damaged (%s) and no earlier copy is intact. Nothing was loaded." % str(stored.reason); return
+            _recovery_offer = int(usable[0].gen)
+            status.text = "The latest kept conversation is damaged (%s). Tap Continue again to restore the earlier kept copy." % str(stored.reason)
+            return
+    var result := ConversationSliceSave.decode(raw)
     if not result.ok: status.text="There isn't a valid saved conversation here.";return
     session.close()
     session = result.session
@@ -369,7 +399,7 @@ func _process(_delta: float) -> void:
     if _review:
         var selection := session.slice.selection() if session.slice.active() else {}
         var rect := scroll.get_global_rect()
-        var data := {"build_sha":ProjectSettings.get_setting("marooning_build/implementation_sha",""),"ruleset":10,"active":session.slice.active(),"demo":session.demo,"tick":session.lab.sim.tick,"busy":busy,"page":page.kind,"selection":selection,"roles":session.lab.roles,"controls":_controls(root),"bounds":[rect.position.x/root.scale.x,rect.position.y/root.scale.y,rect.size.x/root.scale.x,rect.size.y/root.scale.y],"history":session.history(),"dialogue":{"text":current.text,"bounds":_css_rect(current),"scroll":current.get_v_scroll_bar().value,"maximum":current.get_v_scroll_bar().max_value-current.get_v_scroll_bar().page},"history_scroll":{"value":history.get_v_scroll_bar().value,"maximum":history.get_v_scroll_bar().max_value-history.get_v_scroll_bar().page},"gaps":session.slice.gaps,"save_namespace":ConversationSliceSave.SLOT,"cloud":false,"layout_overflow":column.get_combined_minimum_size().y>column.size.y+.5,"menu":scene_picker.menu_info() if not scene_picker.menu_info().is_empty() else person_picker.menu_info(),"state_hash":JSON.stringify(ConversationLab.canonical({"engine":session.lab.sim.snapshot(),"slice":session.slice.to_dict()}),"",true).sha256_text()}
+        var data := {"build_sha":ProjectSettings.get_setting("marooning_build/implementation_sha",""),"ruleset":10,"active":session.slice.active(),"demo":session.demo,"tick":session.lab.sim.tick,"busy":busy,"save_status":status.text,"page":page.kind,"selection":selection,"roles":session.lab.roles,"controls":_controls(root),"bounds":[rect.position.x/root.scale.x,rect.position.y/root.scale.y,rect.size.x/root.scale.x,rect.size.y/root.scale.y],"history":session.history(),"dialogue":{"text":current.text,"bounds":_css_rect(current),"scroll":current.get_v_scroll_bar().value,"maximum":current.get_v_scroll_bar().max_value-current.get_v_scroll_bar().page},"history_scroll":{"value":history.get_v_scroll_bar().value,"maximum":history.get_v_scroll_bar().max_value-history.get_v_scroll_bar().page},"gaps":session.slice.gaps,"save_namespace":ConversationSliceSave.SLOT,"season_store":ConversationSeasonStore.ROOT,"cloud":false,"layout_overflow":column.get_combined_minimum_size().y>column.size.y+.5,"menu":scene_picker.menu_info() if not scene_picker.menu_info().is_empty() else person_picker.menu_info(),"state_hash":JSON.stringify(ConversationLab.canonical({"engine":session.lab.sim.snapshot(),"slice":session.slice.to_dict()}),"",true).sha256_text()}
         JavaScriptBridge.get_interface("window").conversationM2=JSON.stringify(data)
 
 func _css_rect(control: Control) -> Array:
