@@ -4,6 +4,54 @@ Engine baseline: `cedc8f96e25514c905f2e447b2ddd4712733cfd9`.
 Starting checkpoint: `76af23e95db9fd7430397513a4a08ffc824751b5`.
 Godot: `4.7.2.stable.official.ed1daf0bf`, Compatibility renderer.
 
+Released M1 runtime candidate: `99013c1ee59b0cffa7a8e8ca8665729dd487f8ac`.
+Owner-private publication is complete on the isolated Laboratory path. This
+validation/QA follow-up does not change the published game, engine or baseline.
+
+Final candidate CI (all successful, exact runtime SHA above):
+
+| Workflow | Run |
+|---|---|
+| Tonsai Camp | [47242396173](https://github.com/sunsetseast/SurvivorIslandGodot/actions/runs/47242396173) |
+| Web Preview | [47242396272](https://github.com/sunsetseast/SurvivorIslandGodot/actions/runs/47242396272) |
+| Character Lab | [47242396368](https://github.com/sunsetseast/SurvivorIslandGodot/actions/runs/47242396368) |
+
+Final exported Web verification on 2026-12-04 (Chromium with real browser touch
+input, not physical Safari acceptance):
+
+- Browser reports exact build SHA `99013c1…`; all sixteen scenarios selected by
+  touch, including swiping to offscreen rows. Real replies and third-person
+  subject choices work. Synthetic player 18 and a different partner are verified
+  through the downloaded real-engine report.
+- Full L3 replay/download hash is
+  `1699786d8378b4933a6dcb905e0d0eb539c660edaee5d9fddd37f92e8f63f44b`.
+  The embedded baseline comparison is identical. Analysis touch scrolling,
+  transcript download and reset work.
+- Agree, decline and defer all reach the existing request branch. Long dialogue,
+  transcript touch scrolling and retention of a settled review position pass at
+  956×440 and 812×375; a 956×360 browser-chrome resize also fits. Replay can be
+  paused/reset without advancing the paused clock.
+- Laboratory entry creates no save/cloud bridge, makes no external requests and
+  leaves seeded normal/v9 browser-storage sentinels unchanged. Omitting the URL
+  flag reaches the ordinary MAIN entry with no Laboratory object. Pack validation
+  separately confirms the normal v9 build flag is false and the private catalog
+  is absent. Zero browser errors were recorded.
+- Sole-owner access was reconfirmed. All 28 hosted files match the staged bytes;
+  all fifteen original game/archive files retain their recorded SHA-256 values.
+  Forty anonymous GET/Range probes are denied (36 HTTP 401, four HTTP 403)
+  after authorized cache population,
+  covering page, pack parts and the private continuity archive.
+
+The Web driver now tolerates half a CSS pixel of telemetry rounding when checking
+that a full response row is visible. The original strict comparison rejected a
+visible row at 182.9999847 versus a computed boundary at 182.9999910. This corrects
+a test-driver precision error; no game control, assertion about engine behavior,
+scenario or deadline was weakened.
+
+No reproducible blocking issue remains in the verified M1 flow. Long scripted
+replays and complete reports still cost simulation time and memory. Semantic
+quality judgments and physical iPhone Safari acceptance remain unverified.
+
 Completed local checks:
 
 - `conversation_lab_test.gd`: 186 checks, 0 failures (including saved baseline hashes); all sixteen scenarios

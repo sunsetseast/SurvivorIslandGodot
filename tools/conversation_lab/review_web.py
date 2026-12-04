@@ -51,7 +51,9 @@ with sync_playwright() as automation:
       bounds=s['action_bounds'];top=bounds[1]+row['size'][1]/2;bottom=bounds[1]+bounds[3]-row['size'][1]/2
      if menu and not toolbar:
       bounds=menu['bounds'];top=bounds[1]+row['size'][1]/2;bottom=bounds[1]+bounds[3]-row['size'][1]/2
-     if 5<x<page.viewport_size['width']-5 and top<=y<=bottom and not row['disabled']:
+     # Canvas scaling introduces subpixel rounding in telemetry. Half a CSS
+     # pixel tolerates that representation error while requiring a whole row.
+     if 5<x<page.viewport_size['width']-5 and top-.5<=y<=bottom+.5 and not row['disabled']:
       page.touchscreen.tap(x,y);page.wait_for_timeout(180);return
      if menu:
       bounds=menu['bounds'];start=bounds[1]+bounds[3]*.8;end=bounds[1]+bounds[3]*.2

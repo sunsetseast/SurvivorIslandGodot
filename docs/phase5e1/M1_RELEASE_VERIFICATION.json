@@ -1,0 +1,35 @@
+{
+  "interactive_real_engine": true,
+  "all16_accessible": true,
+  "scenario_touch_selection": true,
+  "exported_replay_hash": "1699786d8378b4933a6dcb905e0d0eb539c660edaee5d9fddd37f92e8f63f44b",
+  "full_transcript_download": true,
+  "embedded_baseline_comparison": true,
+  "analysis_touch_scroll": true,
+  "request_agree": true,
+  "request_decline": true,
+  "request_defer": true,
+  "touch_scroll_delta": 298,
+  "scroll_preserved": true,
+  "browser_chrome_resize": true,
+  "pause_reset": true,
+  "player_and_partner_selection": true,
+  "normal_and_v9_storage_untouched": true,
+  "no_external_requests": true,
+  "errors": [],
+  "physical_iPhone_acceptance": "unverified; desktop Chromium touch emulation only",
+  "candidate": "99013c1ee59b0cffa7a8e8ca8665729dd487f8ac",
+  "unflagged_entry": "MAIN",
+  "hosted_files_matched": 28,
+  "original_files_preserved": 15,
+  "anonymous_denials": 40,
+  "anonymous_statuses": [
+    401,
+    403
+  ],
+  "ci": {
+    "tonsai": 47242396173,
+    "web_preview": 47242396272,
+    "character_lab": 47242396368
+  }
+}

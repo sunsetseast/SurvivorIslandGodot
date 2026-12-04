@@ -1,6 +1,9 @@
 # Phase 5E.1 M1 — Conversation Laboratory
 
-M1 release verification checkpoint. Continues PR #29 on `phase5e1-lab`, targeting
+M1 implementation, exported Web verification and owner-private publication are
+complete at runtime candidate `99013c1ee59b0cffa7a8e8ca8665729dd487f8ac`.
+All three required candidate CI workflows passed. The later validation/QA-only
+follow-up does not replace that published runtime candidate. Continues PR #29 on `phase5e1-lab`, targeting
 `fix/phase5e-private-integration`; no merge. Engine baseline:
 `cedc8f96e25514c905f2e447b2ddd4712733cfd9`.
 
