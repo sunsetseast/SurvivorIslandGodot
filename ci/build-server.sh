@@ -19,7 +19,7 @@ cp server/*.gd "$stage/server/"
 cp persistence/save_codec.gd "$stage/persistence/"
 cp application/connected/supabase_transport.gd "$stage/application/connected/"
 cp controllers/physical_motor.gd "$stage/controllers/"
-cp simulation/{camp_simulation,game_state_data,season_catalog,season_simulation,living_camp_rules,camp_resources,opening_handoff,personal_water,gathering,harvesting,gathering_jobs,gathering_paths,social_visibility,social_state,tribal_dynamics,social_exchange,social_initiative,conversation_catalog,conversation_templates,conversation_tuning,conversation_lines,conversation_lab,conversation_lab_fixture,conversation_lab_metrics,conversation_lab_scenarios,conversation_lab_simulation,conversation_lab_assessment,conversation_lab_baseline}.gd "$stage/simulation/"
+cp simulation/{camp_simulation,game_state_data,season_catalog,season_simulation,living_camp_rules,camp_resources,opening_handoff,personal_water,gathering,harvesting,gathering_jobs,gathering_paths,social_visibility,social_state,tribal_dynamics,social_exchange,social_initiative,conversation_catalog,conversation_templates,conversation_tuning,conversation_lines,conversation_lab,conversation_lab_fixture,conversation_lab_metrics,conversation_lab_scenarios,conversation_lab_simulation,conversation_lab_assessment,conversation_lab_baseline,conversation_slice,conversation_select,conversation_flow,conversation_memory,conversation_moves,conversation_slice_lines,conversation_slice_demos,conversation_slice_session,conversation_slice_save}.gd "$stage/simulation/"
 # Opening validation references these pure data/rule classes transitively.
 mkdir -p "$stage/marooning"
 cp marooning/{session,race,scramble,supply_catalog}.gd "$stage/marooning/"

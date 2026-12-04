@@ -1,0 +1,241 @@
+class_name ConversationFlow
+extends RefCounted
+## Phase 5E.1 M2 expectations, NPC agendas, continuation and closure (contract
+## §4). Static and deterministic. Expectations are soft (never a gate); there
+## is no beat cap: a conversation closes when a speaker's continuation utility
+## falls below the threshold (preclose) or someone leaves.
+
+const AGENDAS := {
+    "probe_trust_map": ["ask_trust", "ask_reason", "reciprocate", "preclose"],
+    "get_acquainted": ["intro", "ask_settling", "share_self", "preclose"],
+    "check_in": ["callback", "share_self", "preclose"],
+}
+const CONTINUE_THRESHOLD := 2
+const WARY_PARANOIA := 7
+
+## Agenda for an exchange from the opening motive or the met-state.
+static func agenda_for(motive: String, met: String, has_subjects: bool) -> String:
+    if motive == "bond" and has_subjects: return "probe_trust_map"
+    if motive == "get_acquainted" or met == "unmet": return "get_acquainted"
+    return "check_in"
+
+## U = remaining*3 + warmth + new_info - fatigue - urgency - discomfort (§4.3).
+static func utility(slice: ConversationSlice) -> int:
+    var live: Dictionary = slice.state.live
+    var remaining := 0
+    for goal: Dictionary in live.agenda.goals:
+        if not goal.done and goal.id != "preclose": remaining += 1
+    var warmth := 2 if slice.band() in ["close", "friendly"] else 1 if slice.band() == "acquainted" else 0
+    var condition: Dictionary = slice.sim.conditions[live.npc]
+    var urgent := 4 if int(condition.energy) < 25 * LivingCampRules.SCALE or int(condition.hydration) < 25 * LivingCampRules.SCALE else 0
+    var social := clampi(roundi(float(slice.sim._profiles[live.npc].social) * 3), 0, 3)
+    return remaining * 3 + warmth + social + int(live.new_info) - int(live.beats) / 2 - urgent - int(live.discomfort)
+
+static func mark(live: Dictionary, goal_id: String) -> void:
+    for goal: Dictionary in live.agenda.goals:
+        if goal.id == goal_id: goal.done = true
+
+static func next_goal(live: Dictionary) -> String:
+    for goal: Dictionary in live.agenda.goals:
+        if not goal.done: return str(goal.id)
+    return ""
+
+## NPC reaction to the player's move plus at most one own agenda move
+## (react/share/reciprocate/ask/preclose). Returns a closing reason or "".
+static func npc_turn(slice: ConversationSlice, move: String, subject: String, option: Dictionary) -> String:
+    var live: Dictionary = slice.state.live
+    var style := slice.npc_style()
+    var asked := false
+    if live.closing and move not in ["accept_close","one_more","leave"]:
+        if move in ["change_subject","say_nothing"] and utility(slice)<CONTINUE_THRESHOLD:
+            slice.say("close_ack",{},"close")
+            return "natural_close"
+        live.closing=false
+    match move:
+        "agree_request", "decline_request", "defer_request":
+            var outcome: String=live.get("practical_outcome",{}).get("outcome","")
+            slice.say("practical_agreed" if outcome=="agreed" else "react_decline" if outcome in ["declined","deferred"] else "practical_unable",{},"react")
+        "answer_trust":
+            live.topic["subject"] = subject
+            var knows := not ConversationSelect.evidence(slice,live.npc,subject).is_empty()
+            slice.say("ack_trust_seen" if knows else "ack_trust_unknown", {"subject":slice.name_of(subject)}, "share")
+            slice.say("ask_reason", {"subject":slice.name_of(subject)}, "ask_reason")
+            slice.expect("trust_reason", subject)
+            mark(live, "ask_reason")
+            asked = true
+        "trust_listener":
+            slice.say("react_trust_you" if int(slice.sim.social_state.owners[live.npc].edges[live.player].scores[1])>550 else "trust_cautious", {}, "react")
+            mark(live, "ask_reason")
+        "unsure":
+            slice.say("react_unsure", {}, "react")
+            mark(live, "ask_reason")
+        "ask_why":
+            slice.say("react_ask_why", {}, "react")
+            slice.expect("guarded_motive" if style=="reserved" else "trust_who", "")
+            asked = true
+        "decline":
+            if int(LivingCampRules.rating(slice.sim.roster[live.npc].attributes, "paratend") * 10) >= WARY_PARANOIA:
+                slice.say("react_decline_wary", {}, "react")
+                slice.remember(live.npc, "unanswered", "", 2, {"pred":"declined_trust_question"})
+            else:
+                slice.say("react_decline", {}, "react")
+            mark(live, "ask_reason")
+            live.discomfort = int(live.discomfort) + 1
+        "give_reason":
+            var seen := ConversationSelect.evidence(slice, live.npc, subject).any(func(e: Dictionary) -> bool: return e.key==option.get("evidence_key",""))
+            slice.say("react_reason_seen" if seen else "react_reason_unseen", {"subject":slice.name_of(subject)}, "react")
+            live.new_info = int(live.new_info) + 1
+        "feeling":
+            slice.say("react_feeling", {}, "react")
+        "ask_back_view", "ask_about_person":
+            var target := subject if not subject.is_empty() else str(live.topic.get("subject", ""))
+            var likes := int(slice.sim.social_state.owners[live.npc].edges[target].scores[1]) >= 500 if slice.sim.roster.has(target) else false
+            if style=="reserved" and not live.used.has("npc_guarded_view"):
+                live.used["npc_guarded_view"] = true
+                slice.say("guarded_view_question", {"subject":slice.name_of(target)}, "ask")
+                slice.expect("guarded_motive",target)
+                asked = true
+            else:
+                slice.say("their_view_like" if likes and style != "reserved" else "their_view_unsure", {"subject":slice.name_of(target)}, "share")
+            if not target.is_empty(): live.topic["subject"] = target
+        "drop_it":
+            slice.say("react_drop", {}, "react")
+            live.discomfort = int(live.discomfort) + 1
+        "introduce_self":
+            slice.introduce()
+            if style == "reserved":
+                slice.say("reply_intro_reserved", {}, "intro")
+            else:
+                slice.say("reply_intro", {}, "intro")
+                slice.expect("how_settling", "")
+                mark(live, "ask_settling")
+                asked = true
+            mark(live, "intro")
+        "ask_settling_in":
+            if live.met_at_open == "unmet" and not slice.introduced(live.npc, live.player):
+                slice.introduce()
+                slice.say("npc_intro_on_settling", {}, "intro")
+                mark(live, "intro")
+            else:
+                slice.say("answer_settling", {}, "share")
+        "settling_rough", "settling_good":
+            live.used["ask_settling_in"] = true
+            ConversationMemory.mark_asked(slice.state.memory, live.player, live.npc, "ask_settling_in")
+            slice.say("react_settling", {}, "react")
+        "settling_ask_back":
+            live.used["ask_settling_in"] = true
+            ConversationMemory.mark_asked(slice.state.memory, live.player, live.npc, "ask_settling_in")
+            slice.say("answer_settling", {}, "share")
+        "settling_later":
+            slice.say("react_decline", {}, "react")
+        "confirm_seen", "qualify_seen":
+            slice.say("react_reason_unseen",{},"react")
+        "explain_caution":
+            slice.say("caution_ack",{},"react")
+        "strategy_preference":
+            slice.say("strategy_consider",{"subject":slice.name_of(subject)},"react")
+            live.new_info = int(live.new_info)+1
+        "strategy_unsure":
+            slice.say("strategy_patient",{},"share")
+        "personal_steady", "personal_hard":
+            slice.say("personal_support",{},"react")
+        "get_to_know":
+            _share_self(slice,true)
+        "ask_camp", "offer_help":
+            var needs := slice.sim._public_needs(live.player)
+            slice.say("camp_needs" if not needs.is_empty() else "camp_ready",{"need":str(needs[0]) if not needs.is_empty() else ""},"share")
+        "accept_close":
+            slice.say("close_ack", {}, "close")
+            return "natural_close"
+        "one_more":
+            live.closing = false
+            slice.say("reply_check_in", {}, "share")
+        "change_subject":
+            slice.say("redirect", {}, "react")
+        "say_nothing":
+            slice.say("silence_react", {}, "react")
+            live.discomfort = int(live.discomfort) + 1
+        "leave":
+            return "departure"
+        "strategy_probe_early":
+            var family := "reply_strategy_reserved" if style == "reserved" else "reply_strategy_direct" if style == "direct" else "reply_strategy_warm"
+            slice.say(family, {}, "react")
+            if style == "reserved":
+                slice.remember(live.npc, "disagreement", "", 2, {"pred":"early_strategy_probe"})
+                slice.edge(live.npc, live.player, [0, -3, 0, 4])
+                live.discomfort = int(live.discomfort) + 1
+            if style not in ["reserved","direct"]:
+                slice.expect("strategy_target", "")
+                asked = true
+        _:
+            var row: Dictionary = ConversationMoves.ROWS.get(move, {})
+            var family: String = str(row.get("reply", "reply_check_in"))
+            if move == "share_observation":
+                family = "reply_observation_seen" if not ConversationSelect.evidence(slice, live.npc, subject).is_empty() else "reply_observation_unseen"
+            slice.say(family, {"subject":slice.name_of(subject)}, "react")
+    if live.has("closed_reason"): return str(live.closed_reason)
+    # One own move after a non-question reaction (Q: never two NPC asks in a row).
+    if not asked and slice.open_expectation().is_empty():
+        _agenda_move(slice)
+    return ""
+
+static func _agenda_move(slice: ConversationSlice) -> void:
+    var previous:=slice.line_origin
+    slice.line_origin="initiative"
+    _run_agenda_move(slice)
+    slice.line_origin=previous
+
+static func _run_agenda_move(slice: ConversationSlice) -> void:
+    var live: Dictionary = slice.state.live
+    var goal := next_goal(live)
+    match goal:
+        "ask_reason", "ask_trust", "intro", "callback":
+            mark(live, goal)
+            _agenda_move(slice)
+        "ask_settling":
+            mark(live, goal)
+            if int(live.npc_ask_run) == 0 and slice.npc_style() != "reserved":
+                slice.say("reply_settling_q", {}, "ask")
+                slice.expect("how_settling", "")
+            else:
+                _agenda_move(slice)
+        "reciprocate":
+            mark(live, goal)
+            if not slice.private_enough():
+                slice.say("privacy_pause",{},"redirect")
+                return
+            var other := slice.npc_trusted_other()
+            slice.say("reciprocate" if not other.is_empty() else "trust_cautious", {"other":slice.name_of(other)}, "share")
+            if not other.is_empty(): slice.remember(live.player, "disclosure_strategic", live.npc, 4, {"pred":"npc_trust_opinion", "args":[live.npc,other]}, "told")
+        "share_self":
+            mark(live, goal)
+            _share_self(slice)
+        "preclose", "":
+            if utility(slice) < CONTINUE_THRESHOLD and not live.closing:
+                live.closing = true
+                slice.say("preclose", {}, "preclose")
+                slice.expect("preclose", "")
+
+## A stable synthetic background, not a different invented biography each turn.
+static func _share_self(slice: ConversationSlice, requested := false) -> void:
+    var live: Dictionary = slice.state.live
+    if not slice.own_record("disclosure_personal","told").is_empty():
+        mark(live,"share_self")
+        if requested:slice.say("known_story",{},"share")
+        else:_agenda_move(slice)
+        return
+    if slice.npc_style()=="reserved" and int(slice.sim.social_state.owners[live.npc].edges[live.player].scores[1])<=550:
+        if requested:slice.say("private_story_later",{},"react")
+        else:
+            # A reserved NPC can redirect its own agenda to observable camp
+            # needs; it must not refuse a personal question nobody asked.
+            var needs:=slice.sim._public_needs(live.npc)
+            slice.say("camp_needs" if not needs.is_empty() else "camp_ready",{"need":str(needs[0]) if not needs.is_empty() else ""},"redirect")
+        mark(live,"share_self")
+        return
+    var stories := ["I wanted to prove I could handle something this far outside my comfort zone", "my family kept telling me I could do this, and I want to show them they were right", "I spend most of my time looking after other people; this is something I chose for myself"]
+    var story: String = stories[SocialExchange.roll(str(slice.sim.rng.seed),"background:"+str(live.npc))%stories.size()]
+    slice.say("personal_story",{"story":story},"share")
+    slice.remember(live.player,"disclosure_personal",live.npc,4,{"pred":"said_personal_reason","args":[live.npc,story]},"told")
+    slice.remember(live.npc,"disclosure_personal",live.player,4,{"pred":"said_personal_reason","args":[live.npc,story]},"own_statement")
+    mark(live,"share_self")

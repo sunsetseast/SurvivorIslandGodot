@@ -28,3 +28,9 @@ See [LAB_TEST_PATHWAY.md](LAB_TEST_PATHWAY.md),
 [VALIDATION.md](VALIDATION.md), [SCENARIOS.md](SCENARIOS.md), and the generated
 [definitions](scenario_definitions.json). Owner physical iPhone acceptance remains
 outstanding. Publication/CI evidence belongs in VALIDATION, not an inferred pass.
+
+## M2 continuation
+
+M2 is developed separately on `phase5e1-m2` from `82fb50b`, targeting this
+M1 branch. See [M2_VALIDATION.md](M2_VALIDATION.md) for the owner-corrected
+acceptance slice and evidence. This does not replace the M1 baseline or release.

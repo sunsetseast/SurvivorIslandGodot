@@ -75,11 +75,17 @@ fi
 if [[ "${SURVIVOR_V9_TEST_PATHWAY:-0}" == 1 ]]; then
   printf '\n[survivor_phase5e]\nv9_test_pathway=true\n' >> "$stage/project.godot"
 fi
-# Owner Conversation Laboratory (Phase 5E.1): preview builds only; still needs ?convlab=1.
-if [[ "${SURVIVOR_CONVERSATION_LAB:-0}" == 1 ]]; then
-  mkdir -p "$stage/docs/phase5e1"
-  cp docs/phase5e1/baseline_cedc8f9.json "$stage/docs/phase5e1/"
-  printf '\n[survivor_phase5e_lab]\nconversation_lab=true\n' >> "$stage/project.godot"
+# Experimental M1/M2 entries require both their own build flag and URL flag.
+if [[ "${SURVIVOR_CONVERSATION_SLICE:-0}" == 1 || "${SURVIVOR_CONVERSATION_LAB:-0}" == 1 ]]; then
+  printf '\n[survivor_phase5e_lab]\n' >> "$stage/project.godot"
+  if [[ "${SURVIVOR_CONVERSATION_SLICE:-0}" == 1 ]]; then
+    printf 'conversation_slice=true\n' >> "$stage/project.godot"
+  fi
+  if [[ "${SURVIVOR_CONVERSATION_LAB:-0}" == 1 ]]; then
+    mkdir -p "$stage/docs/phase5e1"
+    cp docs/phase5e1/baseline_cedc8f9.json "$stage/docs/phase5e1/"
+    printf 'conversation_lab=true\n' >> "$stage/project.godot"
+  fi
 fi
 if [[ -n "${SURVIVOR_WSS_ENDPOINT:-}" ]]; then
   if [[ ! "$SURVIVOR_WSS_ENDPOINT" =~ ^wss://[a-zA-Z0-9.-]+(:[0-9]+)?/ws$ ]]; then

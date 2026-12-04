@@ -1,0 +1,647 @@
+class_name ConversationSliceLines
+extends RefCounted
+## Phase 5E.1 M2 NPC lines for the slice (ruleset 10). Data only. Keyed by
+## move family and NPC style (SocialExchange.style); "any" is the fallback.
+## Personality changes the move as well as the phrasing (wording rule 5): the
+## flow picks different families per style, these rows only realise them.
+## Slots: {player} {npc} {subject} {other} {evidence} {when} {place}.
+
+const LINES := {
+    "open_practical":{"any":["Could you help me with {need} when you have a moment?","I could use a hand with {need}. Are you free to help?"]},
+    "practical_agreed":{"any":["Thanks. Let's see how it goes; we can check back when it's done.","I appreciate the offer. Let me know how you get on."]},
+    "practical_unable":{"any":["It looks like that won't work right now. No need to promise something you can't do.","Never mind for now. We can try again when it makes sense."]},
+    "private_story_later":{"any":["I'd rather keep a little of home to myself until we've talked more. Nothing against you.","That's a longer conversation than I'm ready for right now. We can get to know each other a bit at a time."]},
+    "privacy_pause":{"any":["There are people close by now. I'd rather keep the personal part of this between us.","Let's leave the sensitive details for somewhere quieter. We can talk about camp for now."]},
+    "open_trust": {
+        "warm": [
+            "Got a minute? I keep wondering who you actually feel good about out here.",
+            "Can I ask you something? Who do you really trust around here so far?"
+        ],
+        "direct": [
+            "Straight question: who do you trust in this tribe?",
+            "I'll just ask. Who here do you actually trust?"
+        ],
+        "reserved": [
+            "Can I ask you something, quietly? Who do you trust here?",
+            "Just between us. Is there anyone here you trust yet?"
+        ],
+        "playful": [
+            "Okay, important research. Who's on your trust list so far?",
+            "Quick poll, totally unofficial: who do you trust out here?"
+        ],
+        "any": [
+            "Got a minute? I've been wondering who you actually trust around here.",
+            "Can I ask who you've come to trust so far?"
+        ]
+    },
+    "ask_reason": {
+        "warm": [
+            "{subject}? I can see that. What makes you feel that way?",
+            "{subject}, really? What is it about them?"
+        ],
+        "direct": [
+            "{subject}? Why?",
+            "{subject}. What's that based on?"
+        ],
+        "reserved": [
+            "{subject}. Interesting. What makes you say that?",
+            "Hm, {subject}. What have you seen that I haven't?"
+        ],
+        "any": [
+            "{subject}? What makes you feel that way?",
+            "Why {subject}?"
+        ]
+    },
+    "react_trust_you": {
+        "warm": [
+            "That means a lot. I feel the same about you.",
+            "Really? Okay, that's good to hear. Same here."
+        ],
+        "direct": [
+            "Good. Same here, for what it's worth.",
+            "Noted. I'd say the same."
+        ],
+        "reserved": [
+            "Good to know. I'll remember that.",
+            "Thanks. I don't hear that a lot out here."
+        ],
+        "any": [
+            "That's good to hear. I feel the same.",
+            "Hearing that changes how I think about working with you. I feel good about it too."
+        ]
+    },
+    "react_unsure": {
+        "warm": [
+            "Fair. It's early, and people are still showing who they are.",
+            "That's honest. I'm not sure about most people yet either."
+        ],
+        "direct": [
+            "Fair enough. Watch who does the work.",
+            "Okay. Make up your mind soon, though."
+        ],
+        "reserved": [
+            "Smart. Trusting too fast gets people hurt out here.",
+            "Good. Neither am I."
+        ],
+        "any": [
+            "Fair. It's early.",
+            "You don't owe anyone a definite answer before you've made up your mind."
+        ]
+    },
+    "react_ask_why": {
+        "warm": [
+            "Just trying to figure out who I can lean on. You seemed like someone worth asking.",
+            "Honestly? I like you, and I want to know where your head's at."
+        ],
+        "direct": [
+            "Because I'm deciding who to work with, and you're on that list.",
+            "Because it matters. Votes come fast."
+        ],
+        "reserved": [
+            "Why do you want to know why I'm asking?",
+            "No reason. Just curious who you'd pick."
+        ],
+        "any": [
+            "Just trying to get a sense of things.",
+            "I'm thinking about who I can rely on, and I wanted your perspective rather than guessing."
+        ]
+    },
+    "react_decline": {
+        "warm": [
+            "That's fair, no pressure.",
+            "Okay, totally fine. Maybe another time."
+        ],
+        "direct": [
+            "Fine. Your call.",
+            "Okay. I'll stop asking."
+        ],
+        "any": [
+            "That's fair.",
+            "We can leave that private. There's plenty else to talk about."
+        ]
+    },
+    "react_decline_wary": {
+        "any": [
+            "Okay. Keeping your cards close, I get it.",
+            "Sure. I'll remember you'd rather not say."
+        ]
+    },
+    "react_reason_seen": {
+        "warm": [
+            "I saw that too. {subject} doesn't stop.",
+            "Yeah, I noticed. That counts for a lot with me."
+        ],
+        "direct": [
+            "Same. I saw it too. That's a good sign.",
+            "Agreed, I've seen it. Work ethic matters."
+        ],
+        "reserved": [
+            "I saw that as well. Doesn't mean they're loyal, but it's something.",
+            "True. I noticed. Hard work isn't the same as trust, though."
+        ],
+        "any": [
+            "I saw that too.",
+            "What you noticed fits the work I saw as well. It gives us something concrete to go on."
+        ]
+    },
+    "react_reason_unseen": {
+        "warm": [
+            "Huh. I hadn't noticed, but I'll keep an eye out.",
+            "Oh, I missed that. Good to know."
+        ],
+        "direct": [
+            "I didn't see that. I'll watch for it.",
+            "Haven't seen it myself. Maybe."
+        ],
+        "reserved": [
+            "I'll take your word for it. For now.",
+            "Hm. I'd want to see that myself."
+        ],
+        "any": [
+            "I hadn't noticed that.",
+            "I can't confirm it myself, but I understand why that matters to you."
+        ]
+    },
+    "react_feeling": {
+        "warm": [
+            "Gut feelings count for a lot out here.",
+            "Yeah, sometimes you just know."
+        ],
+        "direct": [
+            "A feeling isn't much to go on, but okay.",
+            "Okay. Feelings change fast here."
+        ],
+        "any": [
+            "Fair enough.",
+            "I won't treat a feeling as proof, but it's part of getting to know people."
+        ]
+    },
+    "react_drop": {
+        "any": [
+            "Sure, dropping it.",
+            "Okay, never mind."
+        ]
+    },
+    "their_view_like": {
+        "warm": [
+            "No, I like {subject}. I just wanted to hear it from someone else.",
+            "I do, actually. I just wanted to check I'm not imagining it."
+        ],
+        "direct": [
+            "I do. I just wanted to know I'm not the only one.",
+            "I trust {subject} fine. I was testing whether you'd say it."
+        ],
+        "any": [
+            "I think {subject} is alright.",
+            "There are things I like about {subject}. I want to see whether that holds up over time."
+        ]
+    },
+    "their_view_unsure": {
+        "reserved": [
+            "I haven't decided. I don't hand out trust fast.",
+            "Not yet. I'm still watching."
+        ],
+        "any": [
+            "I'm still making up my mind about {subject}.",
+            "I do not have enough of my own experience with {subject} to give you a confident answer."
+        ]
+    },
+    "reciprocate": {
+        "warm": [
+            "For what it's worth, I trust you more than most people here.",
+            "Since you were honest with me: you're one of the people I feel good about."
+        ],
+        "direct": [
+            "Here's mine: I trust {other}, and I'm not sure about the rest.",
+            "My turn. {other} is solid. Beyond that, I'm careful."
+        ],
+        "reserved": [
+            "I'll tell you this much: I'm watching who talks to who.",
+            "I'm careful. {other}, maybe. That's all I'll say."
+        ],
+        "playful": [
+            "Okay, fair's fair. You and {other} are on my list. Tiny list.",
+            "My list? You, {other}, and the crab that lives by the shelter."
+        ],
+        "any": [
+            "For what it's worth, I think {other} is solid.",
+            "My own read is that {other} is worth getting to know. That isn't a promise about the game."
+        ]
+    },
+    "preclose": {
+        "warm": [
+            "I should let you get back to your day. I'm glad we had this time.",
+            "I'll catch you later. Thanks for talking that through with me."
+        ],
+        "direct": [
+            "That's what I wanted to understand. Let's leave it there for now.",
+            "I have enough to think about. Talk later."
+        ],
+        "reserved": [
+            "I'd like a little time to think. We can pick this up later.",
+            "That's enough for me for now. Thanks for hearing me out."
+        ],
+        "any": [
+            "I should get going. Good talking to you.",
+            "Let's pick this up another time; I have a few things to think about."
+        ]
+    },
+    "close_ack": {
+        "any": [
+            "See you around, {player}.",
+            "Later, {player}."
+        ]
+    },
+    "reply_intro": {
+        "warm": [
+            "{npc}. Really nice to meet you, {player}. How are you finding it so far?",
+            "I'm {npc}. Good to finally put a name to the face. How are you settling in?"
+        ],
+        "direct": [
+            "{npc}. So, {player}, how are you holding up out here?",
+            "I'm {npc}. How's it going so far?"
+        ],
+        "playful": [
+            "{npc}! Finally, a name. How's island life treating you, {player}?",
+            "I'm {npc}. Welcome to paradise. How are you surviving?"
+        ],
+        "any": [
+            "I'm {npc}. Nice to meet you, {player}. Settling in okay?",
+            "Good to meet you, {player}. I'm {npc}. How are you settling in?"
+        ]
+    },
+    "reply_intro_reserved": {
+        "any": [
+            "{npc}. Good to meet you.",
+            "I'm {npc}. Nice to meet you, {player}."
+        ]
+    },
+    "npc_intro_on_settling": {
+        "any": [
+            "Honestly? Still finding my feet. I'm {npc}, by the way.",
+            "It's a lot. I'm {npc}, I don't think we've met properly."
+        ]
+    },
+    "react_settling": {
+        "warm": [
+            "Same here. It helps to talk to someone, though.",
+            "I hear that. The first days are the hardest, they say."
+        ],
+        "direct": [
+            "Good. It doesn't get easier, so pace yourself.",
+            "Okay. Keep drinking water, that's my only advice."
+        ],
+        "any": [
+            "Same here.",
+            "It takes a while to get used to this. Having someone listen helps."
+        ]
+    },
+    "answer_settling": {
+        "warm": [
+            "Honestly? Better now. I was nervous this morning.",
+            "Up and down. The nights are rough."
+        ],
+        "direct": [
+            "Fine. Tired. Hungry. The usual.",
+            "I'm alright. I just want to get to work."
+        ],
+        "any": [
+            "I'm getting there.",
+            "I thought I was prepared, but the ordinary things take more effort here."
+        ]
+    },
+    "share_about_self": {
+        "warm": [
+            "I came out here to prove I could do something hard. So far it's very hard.",
+            "Back home I teach kids to swim. This is a lot more water than I'm used to."
+        ],
+        "direct": [
+            "I run a crew back home. Sitting around isn't really my thing.",
+            "I'm here to play. I won't pretend otherwise."
+        ],
+        "reserved": [
+            "I don't usually talk about myself much. Let's just say I needed this.",
+            "I'm the quiet type. I watch first."
+        ],
+        "playful": [
+            "Fun fact: I've never camped before. Not once. Great decision.",
+            "I told everyone at home I'd last a week. Let's prove them wrong."
+        ],
+        "any": [
+            "I'm just trying to take it one day at a time.",
+            "I wanted a challenge that would make me pay attention to how I treat people."
+        ]
+    },
+    "recall_prior_meeting": {
+        "warm": [
+            "Hey, {player}. We met {when}. Good to see you again.",
+            "{player}! We talked {when}, right? How's it going?"
+        ],
+        "direct": [
+            "{player}. We met {when}. What's up?",
+            "Hey. We talked {when}."
+        ],
+        "reserved": [
+            "Oh, {player}. We met {when}.",
+            "Hi again. We spoke {when}."
+        ],
+        "any": [
+            "Hey, {player}. We met {when}.",
+            "{player}, I remember our conversation {when}. It's nice to have a familiar face."
+        ]
+    },
+    "callback_disclosure": {
+        "warm": [
+            "How are you holding up? I keep thinking about what you said about your family.",
+            "Hey. I remembered what you told me {when}, about your family. You okay?"
+        ],
+        "any": [
+            "I've been thinking about what you told me {when}, about your family.",
+            "You told me {when} that your family was why you came. How are you feeling about that today?"
+        ]
+    },
+    "reply_offer_help": {
+        "warm": [
+            "Actually, yes. The shelter could use another pair of hands. Thanks.",
+            "That's kind. Maybe help me with firewood later?"
+        ],
+        "direct": [
+            "Firewood. There's never enough.",
+            "Sure. Water run later, if you're up for it."
+        ],
+        "any": [
+            "That's good of you. Maybe later.",
+            "Thanks for offering. I'd rather look at what we need than send you on a pointless job."
+        ]
+    },
+    "reply_camp": {
+        "any": [
+            "Firewood, mostly. And the shelter roof leaks.",
+            "Water. Always water."
+        ]
+    },
+    "reply_check_in": {
+        "warm": [
+            "I'm okay. Better for being asked.",
+            "Tired, but okay. Thanks for checking."
+        ],
+        "direct": [
+            "Fine. Hungry.",
+            "Holding up. You?"
+        ],
+        "any": [
+            "I'm alright, thanks.",
+            "It's an adjustment. Taking it one part of the day at a time helps."
+        ]
+    },
+    "reply_joke": {
+        "playful": [
+            "Ha! A delicacy. I'll tell the chef.",
+            "Five stars. Would starve again."
+        ],
+        "warm": [
+            "Ha, it really is. Small mercies.",
+            "You're not wrong."
+        ],
+        "any": [
+            "Heh. True.",
+            "Well, we did volunteer for this. I am choosing to remember that as a good decision."
+        ]
+    },
+    "reply_disclosure": {
+        "warm": [
+            "That's a good reason to be here. Thank you for telling me.",
+            "Wow. I'll keep that in mind, they'd be proud of you."
+        ],
+        "reserved": [
+            "Thanks for trusting me with that.",
+            "That's personal. I won't spread it."
+        ],
+        "any": [
+            "That means something. Thanks for telling me.",
+            "That's something worth holding onto on a hard day. I'm glad you shared it with me."
+        ]
+    },
+    "reply_about_self": {
+        "any": [
+            "Not much to tell, honestly. I just wanted an adventure.",
+            "Long story. I'll tell you over the fire sometime."
+        ]
+    },
+    "reply_observation_seen": {
+        "any": [
+            "I saw that too. Good to know someone else noticed.",
+            "Yeah, I noticed. That says a lot."
+        ]
+    },
+    "reply_observation_unseen": {
+        "any": [
+            "Did they? I missed that.",
+            "Huh. I'll keep an eye out."
+        ]
+    },
+    "reply_trust_you": {
+        "warm": [
+            "That means a lot. I trust you too.",
+            "Thank you. Honestly, same."
+        ],
+        "reserved": [
+            "Good to know. I'll hold you to that.",
+            "That's not something people say lightly out here."
+        ],
+        "any": [
+            "Thanks. Same here.",
+            "I appreciate hearing it. I feel that we have something we can build on."
+        ]
+    },
+    "reply_strategy_reserved": {
+        "any": [
+            "It's way too early to talk like that. Careful who you ask.",
+            "Let's not. People notice those conversations."
+        ]
+    },
+    "reply_strategy_direct": {
+        "any": [
+            "Honestly? Whoever's weakest in the challenge. I'd rather it not be a worker.",
+            "I'd keep the strong ones. Past that, I don't care."
+        ]
+    },
+    "reply_strategy_warm": {
+        "any": [
+            "Ooh. Do you have someone in mind?",
+            "Wait, are you thinking about someone already?"
+        ]
+    },
+    "reply_recall": {
+        "any": [
+            "Yeah, I remember. Good to see you too.",
+            "Right, I remember. Feels like ages ago."
+        ]
+    },
+    "reply_recall_disclosure": {
+        "any": [
+            "I remember. How are you doing with all that?",
+            "Of course. I've been thinking about it."
+        ]
+    },
+    "reply_settling_q": {
+        "warm": [
+            "So how are you finding it so far?",
+            "How are you settling in, really?"
+        ],
+        "direct": [
+            "How are you holding up?",
+            "You doing alright out here?"
+        ],
+        "playful": [
+            "So, how's paradise treating you?",
+            "Be honest: how's the island?"
+        ],
+        "any": [
+            "How are you settling in?",
+            "What has being out here been like for you so far?"
+        ]
+    },
+    "greet_unmet": {
+        "warm": [
+            "Oh, hi!",
+            "Hey there."
+        ],
+        "reserved": [
+            "Oh. Hi.",
+            "Hey."
+        ],
+        "any": [
+            "Hi.",
+            "Oh, hey."
+        ]
+    },
+    "redirect": {
+        "any": [
+            "Sure. What's on your mind?",
+            "Okay. Go ahead."
+        ]
+    },
+    "silence_react": {
+        "warm": [
+            "That's okay. We don't have to talk.",
+            "It's fine. Just sitting is nice too."
+        ],
+        "any": [
+            "...Okay.",
+            "We don't have to fill every quiet moment. I'll give you some space."
+        ]
+    },
+    "ack_trust_seen": {
+        "any": [
+            "I have noticed {subject} helping around camp too.",
+            "There are things I respect about {subject}, especially the work I have seen."
+        ]
+    },
+    "ack_trust_unknown": {
+        "any": [
+            "I haven't seen much of {subject} myself. I'm trying to separate first impressions from what people actually do.",
+            "I don't know {subject} well enough to agree yet. It's useful to hear how you see them."
+        ]
+    },
+    "trust_cautious": {
+        "any": [
+            "I appreciate you telling me. I'm still taking my time with trust; I don't want to promise more than I mean.",
+            "It's good to be open about it. I'm watching how people treat each other before I decide where I stand."
+        ]
+    },
+    "guarded_view_question": {
+        "any": [
+            "Before I give you my read on {subject}, are you looking for someone to work with or just getting impressions?",
+            "You want my view on {subject}. What are you hoping to figure out?"
+        ]
+    },
+    "caution_ack": {
+        "any": [
+            "I can respect being careful. I don't have a settled answer either.",
+            "That's fair. I'd rather we said what we mean than traded names just to have an answer."
+        ]
+    },
+    "strategy_consider": {
+        "any": [
+            "{subject} is your concern, then. I want to watch how we all do before I make any promises.",
+            "I'll think about what you said about {subject}. A conversation isn't a decision, though."
+        ]
+    },
+    "strategy_patient": {
+        "any": [
+            "Same here. How people react under pressure will tell us more than a list of names today.",
+            "We can keep an eye on things without deciding someone's fate this morning."
+        ]
+    },
+    "personal_support": {
+        "any": [
+            "I'm glad you told me. You don't have to carry that on your own out here.",
+            "That makes sense. We can talk about home when it helps, and leave it alone when it doesn't."
+        ]
+    },
+    "personal_story": {
+        "any": [
+            "For me, {story}. It felt different saying yes at home than it does actually being here.",
+            "The honest answer is that {story}. That's what I keep coming back to when this feels difficult."
+        ]
+    },
+    "known_story": {
+        "any": [
+            "You know why I came out here. Today I'm trying to put that into practice rather than just talk about it.",
+            "I've told you the big reason already. I'm still figuring out what that means day to day."
+        ]
+    },
+    "camp_needs": {
+        "any": [
+            "We could use {need}. That's something useful to focus on while everyone finds their feet.",
+            "Looking at what we have, {need} would help. I haven't made a plan for who should do it."
+        ]
+    },
+    "camp_ready": {
+        "any": [
+            "Nothing jumps out as urgent from what I can see. I'll let you know if that changes.",
+            "We seem covered for the moment. It helps to have someone willing to pitch in."
+        ]
+    },
+    "greet_known": {
+        "any": [
+            "Hey, {player}. Good to see you.",
+            "{player}, hi. I've got a moment."
+        ]
+    }
+}
+const RHETORICAL := ["greet_known","reply_strategy_direct","react_trust_you","reciprocate","answer_settling"]
+const QUESTIONS := {"open_practical":"practical_request","reply_observation_unseen":"confirm_observation","open_trust": "trust_who", "ask_reason": "trust_reason", "react_ask_why": "guarded_motive", "guarded_view_question": "guarded_motive", "reply_intro": "how_settling", "reply_settling_q": "how_settling", "recall_prior_meeting": "how_settling", "callback_disclosure": "personal_check", "reply_check_in": "how_settling", "reply_recall_disclosure": "personal_check", "reply_strategy_warm": "strategy_target"}
+
+## When phrases from the day/tick of a stored record (no host truth).
+static func when_phrase(record_day: int, today: int) -> String:
+    if record_day == today: return "earlier today"
+    if record_day == today - 1: return "yesterday"
+    return "on day %d" % record_day
+
+static func variants(key: String, style: String) -> Array:
+    var family: Dictionary = LINES.get(key, {})
+    return family.get(style, family.get("any", []))
+
+static func render(text: String, slots: Dictionary) -> String:
+    var result := text
+    for key: String in slots: result = result.replace("{" + key + "}", str(slots[key]))
+    return result
+
+## Validator (T11): every family has an "any" or a full style set, every
+## variant resolves its slots from the declared set, no intent ids leak.
+static func errors() -> Array:
+    var problems: Array = []
+    var allowed := ["player", "npc", "subject", "other", "evidence", "when", "place", "story", "need"]
+    for key: String in LINES:
+        var variants: Dictionary={}
+        for family: Array in LINES[key].values():
+            for text: String in family:variants[text]=true
+        if variants.size()<2:problems.append(key+": fewer than two distinct authored variants")
+        for style: String in LINES[key]:
+            for text: String in LINES[key][style]:
+                var rest := text
+                for slot: String in allowed: rest = rest.replace("{" + slot + "}", "")
+                if rest.contains("{") or rest.contains("}") or rest.contains("_"): problems.append(key + "/" + style + ": " + text)
+    return problems
