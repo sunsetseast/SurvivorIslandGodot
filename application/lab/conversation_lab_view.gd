@@ -157,6 +157,7 @@ func _process(_delta: float) -> void:
         var scroll := _transcript.get_v_scroll_bar()
         _qa["transcript_scroll"] = {"value":scroll.value,"max":scroll.max_value,"page":scroll.page}
         _qa["play_text"] = _transcript.get_parsed_text()
+        _qa["inspection_text"] = _inspector.get_parsed_text() if _analysis.button_pressed else ""
         _qa["layout_overflow"] = _column.get_combined_minimum_size().y > _column.size.y+.5
         _qa["build_sha"] = str(ProjectSettings.get_setting("marooning_build/implementation_sha","unknown"))
         JavaScriptBridge.get_interface("window").conversationLab = JSON.stringify(_qa)
@@ -269,6 +270,11 @@ func refresh() -> void:
     _action_scroll.visible = not _analysis.button_pressed
     _clear_actions()
     var view := lab.view()
+    # The current question takes priority over optional topic changes. These are
+    # the unchanged engine's real answers, including refusal and deferral.
+    for answer: String in view.get("request",{}).get("answers",[]): _response("Request: "+answer,{"op":"answer_request","answer":answer})
+    if view.has("invitation"):
+        for answer: String in SocialInitiative.ANSWERS: _response(str(view.invitation.label)+" · "+answer,{"op":"answer_invitation","answer":answer})
     for choice: Dictionary in view.get("choices",[]):
         if choice.get("subjects",[]).is_empty():
             _response(str(choice.label),{"op":"act","intent":choice.intent})
@@ -277,9 +283,6 @@ func refresh() -> void:
             button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
             button.alignment = HORIZONTAL_ALIGNMENT_LEFT
             button.disabled = _playing or _busy
-    for answer: String in view.get("request",{}).get("answers",[]): _response("Request: "+answer,{"op":"answer_request","answer":answer})
-    if view.has("invitation"):
-        for answer: String in SocialInitiative.ANSWERS: _response(str(view.invitation.label)+" · "+answer,{"op":"answer_invitation","answer":answer})
     if not view.get("active",false) and not view.has("invitation"):
         var hint := Label.new()
         hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

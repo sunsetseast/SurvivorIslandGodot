@@ -1,13 +1,14 @@
 # Phase 5E.1 M1 — Conversation Laboratory
 
-M1 implementation checkpoint. Continues PR #29 on `phase5e1-lab`, targeting
+M1 release verification checkpoint. Continues PR #29 on `phase5e1-lab`, targeting
 `fix/phase5e-private-integration`; no merge. Engine baseline:
 `cedc8f96e25514c905f2e447b2ddd4712733cfd9`.
 
 Implemented: L1–L16, full command/option/event/transcript capture, owner-scoped
 state probes, 34 explicitly classified specification measurements, saved baseline
 and comparison, synthetic player/partner selection, Play/Analysis shell, isolated
-entry, and frame-yielding deterministic replay. No M2 conversation overhaul.
+entry, and frame-yielding deterministic replay. The isolated shell supports touch
+menus, transcript dragging, request-first choices and replay input locking. No M2 conversation overhaul.
 
 Production changes are optional catalog injection in `SeasonSimulation.restore`
 and `SaveCodec` validation for synthetic fixture restoration. Defaults remain the

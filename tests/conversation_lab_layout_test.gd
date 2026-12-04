@@ -44,6 +44,12 @@ func _run() -> void:
     ui._playing = true
     ui.refresh()
     check(ui._manual_buttons.all(func(b: Button) -> bool: return b.disabled),"manual conversation controls cannot contaminate automated replay")
+    ui._picker.select(1)
+    ui.reset()
+    for step: Dictionary in ui.lab.scenario.steps:
+        if step.op=="answer_request": break
+        ui._do(step)
+    check(ui._actions.get_child(0).text=="Request: agree" and ui._actions.get_child(1).text=="Request: decline" and ui._actions.get_child(2).text=="Request: defer","actual pending request answers precede optional topic changes")
     ui.lab.close()
     ui.queue_free()
     await process_frame

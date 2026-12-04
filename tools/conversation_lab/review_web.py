@@ -39,16 +39,27 @@ with sync_playwright() as automation:
     if row:
      x,y=row['center'];height=page.viewport_size['height']
      toolbar=key in ('scenario','player','partner','analysis','Reset','Talk','End','Wait','Step','Replay','Pause','Resume')
-     top=6 if toolbar else s['controls']['Talk']['center'][1]+s['controls']['Talk']['size'][1]/2+6
-     if 5<x<page.viewport_size['width']-5 and top<y<height-20 and not row['disabled']:
+     top=6 if toolbar else s['controls']['Talk']['center'][1]+s['controls']['Talk']['size'][1]/2+20
+     bottom=height-6 if toolbar else height-48
+     if 5<x<page.viewport_size['width']-5 and top<y<bottom and not row['disabled']:
       page.touchscreen.tap(x,y);page.wait_for_timeout(140);return
-     page.mouse.move(page.viewport_size['width']*.82,height*.65);page.mouse.wheel(0,150 if y>height-20 else -150)
+     page.mouse.move(page.viewport_size['width']*.82,height*.65);page.mouse.wheel(0,150 if y>bottom else -150)
     page.wait_for_timeout(80)
    raise AssertionError('UI action not reachable: '+key)
+  def settle_scroll():
+   previous=None;stable=0
+   for _ in range(50):
+    value=state()['transcript_scroll']['value']
+    stable=stable+1 if previous is not None and abs(value-previous)<.1 else 0
+    if stable>=3:return value
+    previous=value;page.wait_for_timeout(100)
+   raise AssertionError('Transcript scrolling did not settle')
   def select(key,index):
    tap(key);page.mouse.move(930,420);page.wait_for_timeout(200);page.keyboard.press('Home');page.wait_for_timeout(250)
-   for _ in range(index):
-    page.keyboard.press('ArrowDown');page.wait_for_timeout(250)
+   # Popup starts unfocused after moving the pointer away; the first Down
+   # focuses item zero. Home is ignored by this pinned PopupMenu.
+   for _ in range(index+1):
+    page.keyboard.press('ArrowDown',delay=150);page.wait_for_timeout(250)
    page.keyboard.press('Enter');page.wait_for_timeout(300)
   def scenario(n):
    select('scenario',n-1);page.wait_for_function('(id)=>JSON.parse(window.conversationLab).scenario===id',arg='L'+str(n))
@@ -88,6 +99,10 @@ with sync_playwright() as automation:
   actual=json.loads((a.out/'L3-web-report.json').read_text())
   assert actual['hash']==baseline['L3']['hash'],(actual['hash'],baseline['L3']['hash'])
   results['exported_replay_hash']=actual['hash'];results['full_transcript_download']=True
+  select('State & intents',3)
+  inspection=json.loads(state()['inspection_text'])
+  assert inspection['comparison']['identical'],'Complete exported replay differs from saved baseline'
+  results['embedded_baseline_comparison']=True
   capture('analysis-956x440')
   tap('analysis');tap('Reset');assert state()['trace_count']==0 and state()['transcript_lines']==0
   # Practical responses use the actual request branch, never scripted fake lines.
@@ -98,7 +113,7 @@ with sync_playwright() as automation:
    assert all('Request: '+x in state()['controls'] for x in ('agree','decline','defer'))
    tap('Request: '+answer)
    assert not any(k.startswith('Request: ') for k in state()['controls'])
-   results['request_'+answer]=True
+   results['request_'+answer]=True;print('REQUEST',answer,flush=True)
   scenario(12)
   assert len(state()['play_text'])>300 and not state()['layout_overflow']
   tap('Talk');choice('check_in')
@@ -113,8 +128,8 @@ with sync_playwright() as automation:
   results['touch_scroll_delta']=after-before
   assert abs(after-before)>5,'Touch scrolling did not move transcript'
   page.mouse.move(250,240);page.mouse.wheel(0,400);page.wait_for_timeout(200)
-  previous=state()['transcript_scroll']['value'];assert previous>0
-  choice('get_to_know');page.wait_for_timeout(200)
+  previous=settle_scroll();assert previous>0
+  choice('get_to_know');page.wait_for_timeout(200);settle_scroll()
   assert abs(state()['transcript_scroll']['value']-previous)<2,'Refresh moved a reviewed transcript'
   results['scroll_preserved']=True
   capture('long-text-956x440')

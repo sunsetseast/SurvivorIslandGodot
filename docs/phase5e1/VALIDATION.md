@@ -10,7 +10,7 @@ Completed local checks:
   replayed twice with identical complete report hashes. Actual accepted beats,
   bounded full capture, synthetic selection, state/RNG observer parity, rejection
   handling, fixture catalog isolation and nonvacuous detector status checked.
-- `conversation_lab_layout_test.gd`: 17 checks, 0 failures. Geometry at 956×440,
+- `conversation_lab_layout_test.gd`: 18 checks, 0 failures. Geometry at 956×440,
   812×375, 667×320, optional Analysis, long transcript scroll preservation and
   synchronous/frame-yield report parity, including the active-player proxy. This is not physical device evidence.
 - Real SaveCodec reload succeeds at all L7 pressure checkpoints and L15 invitation,
@@ -51,7 +51,14 @@ needed mouse emulation, which normal gameplay disables for two-thumb input.
 The Lab enables/restores it only during its own lifetime, adds transcript touch
 scrolling, resets subject-menu scroll, and locks manual actions during replay.
 Baseline comparison now normalizes persisted JSON integer/float representations.
-Final corrected exported touch QA and candidate CI remain pending below.
+At `ce35d56`, exported UI input reached all sixteen scenarios, subject choices
+produced real replies, L3 downloaded the exact baseline replay hash, and all three
+practical request answers worked. Targeted long-text checks verified touch scroll,
+settled scroll retention, 956×440/812×375 geometry, browser-chrome height resize
+and replay pause/reset. Pending request answers now precede optional topics.
+The reusable Web driver waits for native scrolling to settle and accounts for
+this pinned PopupMenu's initial unfocused keyboard state. Final consolidated
+exported verification and exact candidate CI remain pending.
 Owner physical iPhone Safari acceptance remains outstanding.
 
 An initial broad build hit the existing three-tribe physical arrival deadline
