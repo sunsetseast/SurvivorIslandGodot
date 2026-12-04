@@ -48,6 +48,10 @@ var revision := 0
 var pose: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var _receipts: Dictionary = {}
+# Explicit M2 adapter; absent in ordinary v8/v9 seasons and never serialized.
+var slice_command := Callable()
+var slice_view := Callable()
+var slice_positions_known := false
 
 func _init(owner_id: String, season: String, seed_value: int, owners: Dictionary = {}) -> void:
     player_id = owner_id
@@ -63,7 +67,7 @@ func advance(physical_location: String) -> void:
     advance_locations([physical_location])
 
 func advance_locations(physical_locations: Array[String]) -> void:
-    social_physical_locations=physical_locations.duplicate()
+    if not slice_positions_known: social_physical_locations=physical_locations.duplicate()
     if tick >= MAX_TICK:
         return
     if ruleset_version >= 5:
@@ -232,6 +236,12 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
     var kind: Variant = request.get("kind")
     var event := {}
     match kind:
+        "talk.choose":
+            if not slice_command.is_valid(): return _result(id,false,"unknown_command")
+            if observation.get("target")!=target or observation.get("location")!=roster[actor].location or observation.get("accessible")!=true or not GameStateData.number(observation.get("distance"),0,REACH): return _result(id,false,"unavailable")
+            var choice: Dictionary = slice_command.call(request)
+            if not choice.get("ok",false): return _result(id,false,str(choice.get("reason","invalid_choice")),choice)
+            event = choice
         "talk.begin":
             if ruleset_version >= 5 and (gathering_state.routes.has(target) or gathering_state.actions.has(target) or CampGathering.held(gathering_state,target)!=""):
                 return _result(id,false,"busy")
@@ -1463,6 +1473,7 @@ func conversation_view(principal: String, include_knowledge := true) -> Dictiona
         result["invitation_closed"]=_invite_closed[actor].duplicate()
     var partner: String=str(live.get("partner",invitation.get("from","")))
     if not partner.is_empty(): result["familiarity"]=_familiarity(actor,partner)
+    if slice_view.is_valid(): result["selection"] = slice_view.call()
     result["knowledge"]=SocialExchange.projection(social_exchange,actor) if include_knowledge else {"history":[],"claims":[],"sightings":[],"expectations":[]}
     for list: Array in result.knowledge.values():
         for row: Dictionary in list: row.id=_ref(actor,int(row.id))

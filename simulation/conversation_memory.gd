@@ -80,10 +80,16 @@ static func met_state(memory: Dictionary, sim: SeasonSimulation, a: String, b: S
         if row.subject == b and int(row.kind) == 5: participant = true
     var intro := count(memory, a, "intro", b) > 0
     var first: bool = not sim.tribal_dynamics.pairs[a].get(b, {}).get("first", {}).is_empty()
-    if not participant and not intro and not first: return "unmet"
+    if not participant and not intro: return "unmet"
     var days := {}
     for row: Dictionary in memory.ledger.get(a, []) + memory.ring.get(a, []):
         if row.counterparty == b and row.kind in ["intro", "shared_experience", "callback_used", "opinion", "disclosure_personal"]: days[int(row.day)] = true
     if days.size() >= 3: return "familiar"
     if int(sim.social_state.owners[a].edges[b].scores[3]) >= ConversationTuning.ACQUAINTED_FAMILIARITY: return "acquainted"
     return "introduced"
+
+static func settled(memory: Dictionary, owner: String, partner: String, key: String, context: String) -> bool:
+    return memory.asked.get(owner+"|"+partner+"|context:"+key,"")==context
+
+static func settle(memory: Dictionary, owner: String, partner: String, key: String, context: String) -> void:
+    memory.asked[owner+"|"+partner+"|context:"+key]=context

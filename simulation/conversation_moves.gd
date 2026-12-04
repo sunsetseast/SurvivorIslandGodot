@@ -36,13 +36,13 @@ const ROWS := {
         "labels":["At least the view is nice, right?", "Rice again tonight. I'm told it's a delicacy."], "reply":"reply_joke", "agenda_fit":[]},
     "share_why_here": {"category":"connect", "act":"tell", "min_met":"introduced", "max_met":"familiar", "sensitivity":1, "subject_kind":"none", "weight":240, "once":true, "tone":"serious",
         "labels":["Honestly, I'm out here for my family.", "Can I tell you why I'm really here? It's for my family."], "reply":"reply_disclosure", "agenda_fit":["check_in"]},
-    "ask_about_person": {"category":"read", "act":"ask", "min_met":"acquainted", "max_met":"familiar", "sensitivity":1, "subject_kind":"third", "weight":260, "tone":"direct",
+    "ask_about_person": {"category":"read", "act":"ask", "min_met":"unmet", "max_met":"familiar", "sensitivity":1, "subject_kind":"third", "weight":260, "tone":"direct",
         "labels":["What do you make of {subject}?", "How do you read {subject} so far?"], "reply":"reply_their_view", "agenda_fit":["probe_trust_map"]},
     "share_observation": {"category":"person", "act":"tell", "min_met":"introduced", "max_met":"familiar", "sensitivity":1, "subject_kind":"memory", "weight":250, "tone":"direct",
-        "labels":["I saw {subject} {evidence}.", "Did you notice {subject} {evidence}?"], "reply":"reply_observation", "agenda_fit":["probe_trust_map"]},
-    "trust_you": {"category":"relationships", "act":"tell", "min_met":"acquainted", "max_met":"familiar", "sensitivity":2, "subject_kind":"listener", "weight":200, "intimate":true, "tone":"serious",
+        "labels":["I saw {subject} {evidence}.", "I noticed {subject} {evidence}."], "reply":"reply_observation", "agenda_fit":["probe_trust_map"]},
+    "trust_you": {"category":"relationships", "act":"tell", "min_met":"unmet", "max_met":"familiar", "sensitivity":2, "subject_kind":"listener", "weight":200, "intimate":true, "tone":"serious",
         "labels":["I trust you, you know.", "For what it's worth, you're someone I trust."], "reply":"reply_trust_you", "agenda_fit":["probe_trust_map"]},
-    "strategy_probe_early": {"category":"move", "act":"ask", "min_met":"acquainted", "max_met":"familiar", "sensitivity":3, "subject_kind":"none", "weight":150, "never_primary":true, "privacy":"aside", "tone":"serious",
+    "strategy_probe_early": {"category":"move", "act":"ask", "min_met":"unmet", "max_met":"familiar", "sensitivity":3, "subject_kind":"none", "weight":150, "never_primary":true, "privacy":"aside", "tone":"serious",
         "labels":["If we lose the first challenge, who do you think goes?", "Between us, who are you thinking about if we go to Tribal?"], "reply":"reply_strategy", "agenda_fit":[]},
     "recall_meeting": {"category":"earlier", "act":"tell", "min_met":"introduced", "max_met":"familiar", "sensitivity":0, "subject_kind":"event", "weight":200, "tone":"warm",
         "labels":["Good to see you again. We met {when}."], "reply":"reply_recall", "needs_record":"intro", "agenda_fit":[]},
@@ -51,6 +51,11 @@ const ROWS := {
 }
 ## Direct responses to an open NPC expectation (respond-first set).
 const RESPONSES := {
+    "practical_request":[
+        {"key":"agree_request","act":"answer","subject_kind":"none","tone":"warm","labels":["Yes, I'll help if I can."],"status":"answered"},
+        {"key":"decline_request","act":"answer","subject_kind":"none","tone":"guarded","labels":["I can't help with that right now."],"status":"declined"},
+        {"key":"defer_request","act":"answer","subject_kind":"none","tone":"guarded","labels":["Can we leave that until later?"],"status":"superseded"},
+    ],
     "trust_who": [
         {"key":"answer_trust", "act":"answer", "subject_kind":"third", "tone":"direct", "labels":["Honestly? {subject}.", "{subject}, so far."], "status":"answered"},
         {"key":"trust_listener", "act":"answer", "subject_kind":"listener", "tone":"warm", "labels":["I trust you."], "status":"answered"},
@@ -69,6 +74,26 @@ const RESPONSES := {
         {"key":"settling_good", "act":"answer", "subject_kind":"none", "tone":"warm", "labels":["Better than I expected, honestly."], "status":"answered"},
         {"key":"settling_ask_back", "act":"ask", "subject_kind":"none", "tone":"warm", "labels":["Still figuring it out. How about you?"], "status":"answered"},
         {"key":"settling_later", "act":"answer", "subject_kind":"none", "tone":"guarded", "labels":["Ask me again tomorrow."], "status":"declined"},
+    ],
+    "confirm_observation": [
+        {"key":"confirm_seen","act":"answer","subject_kind":"none","tone":"direct","labels":["Yes, that's what I saw myself."],"status":"answered"},
+        {"key":"qualify_seen","act":"answer","subject_kind":"none","tone":"guarded","labels":["That's how it looked to me. I can't speak to their motives."],"status":"answered"},
+        {"key":"drop_it","act":"answer","subject_kind":"none","tone":"guarded","labels":["We don't need to read too much into it."],"status":"declined"},
+    ],
+    "guarded_motive": [
+        {"key":"explain_caution", "act":"answer", "subject_kind":"none", "tone":"guarded", "labels":["I want to understand what you're asking before I share anything."], "status":"answered"},
+        {"key":"decline", "act":"answer", "subject_kind":"none", "tone":"guarded", "labels":["I'd rather leave it there."], "status":"declined"},
+        {"key":"unsure", "act":"answer", "subject_kind":"none", "tone":"guarded", "labels":["I'm still deciding what I'm comfortable sharing."], "status":"answered"},
+    ],
+    "strategy_target": [
+        {"key":"strategy_preference", "act":"answer", "subject_kind":"third", "tone":"serious", "labels":["I'd be worried about {subject} if we lost."], "status":"answered"},
+        {"key":"strategy_unsure", "act":"answer", "subject_kind":"none", "tone":"guarded", "labels":["I haven't chosen anyone. I want to see how we work together."], "status":"answered"},
+        {"key":"decline", "act":"answer", "subject_kind":"none", "tone":"guarded", "labels":["I'd rather keep that to myself for now."], "status":"declined"},
+    ],
+    "personal_check": [
+        {"key":"personal_steady", "act":"answer", "subject_kind":"none", "tone":"warm", "labels":["I'm missing them, but remembering why I'm here helps."], "status":"answered"},
+        {"key":"personal_hard", "act":"answer", "subject_kind":"none", "tone":"serious", "labels":["It's been harder than I expected. It helps that you remembered."], "status":"answered"},
+        {"key":"decline", "act":"answer", "subject_kind":"none", "tone":"guarded", "labels":["Thank you for asking. I'd rather keep that private today."], "status":"declined"},
     ],
     "preclose": [
         {"key":"accept_close", "act":"react", "subject_kind":"none", "tone":"warm", "labels":["Good talking to you.", "Yeah, talk later."], "status":"answered", "closes":true},

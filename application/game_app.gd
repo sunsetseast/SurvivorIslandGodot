@@ -63,6 +63,11 @@ func _ready() -> void:
         add_child(load("res://diagnostics/mobile_benchmark.gd").new())
         set_physics_process(false)
         return
+    # Isolated M2 synthetic Play Mode: explicit build gate and owner URL.
+    if OS.has_feature("web") and ProjectSettings.get_setting("survivor_phase5e_lab/conversation_slice",false) and str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('m2play')??''"))=="1":
+        add_child(load("res://application/conversation_m2/play.gd").new())
+        set_physics_process(false)
+        return
     # Owner Conversation Laboratory (Phase 5E.1): preview build flag AND ?convlab=1.
     # Synthetic cast only; no identity, saves, cloud or session are created.
     if ConversationLab.enabled(bool(ProjectSettings.get_setting(ConversationLab.SETTING, false)), OS.has_feature("web"),

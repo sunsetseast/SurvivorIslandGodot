@@ -20,7 +20,23 @@ var line_log: Array = []
 
 func _init(sim_value: SeasonSimulation, saved: Dictionary = {}) -> void:
     sim = sim_value
-    state = saved.duplicate(true) if not saved.is_empty() else {"format":FORMAT, "ruleset":SLICE_RULESET, "seq":0, "memory":ConversationMemory.initial(), "shown":{}, "live":{}, "archive":[]}
+    state = saved.duplicate(true) if not saved.is_empty() else {"format":FORMAT, "ruleset":SLICE_RULESET, "seq":0, "memory":ConversationMemory.initial(), "shown":{}, "live":{}, "archive":[], "receipts":{}}
+
+    if not state.has("receipts"): state["receipts"] = {}
+    sim.slice_command = command
+    sim.slice_view = selection
+
+func private_enough() -> bool:
+    return sim._audience(str(state.live.player),str(state.live.npc)).is_empty()
+
+func command(request: Dictionary) -> Dictionary:
+    var id: String = str(request.get("id",""))
+    if state.receipts.has(id): return state.receipts[id].duplicate(true)
+    if not active(): return {"ok":false,"reason":"no_conversation"}
+    if request.get("exchange") != state.live.id or request.get("step") != state.live.beats: return {"ok":false,"reason":"stale"}
+    var result := choose(str(request.get("key","")),str(request.get("subject","")))
+    if result.ok: state.receipts[id] = result.duplicate(true)
+    return result
 
 ## Plain-data state for the v10 pathway only (never written into a v9 slot).
 func to_dict() -> Dictionary:
@@ -51,18 +67,24 @@ func open(npc: String, initiator: String, motive := "", privacy := "open") -> bo
         "used":{}, "shown_keys":{}, "opened_tick":sim.tick, "opened_day":sim.day()}
     pending = {"need":null}
     var live: Dictionary = state.live
-    if agenda == "probe_trust_map":
+    if agenda=="probe_trust_map" and not private_enough():
+        agenda = "get_acquainted" if met=="unmet" else "check_in"
+        live.agenda = {"id":agenda,"goals":ConversationFlow.AGENDAS[agenda].map(func(g: String) -> Dictionary: return {"id":g,"done":false}),"started_tick":sim.tick}
+    if motive=="practical" and not str(sim._live[me].get("request","")).is_empty():
+        say("open_practical",{"need":str(sim._live[me].request)},"ask")
+        expect("practical_request","")
+    elif agenda == "probe_trust_map" and private_enough():
         say("open_trust", {}, "ask_trust")
         expect("trust_who", "")
         ConversationFlow.mark(live, "ask_trust")
     else:
         var intro := record_for("intro")
         var disclosure := record_for("disclosure_personal")
-        if not disclosure.is_empty() and int(disclosure.day) < sim.day() or not disclosure.is_empty() and agenda == "check_in" and _prior_exchanges() > 0:
+        if not disclosure.is_empty() and private_enough() and int(disclosure.tick) < sim.tick and not _recalled_today(int(disclosure.id)) :
             say("callback_disclosure", {"when":ConversationSliceLines.when_phrase(int(disclosure.day), sim.day())}, "callback")
             remember(npc, "callback_used", me, 2, {"pred":"recalled", "args":[int(disclosure.id)]})
             ConversationFlow.mark(live, "callback")
-        elif not intro.is_empty():
+        elif not intro.is_empty() and _prior_exchanges()==1:
             say("recall_prior_meeting", {"when":_when_where(intro)}, "callback")
             remember(npc, "callback_used", me, 2, {"pred":"recalled", "args":[int(intro.id)]})
             ConversationFlow.mark(live, "callback")
@@ -101,11 +123,27 @@ func choose(key: String, subject := "") -> Dictionary:
             pending = {"need":"subject", "picker":option.picker.duplicate(true), "key":key}
             return {"ok":false, "reason":"need_subject", "pending":pending.duplicate(true)}
         if not refs.has(chosen_subject): return {"ok":false, "reason":"invalid_subject"}
+    if not option.has("picker") and not subject.is_empty() and subject!=str(option.subject): return {"ok":false,"reason":"invalid_subject"}
     pending = {"need":null}
     var move: String = str(option.move)
     var label: String = str(option.label)
+    if chosen_subject.is_empty() and option.has("picker"):
+        return {"ok":false,"reason":"need_subject"}
     if chosen_subject != str(option.subject) and option.has("picker"):
-        label = label.replace(name_of(str(option.subject)), name_of(chosen_subject))
+        var row: Dictionary = ConversationMoves.ROWS.get(str(option.move),{})
+        if row.is_empty():
+            for list: Array in ConversationMoves.RESPONSES.values():
+                for response: Dictionary in list:
+                    if response.key==option.move: row=response
+        var labels: Array = row.labels
+        var variant := SocialExchange.roll(str(sim.rng.seed),"%s:%s:%d:label:%s" % [live.player,live.npc,int(live.id),key]) % labels.size()
+        label = ConversationSliceLines.render(str(labels[variant]),{"subject":name_of(chosen_subject),"player":name_of(live.player)})
+    var base_live: Dictionary=sim._live.get(live.player,{})
+    if not str(base_live.get("request","")).is_empty():
+        var answer: String={"agree_request":"agree","decline_request":"decline","defer_request":"defer"}.get(move,"defer")
+        var reply:=sim.command(sim.player_id,{"kind":"talk.request","actor":live.player,"target":live.npc,"exchange":sim._ref(live.player,int(base_live.id)),"answer":answer,"id":("m2-request:%d:%d"%[int(live.id),int(live.beats)]).md5_text()}, {"target":live.npc,"location":sim.roster[live.player].location,"distance":1.0,"accessible":true})
+        if not reply.ok:return {"ok":false,"reason":reply.reason}
+        live["practical_outcome"]=reply.event
     # Bookkeeping before the NPC reacts.
     for o: Dictionary in payload.primary: live.shown_keys[o.move] = true
     live.used[move] = true
@@ -116,14 +154,18 @@ func choose(key: String, subject := "") -> Dictionary:
     if option.category == "response": act = _response_act(move)
     live.player_ask_run = int(live.player_ask_run) + 1 if act == "ask" else 0
     _history(live.player, label, move, chosen_subject)
+    if not chosen_subject.is_empty(): live.topic["subject"] = chosen_subject
     var row: Dictionary = ConversationMoves.ROWS.get(move, {})
     if row.get("once", false): ConversationMemory.mark_asked(state.memory, live.player, live.npc, move)
     if option.category == "response": ConversationMemory.mark_asked(state.memory, live.player, live.npc, "resp:" + move)
     _resolve_expectation(move)
+    live["last_move"] = move
     _effects(move, chosen_subject, option)
     var reason := ConversationFlow.npc_turn(self, move, chosen_subject, option)
+    if ConversationMoves.ROWS.has(move):
+        ConversationMemory.settle(state.memory,live.player,live.npc,move+":"+chosen_subject,ConversationSelect.signature(self,move,chosen_subject))
     if not reason.is_empty(): return _finish_close(reason, move)
-    if selection().primary.is_empty(): _gap("empty_primary_after:" + move)
+    if selection().primary.is_empty() and selection().free.is_empty(): _gap("empty_primary_after:" + move)
     return {"ok":true, "reason":""}
 
 ## Player leaves through the always-visible exit (talk.end semantics).
@@ -151,6 +193,9 @@ func open_expectation() -> Dictionary:
 
 func expect(kind: String, subject: String) -> void:
     var live: Dictionary = state.live
+    var prior := open_expectation()
+    if not prior.is_empty() and prior.kind==kind and prior.subject==subject: return
+    if not prior.is_empty(): prior.status="superseded"
     state.seq = int(state.seq) + 1
     live.expectations.append({"id":int(state.seq), "kind":kind, "from":live.npc, "to":live.player, "subject":subject,
         "text":str(live.history.back().text) if not live.history.is_empty() else "", "opened_tick":sim.tick, "status":"open"})
@@ -167,7 +212,22 @@ func say(family: String, slots: Dictionary, kind: String) -> void:
     var all := {"player":name_of(live.player), "npc":name_of(live.npc)}
     all.merge(slots, true)
     if kind not in ["ask", "ask_trust", "ask_reason"]: live.npc_ask_run = 0
-    _history(live.npc, ConversationSliceLines.render(str(options[roll % options.size()]), all), family, str(slots.get("subject", "")))
+    # Avoid the previous two deliveries when another authored structure exists.
+    var used: Array = []
+    for entry: Dictionary in state.archive:
+        if entry.npc==live.npc:
+            for line: Dictionary in entry.history:
+                if line.speaker==live.npc and line.move==family: used.append(line.text)
+    var text := ""
+    for offset in options.size():
+        text = ConversationSliceLines.render(str(options[(roll+offset)%options.size()]),all)
+        if text not in used.slice(maxi(0,used.size()-2)): break
+    _history(live.npc,text,family,str(live.topic.get("subject","")))
+    if text.contains("?"):
+        var question_kind: String = ConversationSliceLines.QUESTIONS.get(family, "")
+        if family=="react_ask_why" and npc_style()!="reserved": question_kind=""
+        if not question_kind.is_empty(): expect(question_kind,str(live.topic.get("subject","")))
+        elif family not in ConversationSliceLines.RHETORICAL: _gap("unanswered_question:"+family)
 
 func remember(owner: String, kind: String, counterparty: String, sig: int, prop: Dictionary, channel := "firsthand", subject := "") -> int:
     var live: Dictionary = state.live
@@ -179,7 +239,10 @@ func remember(owner: String, kind: String, counterparty: String, sig: int, prop:
 ## Relationship change through the real engine (SocialState participant memory).
 func edge(owner: String, subject: String, delta: Array) -> void:
     state.seq = int(state.seq) + 1
-    sim._remember(owner, subject, 5, "slice:%d" % int(state.seq), sim.tick, sim.day(), sim.roster[owner].location, "participant", 0, "", 0, "", 0, delta)
+    var move: String = str(state.live.get("last_move","check_in"))
+    var topic: String = {"introduce_self":"get_to_know","share_why_here":"get_to_know","answer_trust":"read_person:trust","trust_listener":"read_person:trust","trust_you":"read_person:trust"}.get(move,move)
+    if not ConversationCatalog.INTENTS.has(topic): topic="check_in"
+    sim._remember(owner, subject, 5, sim._talk_key("slice:%d" % int(state.seq)), sim.tick, sim.day(), sim.roster[owner].location, "participant", 0, "", 0, topic, 0, delta)
 
 func introduced(a: String, b: String) -> bool:
     return ConversationMemory.count(state.memory, a, "intro", b) > 0
@@ -196,16 +259,21 @@ func record_for(kind: String) -> Dictionary:
     var live: Dictionary = state.live
     var rows := ConversationMemory.recall(state.memory, live.npc if kind != "intro" else live.player, {"partner":live.player if kind != "intro" else live.npc, "kinds":[kind]}, sim.day())
     for row: Dictionary in rows:
-        if str(row.text_ref) != "x%d" % int(live.id): return row
+        if str(row.text_ref) != "x%d" % int(live.id) and (kind!="disclosure_personal" or row.channel=="told" and row.source==live.player): return row
+    return {}
+
+func own_record(kind: String, channel := "") -> Dictionary:
+    if not active(): return {}
+    for row: Dictionary in ConversationMemory.recall(state.memory,player(),{"partner":state.live.npc,"kinds":[kind]},sim.day()):
+        if channel.is_empty() or row.channel==channel: return row
     return {}
 
 func npc_trusted_other() -> String:
     var live: Dictionary = state.live
     var best := ""
-    var best_score := -1
+    var best_score := 550
     for id: String in sim.roster:
         if id == live.npc or id == live.player or sim.roster[id].tribe != sim.roster[live.npc].tribe or sim.roster[id].status != "active": continue
-        if ConversationMemory.met_state(state.memory, sim, live.npc, id) == "unmet": continue
         var score := int(sim.social_state.owners[live.npc].edges[id].scores[1])
         if score > best_score or score == best_score and id < best:
             best = id
@@ -266,12 +334,19 @@ func _effects(move: String, subject: String, option: Dictionary) -> void:
             remember(n, "opinion", p, 4, {"pred":"says_trusts", "args":[p, n]}, "told", n)
             edge(n, p, [4, 3, 0, 6])
         "give_reason", "share_observation":
-            remember(n, "opinion", p, 3, {"pred":"says_works_hard", "args":[subject], "evidence":int(option.get("evidence", 0))}, "told", subject)
+            remember(n, "opinion", p, 3, {"pred":"says_works_hard", "args":[subject], "evidence":int(option.get("evidence", 0)), "event":str(option.get("evidence_key",""))}, "told", subject)
             sim._claim(n, p, subject, "assessment", "slice:%d:%s" % [int(live.id), move], 1, "", 350)
             edge(n, p, [2, 1, 0, 6])
+        "agree_request", "decline_request", "defer_request":
+            if live.get("practical_outcome",{}).get("outcome","")=="agreed":
+                remember(n,"commitment",p,4,{"pred":"agreed_to_help","args":[p,str(live.practical_outcome.category)],"deadline_ticks":live.practical_outcome.get("deadline_ticks",0)},"told")
         "share_why_here":
-            remember(n, "disclosure_personal", p, 4, {"pred":"here_for", "args":[p, "family"]}, "told")
+            remember(n, "disclosure_personal", p, 4, {"pred":"says_here_for", "args":[p, "family"]}, "told")
+            remember(p, "disclosure_personal", n, 4, {"pred":"said_here_for", "args":[p, "family"]}, "own_statement")
             edge(n, p, [4, 2, 0, 8])
+        "strategy_preference":
+            remember(n,"disclosure_strategic",p,4,{"pred":"says_concerned_about","args":[p,subject]},"told",subject)
+            remember(p,"disclosure_strategic",n,4,{"pred":"said_concerned_about","args":[p,subject]},"own_statement",subject)
         "strategy_probe_early", "decline", "drop_it", "say_nothing", "leave", "settling_later":
             edge(n, p, [0, 0, 0, 4])
         "accept_close":
@@ -296,11 +371,22 @@ func _finish_close(reason: String, detail: String) -> Dictionary:
         if row.status == "open": row.status = "suspended" if reason == "departure" else "lapsed"
     var camp: CampSimulation = sim.camps[sim.roster[live.player].location]
     if camp.conversations.get(live.player) == live.npc:
-        state.seq = int(state.seq) + 1
-        sim.command(sim.player_id, {"kind":"talk.end", "actor":live.player, "target":live.npc, "id":("slice:%d:%d" % [int(live.id), int(state.seq)]).md5_text()},
-            {"target":live.npc, "location":sim.roster[live.player].location, "distance":1.0, "accessible":true})
+        if reason=="natural_close":
+            # An NPC's voluntary ending is not a player walk-out.
+            sim._close_exchange(live.player,camp,"ended","partner")
+            sim.revision+=1
+        else:
+            state.seq = int(state.seq) + 1
+            sim.command(sim.player_id, {"kind":"talk.end", "actor":live.player, "target":live.npc, "id":("slice:%d:%d" % [int(live.id), int(state.seq)]).md5_text()},
+                {"target":live.npc, "location":sim.roster[live.player].location, "distance":1.0, "accessible":true})
     state.archive.append({"id":int(live.id), "npc":live.npc, "reason":reason, "detail":detail, "beats":int(live.beats), "history":live.history.duplicate(true),
         "agenda":live.agenda.duplicate(true), "expectations":live.expectations.duplicate(true), "day":int(live.opened_day)})
     state.live = {}
     pending = {"need":null}
     return {"ok":true, "reason":"", "closed":reason, "detail":detail}
+
+func _recalled_today(record_id: int) -> bool:
+    var owner: String=state.live.npc
+    for row: Dictionary in state.memory.ring.get(owner,[])+state.memory.ledger.get(owner,[]):
+        if row.kind=="callback_used" and int(row.day)==sim.day() and row.prop.get("args",[]).has(record_id): return true
+    return false

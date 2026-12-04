@@ -21,35 +21,34 @@ static func _trust_setup() -> Array:
     return [{"op":"meet", "a":"player", "b":"partner"}, {"op":"meet", "a":"player", "b":"third"}, {"op":"meet", "a":"player", "b":"fourth"},
         {"op":"meet", "a":"player", "b":"fifth"}, {"op":"meet", "a":"partner", "b":"third"}, {"op":"meet", "a":"partner", "b":"fourth"},
         {"op":"edge", "owner":"partner", "subject":"player", "scores":[600, 500, 500, 600]},
-        {"op":"edge", "owner":"partner", "subject":"third", "scores":[560, 620, 500, 400]},
-        {"op":"memory", "owner":"player", "subject":"third", "kind":1, "key":"water:lab"}]
+        {"op":"edge", "owner":"partner", "subject":"third", "scores":[560, 620, 500, 400]}]
 
 static func all() -> Array:
     return [
         {"id":"M2.B1", "title":"Demo B: NPC-led trust conversation (gives a reason)", "seed":42, "tribes":2, "cast":_cast({"partner":WARM}), "setup":_trust_setup(),
-            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"answer_trust"}, {"op":"choose", "key":"give_reason:@third"},
-                {"op":"play_until_close"}]},
+            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"answer_trust", "subject":"third"}, {"op":"choose", "key":"give_reason:@third"},
+                {"op":"slice_leave"}]},
         {"id":"M2.B2", "title":"Demo B: trust question declined", "seed":42, "tribes":2, "cast":_cast({"partner":WARM}), "setup":_trust_setup(),
-            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"decline"}, {"op":"play_until_close"}]},
+            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"decline"}, {"op":"slice_leave"}]},
         {"id":"M2.B3", "title":"Demo B: guarded partner, player asks back", "seed":42, "tribes":2, "cast":_cast({"partner":RESERVED}), "setup":_trust_setup(),
-            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"answer_trust"}, {"op":"choose", "key":"ask_back_view"},
-                {"op":"play_until_close"}]},
+            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"answer_trust", "subject":"third"}, {"op":"choose", "key":"ask_back_view"},
+                {"op":"slice_leave"}]},
         {"id":"M2.B4", "title":"Demo B: player says they trust the partner", "seed":42, "tribes":2, "cast":_cast({"partner":DIRECT}), "setup":_trust_setup(),
-            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"trust_listener"}, {"op":"play_until_close"}]},
+            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"trust_listener"}, {"op":"slice_leave"}]},
         {"id":"M2.A", "title":"Demo A: first encounter, then recognition on return", "seed":42, "tribes":2, "cast":_cast({"sixth":WARM}), "setup":_trust_setup(),
             "steps":[{"op":"slice_begin", "with":"sixth"}, {"op":"choose", "key":"introduce_self"}, {"op":"choose", "key":"settling_rough"},
-                {"op":"play_until_close"}, {"op":"slice_begin", "with":"sixth"}, {"op":"play_until_close"}]},
+                {"op":"slice_leave"}, {"op":"advance","ticks":64}, {"op":"slice_begin", "with":"sixth"}, {"op":"slice_leave"}]},
         {"id":"M2.C", "title":"Demo C: personal disclosure remembered later", "seed":42, "tribes":2, "cast":_cast({"partner":WARM}), "setup":_trust_setup(),
-            "steps":[{"op":"slice_begin", "with":"partner"}, {"op":"choose", "key":"share_why_here"}, {"op":"play_until_close"},
-                {"op":"advance", "ticks":4}, {"op":"slice_begin", "with":"partner"}, {"op":"play_until_close"}]},
+            "steps":[{"op":"slice_begin", "with":"partner"}, {"op":"choose", "key":"share_why_here"}, {"op":"slice_leave"},
+                {"op":"advance", "ticks":2880}, {"op":"slice_begin", "with":"partner","quiet_request":true}, {"op":"slice_leave"}]},
         {"id":"M2.D", "title":"Demo D: Day 1 strategy probe, three personalities", "seed":42, "tribes":2,
             "cast":_cast({"partner":RESERVED, "third":DIRECT, "fourth":WARM}),
             "setup":_trust_setup() + [{"op":"edge", "owner":"third", "subject":"player", "scores":[600, 500, 500, 600]}, {"op":"edge", "owner":"fourth", "subject":"player", "scores":[600, 500, 500, 600]},
                 {"op":"edge", "owner":"player", "subject":"third", "scores":[600, 500, 500, 600]}, {"op":"edge", "owner":"player", "subject":"fourth", "scores":[600, 500, 500, 600]},
                 {"op":"edge", "owner":"player", "subject":"partner", "scores":[600, 500, 500, 600]}],
-            "steps":[{"op":"slice_begin", "with":"partner", "privacy":"aside"}, {"op":"choose", "key":"strategy_probe_early"}, {"op":"play_until_close"},
-                {"op":"slice_begin", "with":"third", "privacy":"aside"}, {"op":"choose", "key":"strategy_probe_early"}, {"op":"play_until_close"},
-                {"op":"slice_begin", "with":"fourth", "privacy":"aside"}, {"op":"choose", "key":"strategy_probe_early"}, {"op":"play_until_close"}]},
+            "steps":[{"op":"slice_begin", "with":"partner", "privacy":"aside"}, {"op":"choose", "key":"strategy_probe_early"}, {"op":"slice_leave"},
+                {"op":"slice_begin", "with":"third", "privacy":"aside"}, {"op":"choose", "key":"strategy_probe_early"}, {"op":"slice_leave"},
+                {"op":"slice_begin", "with":"fourth", "privacy":"aside"}, {"op":"choose", "key":"strategy_probe_early"}, {"op":"slice_leave"}]},
     ]
 
 static func find(id: String) -> Dictionary:
@@ -57,11 +56,36 @@ static func find(id: String) -> Dictionary:
         if row.id == id: return row
     return {}
 
+## Reproducible explicit owner-input scripts, not an interactive autoplay policy.
+## Availability retries advance the actual scheduler; NPC readiness is not reset.
 static func run(scenario: Dictionary) -> Dictionary:
-    var lab := ConversationLab.new()
-    lab.start(scenario)
-    var report := lab.run_all()
-    report["slice_state"] = lab.slice.to_dict() if lab.slice != null else {}
-    report["slice_gaps"] = lab.slice.gaps.duplicate(true) if lab.slice != null else []
-    lab.close()
+    var session:=ConversationSliceSession.new()
+    session.start(str(scenario.id).trim_prefix("M2."))
+    var trace: Array=[]
+    var error: String=""
+    for step: Dictionary in scenario.steps:
+        var result: Dictionary={"ok":true,"reason":""}
+        match str(step.op):
+            "slice_approach": result=session.answer_invitation("accept")
+            "slice_begin":
+                session.approach(str(step["with"]))
+                result=session.begin(bool(step.get("quiet_request",false)))
+                for retry in 80:
+                    if result.ok:break
+                    session.later(8)
+                    result=session.begin(bool(step.get("quiet_request",false)))
+            "advance":session.later(int(step.ticks))
+            "choose":
+                var key: String=str(step.key)
+                if key.contains("@"):
+                    var role:=key.get_slice("@",1)
+                    key=key.replace("@"+role,str(session.lab.roles[role]))
+                result=session.choose(key,str(session.lab.roles.get(step.get("subject",""),"")))
+            "slice_leave":
+                if session.slice.active():result=session.choose("leave")
+        trace.append({"index":trace.size(),"op":step.op,"input":step.duplicate(true),"tick":session.lab.sim.tick,"ok":result.ok,"reason":result.get("reason","")})
+        if not result.ok:error=str(result.get("reason","unknown"));break
+    var report: Dictionary={"id":scenario.id,"definition":scenario,"trace":trace,"error":error,"transcript":session.history().duplicate(true),"slice_state":session.slice.to_dict(),"slice_gaps":session.slice.gaps.duplicate(true),"engine_tick":session.lab.sim.tick}
+    report["hash"]=JSON.stringify(ConversationLab.canonical(report),"",true).sha256_text()
+    session.close()
     return report

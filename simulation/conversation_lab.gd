@@ -202,7 +202,7 @@ func apply(step: Dictionary) -> Dictionary:
                 var pool: Array = sel.get("primary", [])
                 key = str(pool[clampi(int(key.substr(1)), 0, pool.size() - 1)].key) if not pool.is_empty() else ""
             entry["chosen"] = {"key":key, "subject":_id(step.get("subject", "")) if not str(step.get("subject", "")).is_empty() else ""}
-            result = _slice().choose(key, entry.chosen.subject)
+            result = _send({"kind":"talk.choose", "target":_slice().state.live.npc,"key":key,"subject":entry.chosen.subject,"exchange":_slice().state.live.id,"step":_slice().state.live.beats})
         "play_until_close":
             # Harness loop (not a gameplay cap): take primary[policy] until the
             # exchange closes; reaching `max` is reported as an engine gap.
