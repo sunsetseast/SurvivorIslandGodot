@@ -17,6 +17,8 @@ var pending: Dictionary = {"need":null}
 var gaps: Array = []
 ## Every line in order across exchanges (presentation/Lab capture; not saved).
 var line_log: Array = []
+## Read-only capture provenance; never participates in NPC utility or selection.
+var line_origin := "reply"
 
 func _init(sim_value: SeasonSimulation, saved: Dictionary = {}) -> void:
     sim = sim_value
@@ -70,6 +72,7 @@ func open(npc: String, initiator: String, motive := "", privacy := "open") -> bo
     if agenda=="probe_trust_map" and not private_enough():
         agenda = "get_acquainted" if met=="unmet" else "check_in"
         live.agenda = {"id":agenda,"goals":ConversationFlow.AGENDAS[agenda].map(func(g: String) -> Dictionary: return {"id":g,"done":false}),"started_tick":sim.tick}
+    line_origin="npc_opening" if initiator=="npc" else "reply"
     if motive=="practical" and not str(sim._live[me].get("request","")).is_empty():
         say("open_practical",{"need":str(sim._live[me].request)},"ask")
         expect("practical_request","")
@@ -92,6 +95,7 @@ func open(npc: String, initiator: String, motive := "", privacy := "open") -> bo
             say("greet_unmet", {}, "greet")
         else:
             say("open_check_in" if initiator == "npc" else "greet_known", {}, "greet")
+    line_origin="reply"
     return true
 
 ## The current selection payload (contract §1.3). Empty when no exchange.
@@ -153,7 +157,7 @@ func choose(key: String, subject := "") -> Dictionary:
     var act := str(option.get("act", ConversationMoves.ROWS.get(move, {}).get("act", "tell")))
     if option.category == "response": act = _response_act(move)
     live.player_ask_run = int(live.player_ask_run) + 1 if act == "ask" else 0
-    _history(live.player, label, move, chosen_subject)
+    _history(live.player, label, move, chosen_subject,act)
     if not chosen_subject.is_empty(): live.topic["subject"] = chosen_subject
     var row: Dictionary = ConversationMoves.ROWS.get(move, {})
     if row.get("once", false): ConversationMemory.mark_asked(state.memory, live.player, live.npc, move)
@@ -222,7 +226,7 @@ func say(family: String, slots: Dictionary, kind: String) -> void:
     for offset in options.size():
         text = ConversationSliceLines.render(str(options[(roll+offset)%options.size()]),all)
         if text not in used.slice(maxi(0,used.size()-2)): break
-    _history(live.npc,text,family,str(live.topic.get("subject","")))
+    _history(live.npc,text,family,str(live.topic.get("subject","")),kind)
     if text.contains("?"):
         var question_kind: String = ConversationSliceLines.QUESTIONS.get(family, "")
         if family=="react_ask_why" and npc_style()!="reserved": question_kind=""
@@ -288,9 +292,9 @@ func _when_where(record: Dictionary) -> String:
     var place: String = {"fire":"by the fire", "spring":"at the spring", "work":"while you were working", "shelter":"by the shelter"}.get(str(record.place), "")
     return (place + " " + when) if not place.is_empty() else when
 
-func _history(speaker: String, text: String, move: String, subject: String) -> void:
-    line_log.append({"speaker":speaker, "name":name_of(speaker), "text":text, "move":move, "exchange":int(state.live.id)})
-    state.live.history.append({"speaker":speaker, "name":name_of(speaker), "text":text, "move":move, "subject":subject, "day":sim.day(), "tick":sim.tick, "npc":speaker != state.live.player})
+func _history(speaker: String, text: String, move: String, subject: String, act := "") -> void:
+    line_log.append({"speaker":speaker, "name":name_of(speaker), "text":text, "move":move, "act":act,"origin":"player" if speaker==state.live.player else line_origin, "exchange":int(state.live.id)})
+    state.live.history.append({"speaker":speaker, "name":name_of(speaker), "text":text, "move":move, "act":act,"origin":"player" if speaker==state.live.player else line_origin, "subject":subject, "day":sim.day(), "tick":sim.tick, "npc":speaker != state.live.player})
 
 func _find(payload: Dictionary, key: String) -> Dictionary:
     var pools: Array = payload.primary.duplicate()

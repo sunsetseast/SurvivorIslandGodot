@@ -95,7 +95,7 @@ func _ready() -> void:
     current.add_theme_constant_override("line_separation",5)
     current.gui_input.connect(func(event: InputEvent) -> void:
         if event is InputEventScreenDrag:
-            current.get_v_scroll_bar().value -= event.relative.y
+            current.get_v_scroll_bar().value -= event.relative.y/root.scale.y
             current.accept_event())
     left.add_child(current)
     chosen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -122,7 +122,7 @@ func _ready() -> void:
     history.add_theme_color_override("default_color",_styles.PARCHMENT)
     history.gui_input.connect(func(event: InputEvent) -> void:
         if event is InputEventScreenDrag:
-            history.get_v_scroll_bar().value -= event.relative.y
+            history.get_v_scroll_bar().value -= event.relative.y/root.scale.y
             history.accept_event())
     column.add_child(history)
     var footer := HBoxContainer.new()
@@ -228,7 +228,17 @@ func refresh() -> void:
     speaker.text = session.slice.name_of(str(session.slice.state.live.npc)) if active else session.slice.name_of(session.lab.roles[session.selected])
     if line.is_empty() and not active: speaker.text="AT CAMP"
     var latest := str(line.get("text","Choose who you would like to talk with. Earlier conversations stay in your history when you return."))
-    if current.text!=latest: current.text=latest
+    if active:
+        var turn: PackedStringArray=[]
+        var live_rows: Array=session.slice.state.live.history
+        for index in range(live_rows.size()-1,-1,-1):
+            var row: Dictionary=live_rows[index]
+            if not row.npc or row.speaker!=selected_id:break
+            turn.insert(0,str(row.text))
+        if not turn.is_empty():latest="\n\n".join(turn)
+    if current.text!=latest:
+        current.text=latest
+        current.get_v_scroll_bar().value=0
     chosen.text = ""
     if active:
         for row: Dictionary in selection.history:
@@ -359,8 +369,12 @@ func _process(_delta: float) -> void:
     if _review:
         var selection := session.slice.selection() if session.slice.active() else {}
         var rect := scroll.get_global_rect()
-        var data := {"build_sha":ProjectSettings.get_setting("marooning_build/implementation_sha",""),"ruleset":10,"active":session.slice.active(),"demo":session.demo,"tick":session.lab.sim.tick,"busy":busy,"page":page.kind,"selection":selection,"roles":session.lab.roles,"controls":_controls(root),"bounds":[rect.position.x/root.scale.x,rect.position.y/root.scale.y,rect.size.x/root.scale.x,rect.size.y/root.scale.y],"history":session.history(),"gaps":session.slice.gaps,"save_namespace":ConversationSliceSave.SLOT,"cloud":false,"layout_overflow":column.get_combined_minimum_size().y>column.size.y+.5,"menu":scene_picker.menu_info() if not scene_picker.menu_info().is_empty() else person_picker.menu_info(),"state_hash":JSON.stringify(ConversationLab.canonical({"engine":session.lab.sim.snapshot(),"slice":session.slice.to_dict()}),"",true).sha256_text()}
+        var data := {"build_sha":ProjectSettings.get_setting("marooning_build/implementation_sha",""),"ruleset":10,"active":session.slice.active(),"demo":session.demo,"tick":session.lab.sim.tick,"busy":busy,"page":page.kind,"selection":selection,"roles":session.lab.roles,"controls":_controls(root),"bounds":[rect.position.x/root.scale.x,rect.position.y/root.scale.y,rect.size.x/root.scale.x,rect.size.y/root.scale.y],"history":session.history(),"dialogue":{"text":current.text,"bounds":_css_rect(current),"scroll":current.get_v_scroll_bar().value,"maximum":current.get_v_scroll_bar().max_value-current.get_v_scroll_bar().page},"history_scroll":{"value":history.get_v_scroll_bar().value,"maximum":history.get_v_scroll_bar().max_value-history.get_v_scroll_bar().page},"gaps":session.slice.gaps,"save_namespace":ConversationSliceSave.SLOT,"cloud":false,"layout_overflow":column.get_combined_minimum_size().y>column.size.y+.5,"menu":scene_picker.menu_info() if not scene_picker.menu_info().is_empty() else person_picker.menu_info(),"state_hash":JSON.stringify(ConversationLab.canonical({"engine":session.lab.sim.snapshot(),"slice":session.slice.to_dict()}),"",true).sha256_text()}
         JavaScriptBridge.get_interface("window").conversationM2=JSON.stringify(data)
+
+func _css_rect(control: Control) -> Array:
+    var rect:=control.get_global_rect()
+    return [rect.position.x/root.scale.x,rect.position.y/root.scale.y,rect.size.x/root.scale.x,rect.size.y/root.scale.y]
 
 func _controls(node: Node) -> Dictionary:
     var result := {}

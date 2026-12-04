@@ -125,7 +125,7 @@ with sync_playwright() as automation:
    tap('tomorrow');page.wait_for_function('!JSON.parse(window.conversationM2).busy')
   return_to_partner(True)
   assert state()['tick']>=128 and state()['history'][-1]['move']=='callback_disclosure'
-  transcripts['C_elapsed_memory']=state()['history'];results['C_callback_tick']=state()['tick'];capture('memory-callback-956x440')
+  results['C_callback_tick']=state()['tick'];capture('memory-callback-956x440');choice('personal_hard');transcripts['C_elapsed_memory']=state()['history']
   styles={}
   for role in ('partner','third','fourth'):
    scene(5);people(role);begin();choice('strategy_probe_early')
@@ -137,14 +137,20 @@ with sync_playwright() as automation:
   for width,height in ((956,440),(812,375)):
    page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(250)
    scene(4);begin();choice('get_to_know')
-   assert not state()['layout_overflow'];capture(f'play-{width}x{height}')
+   assert not state()['layout_overflow']
+   assert state()['history'][-2]['text'] in state()['dialogue']['text'],'NPC answer hidden by follow-up question'
+   bounds=state()['dialogue']['bounds'];before=state()['state_hash']
+   assert state()['dialogue']['maximum']>0,'long NPC turn did not exercise scrolling'
+   swipe(bounds[0]+bounds[2]*.5,bounds[1]+bounds[3]*.85,bounds[1]+bounds[3]*.2)
+   assert state()['dialogue']['scroll']>0 and state()['state_hash']==before,'dialogue touch scroll failed or changed state'
+   capture(f'play-{width}x{height}')
    tap('topics');bounds=state()['bounds'];before=state()['state_hash']
    swipe(bounds[0]+bounds[2]*.5,bounds[1]+bounds[3]*.85,bounds[1]+bounds[3]*.2)
    assert state()['state_hash']==before,'response swipe selected a move'
    tap('back');tap('history');page.wait_for_timeout(300)
    previous=page.screenshot();swipe(width*.5,height*.7,height*.3);page.wait_for_timeout(300)
-   settled=page.screenshot();page.wait_for_timeout(350)
-   assert page.screenshot()==settled,'history position changed while reviewing'
+   settled=state()['history_scroll']['value'];page.wait_for_timeout(350)
+   assert state()['history_scroll']['value']==settled,'history position changed while reviewing'
    capture(f'history-{width}x{height}');assert state()['controls']['history']['label']=='Back';tap('history');assert not state()['gaps']
   page.set_viewport_size({'width':956,'height':360});page.wait_for_timeout(250);assert not state()['layout_overflow'];results['chrome_resize_956x360']=True
   assert original==page.evaluate("JSON.stringify(Object.fromEntries(Object.entries(localStorage).filter(([k])=>!k.startsWith('survivor-conversation-m2')).sort()))")

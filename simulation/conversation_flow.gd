@@ -140,7 +140,7 @@ static func npc_turn(slice: ConversationSlice, move: String, subject: String, op
         "personal_steady", "personal_hard":
             slice.say("personal_support",{},"react")
         "get_to_know":
-            _share_self(slice)
+            _share_self(slice,true)
         "ask_camp", "offer_help":
             var needs := slice.sim._public_needs(live.player)
             slice.say("camp_needs" if not needs.is_empty() else "camp_ready",{"need":str(needs[0]) if not needs.is_empty() else ""},"share")
@@ -180,6 +180,12 @@ static func npc_turn(slice: ConversationSlice, move: String, subject: String, op
     return ""
 
 static func _agenda_move(slice: ConversationSlice) -> void:
+    var previous:=slice.line_origin
+    slice.line_origin="initiative"
+    _run_agenda_move(slice)
+    slice.line_origin=previous
+
+static func _run_agenda_move(slice: ConversationSlice) -> void:
     var live: Dictionary = slice.state.live
     var goal := next_goal(live)
     match goal:
@@ -211,13 +217,20 @@ static func _agenda_move(slice: ConversationSlice) -> void:
                 slice.expect("preclose", "")
 
 ## A stable synthetic background, not a different invented biography each turn.
-static func _share_self(slice: ConversationSlice) -> void:
+static func _share_self(slice: ConversationSlice, requested := false) -> void:
     var live: Dictionary = slice.state.live
     if not slice.own_record("disclosure_personal","told").is_empty():
-        slice.say("known_story",{},"share")
+        mark(live,"share_self")
+        if requested:slice.say("known_story",{},"share")
+        else:_agenda_move(slice)
         return
     if slice.npc_style()=="reserved" and int(slice.sim.social_state.owners[live.npc].edges[live.player].scores[1])<=550:
-        slice.say("private_story_later",{},"react")
+        if requested:slice.say("private_story_later",{},"react")
+        else:
+            # A reserved NPC can redirect its own agenda to observable camp
+            # needs; it must not refuse a personal question nobody asked.
+            var needs:=slice.sim._public_needs(live.npc)
+            slice.say("camp_needs" if not needs.is_empty() else "camp_ready",{"need":str(needs[0]) if not needs.is_empty() else ""},"redirect")
         mark(live,"share_self")
         return
     var stories := ["I wanted to prove I could handle something this far outside my comfort zone", "my family kept telling me I could do this, and I want to show them they were right", "I spend most of my time looking after other people; this is something I chose for myself"]

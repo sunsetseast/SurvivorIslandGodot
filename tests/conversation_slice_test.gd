@@ -89,13 +89,17 @@ func _run() -> void:
         c.later(8);back=c.begin(true)
     check(back.ok and c.lab.sim.tick>=128 and c.slice.state.live.history[0].move=="callback_disclosure","Demo C personal memory influences later actual interaction")
     check(c.slice.state.live.expectations.any(func(e:Dictionary)->bool:return e.kind=="personal_check"),"C callback question has relevant personal responses")
+    check(c.choose("personal_hard").ok and c.history().back().npc,"C callback has an actual meaningful player answer and NPC reply")
     close(c)
     var responses: Array=[]
     for role: String in ["partner","third","fourth"]:
         var d:=ConversationSliceSession.new();d.start("D");d.approach(role);check(d.begin().ok,"D open "+role)
         check(d.choose("strategy_probe_early").ok,"T17 genuine early strategy "+role)
+        if role=="partner":check(not d.history().any(func(h:Dictionary)->bool:return h.move=="private_story_later"),"D reserved NPC does not refuse an unasked personal question")
         responses.append(d.slice.state.live.history.filter(func(h:Dictionary)->bool:return h.npc).map(func(h:Dictionary)->String:return h.move))
         check(d.slice.gaps.is_empty(),"T14/D no unanswered NPC question "+role)
+        if role=="partner":
+            check(d.choose("get_to_know").ok and d.history().any(func(h:Dictionary)->bool:return h.move=="private_story_later"),"D reserved NPC can still decline an explicitly requested personal disclosure")
         close(d)
     check(not equal(responses[0],responses[1]) and not equal(responses[1],responses[2]),"T15 personalities differ in substantive response, not just wording")
     var other_inviter:=ConversationSliceSession.new();other_inviter.start("C");other_inviter.approach("third")
