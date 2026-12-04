@@ -92,6 +92,7 @@ func open(npc: String, initiator: String, motive := "", privacy := "open") -> bo
             say("callback_disclosure", {"when":ConversationSliceLines.when_phrase(int(disclosure.day), sim.day())}, "callback")
             remember(npc, "callback_used", me, 2, {"pred":"recalled", "args":[int(disclosure.id)]})
             ConversationFlow.mark(live, "callback")
+            _personal_callback_affinity(npc, me, int(disclosure.id))
         elif not intro.is_empty() and _prior_exchanges()==1:
             say("recall_prior_meeting", {"when":_when_where(intro)}, "callback")
             remember(npc, "callback_used", me, 2, {"pred":"recalled", "args":[int(intro.id)]})
@@ -252,6 +253,16 @@ func edge(owner: String, subject: String, delta: Array) -> void:
     var topic: String = {"introduce_self":"get_to_know","share_why_here":"get_to_know","answer_trust":"read_person:trust","trust_listener":"read_person:trust","trust_you":"read_person:trust"}.get(move,move)
     if not ConversationCatalog.INTENTS.has(topic): topic="check_in"
     sim._remember(owner, subject, 5, sim._talk_key("slice:%d" % int(state.seq)), sim.tick, sim.day(), sim.roster[owner].location, "participant", 0, "", 0, topic, 0, delta)
+
+## M3 (contract §5, O2): remembering a personal disclosure may warm liking
+## once, for an owner whose own attributes value personal bonds. Affinity
+## only; never trust. Guarded so reconnecting or reloading cannot repeat it.
+func _personal_callback_affinity(owner: String, about: String, record: int) -> void:
+    var traits: Dictionary = sim.roster[owner].get("attributes", {})
+    if int(traits.get("connections", 5)) + int(traits.get("likeability", 5)) < 14: return
+    if ConversationMemory.settled(state.memory, owner, about, "callback_affinity", str(record)): return
+    ConversationMemory.settle(state.memory, owner, about, "callback_affinity", str(record))
+    edge(owner, about, [3, 0, 0, 0])
 
 func introduced(a: String, b: String) -> bool:
     return ConversationMemory.count(state.memory, a, "intro", b) > 0

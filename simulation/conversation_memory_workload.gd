@@ -8,7 +8,7 @@ const PER_DAY := {"chatter":12, "pairing":4, "opinion":2}
 
 ## Fills `memory` for `owners` and returns measurements plus the ids of the
 ## Day-1 significant rows each owner must still retrieve on the last day.
-static func run(memory: Dictionary, owners: Array, days := 39, seed := 5) -> Dictionary:
+static func run(memory: Dictionary, owners: Array, days := 39, seed := 5, first := 1) -> Dictionary:
     var rng := RandomNumberGenerator.new()
     rng.seed = seed
     var early := {}
@@ -16,7 +16,7 @@ static func run(memory: Dictionary, owners: Array, days := 39, seed := 5) -> Dic
     var write_usec := 0
     var compact_usec := 0
     var start := Time.get_ticks_usec()
-    for day in range(1, days + 1):
+    for day in range(first, days + 1):
         for owner: String in owners:
             var others: Array = owners.filter(func(o: String) -> bool: return o != owner)
             var t0 := Time.get_ticks_usec()
@@ -28,9 +28,9 @@ static func run(memory: Dictionary, owners: Array, days := 39, seed := 5) -> Dic
                 ConversationMemory.remember(memory, owner, {"kind":"observation", "channel":"firsthand", "counterparty":a, "subject":b, "witnesses":[a, b], "place":["well", "beach", "shelter", "forest"][rng.randi() % 4], "day":day, "tick":day * 1440 + 100 + i, "sig":2, "source":"synthetic", "prop":{"pred":"seen_together", "args":[a, b]}})
             for i in PER_DAY.opinion:
                 ConversationMemory.remember(memory, owner, {"kind":"opinion", "channel":"told", "chain":[others[i]], "counterparty":others[i], "subject":others[(i + day) % others.size()], "day":day, "tick":day * 1440 + 200 + i, "sig":3, "source":"synthetic", "prop":{"pred":"assessment", "args":[rng.randi() % 3]}})
-            if day == 1 or rng.randf() < 0.3:
+            if day == first or rng.randf() < 0.3:
                 var id := ConversationMemory.remember(memory, owner, {"kind":"commitment", "class":"commitment", "channel":"told", "counterparty":others[day % others.size()], "day":day, "tick":day * 1440 + 300, "sig":4, "source":"synthetic", "prop":{"pred":"vote_with", "args":[owner]}})
-                if day == 1: early[owner] = {"commitment":id, "partner":others[day % others.size()]}
+                if day == first: early[owner] = {"commitment":id, "partner":others[day % others.size()]}
             if rng.randf() < 0.3:
                 ConversationMemory.remember(memory, owner, {"kind":"disclosure_personal", "class":"disclosure_personal", "channel":"told", "counterparty":others[(day * 3) % others.size()], "day":day, "tick":day * 1440 + 400, "sig":4, "source":"synthetic", "prop":{"pred":"family", "args":[]}})
             if day % 3 == 0:

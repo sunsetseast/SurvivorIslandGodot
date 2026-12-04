@@ -287,6 +287,7 @@ func refresh() -> void:
                 refresh(),"private_begin")
             button(options,"Spend a little time at camp",_later.bind(64),"later")
             button(options,"Return tomorrow",_later.bind(2880),"tomorrow")
+            button(options,"Come back next week",_later.bind(2880*7),"week")
         return
     match str(page.kind):
         "home":
