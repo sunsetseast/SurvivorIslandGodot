@@ -117,7 +117,7 @@ static func _response_row(move: String) -> Dictionary:
     for list: Array in ConversationMoves.RESPONSES.values():
         for response: Dictionary in list:
             if response.key == move: return response
-    return {}
+    return ConversationMoves.ROWS.get(move,{})
 
 ## The current selection payload (contract §1.3). Empty when no exchange.
 func selection() -> Dictionary:
@@ -155,7 +155,7 @@ func choose(key: String, subject := "") -> Dictionary:
     if chosen_subject.is_empty() and option.has("picker"):
         return {"ok":false,"reason":"need_subject"}
     if chosen_subject != str(option.subject) and option.has("picker"):
-        var row: Dictionary = ConversationMoves.ROWS.get(str(option.move),{})
+        var row: Dictionary = _response_row(move) if option.category=="response" else ConversationMoves.ROWS.get(move,{})
         if row.is_empty():
             for list: Array in ConversationMoves.RESPONSES.values():
                 for response: Dictionary in list:
@@ -165,7 +165,7 @@ func choose(key: String, subject := "") -> Dictionary:
         label = ConversationSliceLines.render(str(labels[variant]),{"subject":name_of(chosen_subject),"player":name_of(live.player)})
     # M4: a menu label may describe intent ("Bluff: ..."); the player speaks
     # only the in-world line, identical to the sincere answer.
-    var spoken_row := _response_row(move)
+    var spoken_row: Dictionary = _response_row(move) if option.category=="response" else ConversationMoves.ROWS.get(move,{})
     if spoken_row.has("spoken"):
         var spoken: Array = spoken_row.spoken
         var pick := SocialExchange.roll(str(sim.rng.seed),"%s:%s:%d:label:%s" % [live.player,live.npc,int(live.id),key]) % spoken.size()
@@ -264,9 +264,12 @@ func say(family: String, slots: Dictionary, kind: String) -> void:
 func remember(owner: String, kind: String, counterparty: String, sig: int, prop: Dictionary, channel := "firsthand", subject := "") -> int:
     var live: Dictionary = state.live
     var place := str(sim.camps[sim.roster[owner].location].people[owner].get("activity", ""))
-    return ConversationMemory.remember(state.memory, owner, {"kind":kind, "subject":subject, "counterparty":counterparty if not counterparty.is_empty() else (live.player if owner == live.npc else live.npc),
+    var id:=ConversationMemory.remember(state.memory, owner, {"kind":kind, "subject":subject, "counterparty":counterparty if not counterparty.is_empty() else (live.player if owner == live.npc else live.npc),
         "day":sim.day(), "tick":sim.tick, "place":place, "channel":channel, "source":live.npc if channel == "told" and owner == live.player else live.player if channel == "told" else "",
-        "prop":prop, "sig":sig, "text_ref":"x%d" % int(live.id)})
+        "prop":prop, "confidence":clampi(int(sim.social_state.owners[owner].edges[counterparty].scores[1]),100,900) if channel=="told" and sim.social_state.owners[owner].edges.has(counterparty) else 1000,
+        "confidential":bool(live.get("confidential",false)), "sig":sig, "text_ref":"x%d" % int(live.id)})
+    ConversationObjectives.assess_source(state.memory,owner,id,sim.day())
+    return id
 
 ## Relationship change through the real engine (SocialState participant memory).
 func edge(owner: String, subject: String, delta: Array) -> void:
@@ -316,12 +319,27 @@ func own_record(kind: String, channel := "") -> Dictionary:
 ## the player becomes an ordinary seek intention, an NPC recipient a real
 ## NPC-to-NPC exchange when both are available and in sight.
 func objective_boundary(npc: String) -> Dictionary:
+    observe_owned_sightings(npc)
     if active() and npc in [str(state.live.get("npc", "")), str(state.live.get("player", ""))]: return {}
+    if not SocialInitiative.available(sim,npc) or sim.tick-SocialInitiative.last_initiation(sim,npc)<SocialInitiative.spacing(sim,npc):return {}
     var row := ConversationObjectives.evaluate(state, sim, npc)
-    if row.is_empty(): return {}
+    if row.is_empty() or SocialInitiative.suppressed(sim,npc,str(row.recipient),str(row.motive),"obj:%d"%int(row.id)): return {}
     if str(row.recipient) == player(): return ConversationObjectives.intention(state, sim, row)
     if sim.roster[row.recipient].controller == "ai": npc_exchange(npc, str(row.recipient), row)
     return {}
+
+## Import only this owner's actual visibility-validated engine sightings.
+## The saved cursor makes ingestion once-only across reload; the original
+## engine record and its provenance remain unchanged.
+func observe_owned_sightings(owner: String) -> void:
+    if not state.has("sighting_cursors"):state["sighting_cursors"]={}
+    var cursor:=int(state.sighting_cursors.get(owner,0))
+    var next:=cursor
+    for seen: Dictionary in sim.social_exchange.sightings.get(owner,[]):
+        next=maxi(next,int(seen.id))
+        if int(seen.id)<=cursor:continue
+        ConversationMemory.remember(state.memory,owner,{"kind":"observation","class":"observation","channel":"firsthand","counterparty":str(seen.a),"subject":str(seen.b),"witnesses":[str(seen.a),str(seen.b)],"place":"camp","day":int(seen.day),"tick":int(seen.tick),"sig":int(seen.sig),"prop":{"pred":"seen_together","args":[str(seen.a),str(seen.b)],"engine_sighting":int(seen.id)}})
+    state.sighting_cursors[owner]=next
 
 ## Host-side truth record (sincere/withheld/false). Never in memory,
 ## selection, evidence or Play Mode; used only for verification.
@@ -360,9 +378,51 @@ func npc_exchange(a: String, b: String, row: Dictionary) -> Dictionary:
     var result := {"ok":true, "shared":0}
     state.seq = int(state.seq) + 1
     var exchange := int(state.seq)
+    if row.type in ["form_relationship","learn_unfamiliar"]:
+        _npc_line(a,"npc_intro" if row.type=="learn_unfamiliar" else "npc_bond",{"npc":name_of(a)},exchange)
+        _npc_line(b,"npc_bond_reply",{},exchange)
+        for pair: Array in [[a,b],[b,a]]:
+            ConversationMemory.remember(state.memory,pair[0],{"kind":"shared_experience","class":"bond","channel":"firsthand","counterparty":pair[1],"day":sim.day(),"tick":sim.tick,"sig":3,"prop":{"pred":"talked_at_camp","args":[a,b]}})
+            sim._remember(pair[0],pair[1],5,sim._talk_key("m4-bond:%d"%exchange),sim.tick,sim.day(),sim.roster[a].location,"participant",0,"",0,"get_to_know",0,[2,0,0,4])
+        SocialInitiative.note(sim,a,b,str(row.motive),"exchange","obj:%d"%int(row.id))
+        sim._bystanders(a,b,{"privacy":"open","seen":{}})
+        ConversationObjectives.set_status(state,sim,row,"resolved","npc_exchange")
+        state.receipts[key]=result
+        return result
+    if row.type in ["learn_trust","verify_claims","investigate"]:
+        var target: String=""
+        if row.type=="verify_claims" and not seen.is_empty():target=str(seen.prop.args[1])
+        if target.is_empty():
+            var best:=550
+            for id: String in sim.roster:
+                if id in [a,b] or sim.roster[id].tribe!=sim.roster[b].tribe or sim.roster[id].status!="active":continue
+                var trust:=int(sim.social_state.owners[b].edges[id].scores[1])
+                if trust>best:best=trust;target=id
+        # Strategy is private only when the real audience is empty.
+        if not sim._audience(a,b).is_empty():
+            _npc_line(a,"npc_bond",{},exchange)
+            _npc_line(b,"npc_bond_reply",{},exchange)
+            ConversationObjectives.set_status(state,sim,row,"reconsidered","audience_present")
+        else:
+            _npc_line(a,"npc_trust_question",{},exchange)
+            var stance:=ConversationFlow.npc_stance(sim,b,target) if not target.is_empty() else "withheld"
+            if stance!="sincere" or target.is_empty():
+                _npc_line(b,"npc_trust_guarded",{},exchange)
+                ConversationObjectives.set_status(state,sim,row,"reconsidered","answer_withheld")
+            else:
+                _npc_line(b,"npc_trust_answer",{"subject":name_of(target)},exchange)
+                var heard:=ConversationMemory.remember(state.memory,a,{"kind":"opinion","channel":"told","source":b,"chain":[b],"counterparty":b,"subject":target,"day":sim.day(),"tick":sim.tick,"sig":3,"confidence":clampi(int(sim.social_state.owners[a].edges[b].scores[1]),100,600),"prop":{"pred":"says_trusts","args":[b,target]}})
+                ConversationMemory.remember(state.memory,b,{"kind":"opinion","channel":"own_statement","counterparty":a,"subject":target,"day":sim.day(),"tick":sim.tick,"sig":3,"prop":{"pred":"said_trusts","args":[b,target]}})
+                ConversationObjectives.assess_source(state.memory,a,heard,sim.day())
+                ConversationObjectives.interpret(state.memory,a,heard,sim.day())
+                result.shared=heard
+                ConversationObjectives.set_status(state,sim,row,"resolved","heard_opinion")
+        SocialInitiative.note(sim,a,b,str(row.motive),"exchange","obj:%d"%int(row.id))
+        state.receipts[key]=result
+        return result
     var place := str(seen.get("place", "")) if not str(seen.get("place", "")).is_empty() else "camp"
     var p := ConversationObjectives.profile(sim, a)
-    if seen.is_empty() or int(p.guard) >= 6 and int(p.candor) < 0:
+    if seen.is_empty() or bool(seen.get("confidential",false)) or int(p.guard) >= 6 and int(p.candor) < 0:
         _npc_line(a, "npc_withhold_seen", {}, exchange)
         host_truth({"speaker":a, "listener":b, "pred":"seen_together", "about":str(seen.get("subject", "")), "stance":"withheld"})
     else:
@@ -375,10 +435,13 @@ func npc_exchange(a: String, b: String, row: Dictionary) -> Dictionary:
         var trust := int(sim.social_state.owners[b].edges[a].scores[1])
         var heard := ConversationMemory.remember(state.memory, b, {"kind":"observation", "class":"observation", "channel":"told", "source":a, "chain":[a], "counterparty":x, "subject":y,
             "witnesses":[x, y], "day":sim.day(), "tick":sim.tick, "place":place, "sig":3, "confidence":clampi(trust, 100, 600), "text_ref":"n%d" % exchange, "prop":{"pred":"seen_together", "args":[x, y]}})
+        ConversationObjectives.assess_source(state.memory,b,heard,sim.day())
         if x != b: sim._claim(b, a, x, "seen_talking", "npc:%d" % exchange, 0, y if y != b else "", clampi(trust, 0, 1000))
         sim._remember(b, a, 5, sim._talk_key("slice-npc:%d" % exchange), sim.tick, sim.day(), sim.roster[b].location, "participant", 0, "", 0, "share_observation", 0, [1, 0, 0, 3])
         host_truth({"speaker":a, "listener":b, "pred":"seen_together", "about":y, "stance":"sincere"})
         result.shared = heard
+    SocialInitiative.note(sim,a,b,str(row.motive),"exchange","obj:%d"%int(row.id))
+    sim._bystanders(a,b,{"privacy":"open","seen":{}})
     ConversationObjectives.set_status(state, sim, row, "resolved", "npc_exchange")
     ConversationObjectives.evaluate(state, sim, b)
     state.receipts[key] = result
@@ -442,6 +505,7 @@ func _resolve_expectation(move: String) -> void:
     var expectation := open_expectation()
     if expectation.is_empty(): return
     var status := "superseded"
+    if expectation.kind=="choose_topic" and move in ConversationMoves.ROWS:status="answered"
     for row: Dictionary in ConversationMoves.RESPONSES.get(str(expectation.kind), []) + ConversationMoves.FREE:
         if row.key == move: status = str(row.status)
     expectation.status = status
@@ -453,6 +517,15 @@ func _effects(move: String, subject: String, option: Dictionary) -> void:
     var p: String = live.player
     var n: String = live.npc
     match move:
+        "opinion_changed","correct_record":
+            var refs: Array=live.get("evidence",[]).duplicate()
+            remember(n,"opinion",p,4,{"pred":"explains_changed_view" if move=="opinion_changed" else "corrects_earlier_statement","args":[p,str(live.topic.get("subject",""))],"support":refs},"told",str(live.topic.get("subject","")))
+        "stir_conflict":
+            var claim:=remember(n,"opinion",p,3,{"pred":"says_distrusts","args":[subject,n],"basis":"speaker_suggestion"},"told",subject)
+            host_truth({"speaker":p,"listener":n,"pred":"says_distrusts","about":subject,"stance":"false","intention":"stir_conflict"})
+            ConversationObjectives.interpret(state.memory,n,claim,sim.day())
+        "request_confidentiality":
+            live["confidential"]=private_enough() and (int(ConversationObjectives.profile(sim,n).guard)<5 or int(sim.social_state.owners[n].edges[p].scores[1])>=600)
         "answer_trust":
             var said := remember(n, "opinion", p, 3, {"pred":"says_trusts", "args":[p, subject], "degree":"medium"}, "told", subject)
             remember(p, "opinion", n, 2, {"pred":"said_trusts", "args":[p, subject]}, "own_statement", subject)

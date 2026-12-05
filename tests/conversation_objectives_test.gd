@@ -27,6 +27,8 @@ func _objectives() -> void:
     var reserved: String = s.lab.roles.partner
     var warm: String = s.lab.roles.fourth
     var third: String = s.lab.roles.third
+    sim.gameplay_styles[reserved]="Shadow Strategist"
+    sim.gameplay_styles[warm]="Social Genius"
     # I1: identical evidence, different profiles -> different rankings.
     seen(s, reserved, me, third)
     seen(s, warm, me, third)
@@ -65,6 +67,10 @@ func _objectives() -> void:
     var notes: Array = ConversationObjectives.rows(s.slice.state, warm).map(func(r: Dictionary) -> String: return str(r.note))
     check(notes.has("stale") or live_before == 0 and ConversationObjectives.open_rows(s.slice.state, warm).size() <= ConversationObjectives.MAX_OPEN, "dawn reconsideration abandons stale objectives")
     # I14: objectives survive save/reload exactly.
+    var entries:=s.catalog.all()
+    for entry: Dictionary in entries:entry.style=sim.gameplay_styles[str(entry.id)]
+    s.catalog=ConversationSliceSession.fixture_catalog(entries)
+    sim.configuration.catalog=SurvivorSeasonConfiguration.fingerprint(s.catalog)
     var decoded := ConversationSliceSave.decode(ConversationSliceSave.encode(s))
     check(decoded.ok and JSON.stringify(decoded.session.slice.state.objectives) == JSON.stringify(s.slice.state.objectives), "I14 objectives continue exactly after reload")
     if decoded.ok: decoded.session.close()
@@ -134,7 +140,13 @@ func _semantic_and_deception() -> void:
     d.close()
     var e := ConversationSliceSession.new()
     e.start("B5")
-    check(ConversationFlow.npc_stance(e.lab.sim, e.lab.roles.partner, e.lab.roles.third) == "false", "I7 a deceptive, guarded profile protecting an ally misrepresents (motivated, deterministic)")
+    e.lab.sim.roster[e.lab.roles.partner].attributes.risk=8
+    e.lab.sim.roster[e.lab.roles.partner].attributes.bigmove=8
+    var lies:=0
+    for day in 30:
+        e.lab.sim.rng.seed=day+1
+        if ConversationFlow.npc_stance(e.lab.sim,e.lab.roles.partner,e.lab.roles.third)=="false":lies+=1
+    check(lies>0 and lies<15,"I7 motivated early deception remains possible but not a default (%d/30 contexts)"%lies)
     e.close()
     print("TRANSCRIPT B5: ", JSON.stringify(r.transcript.map(func(l: Dictionary) -> String: return "%s: %s" % [l.name, l.text])))
 
@@ -146,6 +158,8 @@ func _npc_to_npc() -> void:
     var a: String = s.lab.roles.fourth
     var b: String = s.lab.roles.third
     var partner: String = s.lab.roles.partner
+    sim.gameplay_styles[a]="Lethal Charmer"
+    sim.gameplay_styles[b]="Shadow Strategist"
     sim.gathering_state.positions[b] = sim.gathering_state.positions[a].duplicate()
     sim.social_state.owners[a].edges[b].scores[1] = 620
     var obs := seen(s, a, me, partner)
@@ -180,7 +194,7 @@ func _npc_to_npc() -> void:
                 print("TRANSCRIPT relay: ", said)
                 var named := ConversationMemory.recall(s.slice.state.memory, me, {"kinds":["observation"]}, sim.day()).any(func(m: Dictionary) -> bool: return m.prop.get("pred", "") == "watched_by")
                 var low_guard := int(ConversationObjectives.profile(sim, b).guard) <= 1
-                check((said.contains("Someone mentioned") and not said.contains(s.slice.name_of(a)) and not named and not low_guard) or (low_guard and said.contains(s.slice.name_of(a)) and named), "O2 source named only by a careless relayer, and then the player learns who was watching: " + said)
+                check((said.contains("Someone mentioned") and not said.contains(s.slice.name_of(a)) and not named), "O2 source named only by a careless relayer, and then the player learns who was watching: " + said)
                 var heard_conf := int(s.slice.state.memory._index[b].rows[int(res.shared)].confidence)
                 check(heard_conf <= 600, "O7 a told observation stays below firsthand confidence (%d)" % heard_conf)
     print("TRANSCRIPT npc: ", JSON.stringify(s.slice.line_log.map(func(l: Dictionary) -> String: return "%s: %s" % [l.name, l.text])))

@@ -34,3 +34,11 @@ outstanding. Publication/CI evidence belongs in VALIDATION, not an inferred pass
 M2 is developed separately on `phase5e1-m2` from `82fb50b`, targeting this
 M1 branch. See [M2_VALIDATION.md](M2_VALIDATION.md) for the owner-corrected
 acceptance slice and evidence. This does not replace the M1 baseline or release.
+
+## M4 continuation
+
+Draft PR #32 continues the approved M3 candidate without merging. The M4 owner
+corrections, controlled deck-traffic investigation and targeted evidence are in
+[M4_VALIDATION.md](M4_VALIDATION.md). Existing M1–M3 publication and baseline
+records remain historical evidence; M4 requires its own exact-head CI and
+exported/private-host verification.

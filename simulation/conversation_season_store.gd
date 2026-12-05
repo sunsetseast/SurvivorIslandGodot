@@ -9,7 +9,7 @@ extends RefCounted
 ## verified alternatives, and only an explicit recover() loads one.
 ## On Godot Web, user:// is persisted in IndexedDB (IDBFS), so the same code
 ## path serves Web and native (see docs/phase5e1/M3_PERSISTENCE.md).
-const ROOT := "user://conversation-m3"
+const ROOT := "user://conversation-m4"
 const MANIFEST := "manifest.json"
 const EXPORT_FORMAT := "survivor-conversation-m3-export"
 

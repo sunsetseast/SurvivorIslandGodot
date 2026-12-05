@@ -11,11 +11,12 @@ var last: Dictionary = {}
 var transcript: Array = []
 var catalog: SurvivorContestantCatalog
 
-func start(which := "A") -> void:
+func start(which := "A", seed_value := -1) -> void:
     close()
     demo = which
     var definition := ConversationSliceDemos.find("M2."+which)
     if definition.is_empty(): definition = ConversationSliceDemos.find("M2.B1")
+    if seed_value>=0:definition.seed=seed_value
     definition["steps"] = []
     definition.setup = definition.setup.filter(func(step: Dictionary) -> bool: return step.op!="memory")
     lab = ConversationLab.new()
@@ -23,6 +24,10 @@ func start(which := "A") -> void:
     var entries := ConversationLabFixture.entries()
     for row: Dictionary in entries:
         var actor: Dictionary = lab.sim.roster[str(int(row.id))]
+        if which=="E":
+            var styles: Array=ConversationObjectives.OBJECTIVE_BIAS.keys()
+            row.style=styles[(int(row.id)-1)%styles.size()]
+        lab.sim.gameplay_styles[str(row.id)]=row.style
         row.name = actor.name
         row.attributes = actor.attributes.duplicate(true)
         for group: String in row.totals:
@@ -143,7 +148,7 @@ func history() -> Array:
     return rows
 
 static func fixture_catalog(entries: Array) -> SurvivorContestantCatalog:
-    var directory := "user://conversation-m2"
+    var directory := "user://conversation-m4"
     DirAccess.make_dir_recursive_absolute(directory)
     var path := directory+"/fixture-catalog.json"
     var file := FileAccess.open(path,FileAccess.WRITE)

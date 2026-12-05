@@ -13,13 +13,22 @@ const TYPES := {
     "learn_unfamiliar":{"motive":"get_acquainted", "agenda":"get_acquainted", "base":300},
     "form_relationship":{"motive":"bond", "agenda":"check_in", "base":280},
     "learn_trust":{"motive":"bond", "agenda":"probe_trust_map", "base":300},
-    "investigate":{"motive":"bond", "agenda":"verify_observation", "base":380},
-    "verify_claims":{"motive":"bond", "agenda":"verify_observation", "base":380},
+    "investigate":{"motive":"bond", "agenda":"verify_observation", "base":280},
+    "verify_claims":{"motive":"bond", "agenda":"verify_observation", "base":280},
     "share_information":{"motive":"share_news", "agenda":"check_in", "base":380},
 }
 ## Verbatim catalog style strings (directive §4); tendencies, not scripts.
 const STYLE_BIAS := {"Power Player":{"info":3, "risk":3}, "Social Genius":{"social":4}, "Shadow Strategist":{"info":4, "guard":3},
     "Competitive":{"risk":2}, "Wildcard":{"risk":4}, "Lethal Charmer":{"social":3, "guard":2, "candor":-3}}
+
+# Objective preferences express competitive style, not access restrictions.
+const OBJECTIVE_BIAS := {
+    "Social Genius":{"form_relationship":140,"learn_unfamiliar":90,"investigate":-60},
+    "Shadow Strategist":{"investigate":90,"verify_claims":80,"learn_trust":65,"share_information":-35},
+    "Power Player":{"learn_trust":90,"share_information":70,"form_relationship":25},
+    "Competitive":{"form_relationship":55,"share_information":35,"investigate":-40},
+    "Wildcard":{"learn_unfamiliar":70,"share_information":70,"investigate":30},
+    "Lethal Charmer":{"form_relationship":110,"share_information":100,"investigate":-45}}
 
 static func initial() -> Dictionary: return {"seq":0, "rows":{}, "seen_day":{}}
 
@@ -34,7 +43,7 @@ static func profile(sim: SeasonSimulation, id: String) -> Dictionary:
     var p := {"info":a.call("interrogation") + a.call("awareness") + a.call("paratend") - 15, "social":a.call("connections") + a.call("likeability") + a.call("alliances") - 15,
         "candor":a.call("honesty") * 2 - a.call("deception") - a.call("paratend") / 2 - 7, "guard":a.call("paratend") + a.call("deception") - a.call("connections") - 5,
         "risk":a.call("risk") + a.call("bigmove") - a.call("paratend") - 5}
-    var bias: Dictionary = STYLE_BIAS.get(str(sim.roster[id].get("style", "")), {})
+    var bias: Dictionary = STYLE_BIAS.get(str(sim.gameplay_styles.get(id,"")), {})
     for k: String in bias: p[k] = int(p[k]) + int(bias[k])
     return p
 
@@ -75,10 +84,12 @@ static func candidates(state: Dictionary, sim: SeasonSimulation, owner: String) 
         if int(e[0]) >= 500:
             result.append(_cand("form_relationship", owner, other, int(p.social) * 12 - int(p.guard) * 5, []))
         # Evidence-driven objectives (owned recall only; guaranteed lane first).
-        for row: Dictionary in ConversationMemory.recall(memory, owner, {"partner":other, "kinds":["observation"]}, today):
+        for row: Dictionary in ConversationMemory.recall(memory, owner, {"partner":other, "kinds":["observation","opinion"]}, today):
             if today - int(row.day) > 5: continue
+            if row.prop.get("pred","") not in ["seen_together","says_trusts","says_distrusts"] or row.channel not in ["firsthand","told"]:continue
             if row.counterparty == other or row.subject == other:
-                result.append(_cand("investigate", owner, other, int(p.info) * 12 + int(row.sig) * 10 + 30, [int(row.id)]))
+                var caution:=40 if source_interest(memory,owner,int(row.id)) else 0
+                result.append(_cand("investigate", owner, other, int(p.info) * 12 + int(row.sig) * 10 + 30+caution, [int(row.id)]))
                 break
         if int(e[1]) >= 560:
             for row: Dictionary in ConversationMemory.recall(memory, owner, {"kinds":["observation"]}, today):
@@ -87,7 +98,24 @@ static func candidates(state: Dictionary, sim: SeasonSimulation, owner: String) 
                     break
     for s: Dictionary in _suspicions(memory, owner):
         if str(s.get("prop", {}).get("pred", "")) == "conflicting_claims" and sim.roster.has(str(s.prop.args[1])) and str(s.prop.args[1]) != owner:
-            result.append(_cand("verify_claims", owner, str(s.prop.args[1]), int(p.info) * 15, s.support.duplicate()))
+            var weights: Array=s.prop.get("weights",[500,500])
+            var ambiguity:=maxi(0,100-absi(int(weights[0])-int(weights[1]))/4)
+            result.append(_cand("verify_claims", owner, str(s.prop.args[1]), int(p.info) * 15+ambiguity, s.support.duplicate()))
+    for candidate: Dictionary in result:
+        var style: String=str(sim.gameplay_styles.get(owner,""))
+        candidate.score+=int(OBJECTIVE_BIAS.get(style,{}).get(candidate.type,0))
+        var edge: Array=sim.social_state.owners[owner].edges[candidate.recipient].scores
+        if candidate.type in ["investigate","verify_claims"]:
+            candidate.score+=maxi(0,500-int(edge[1]))/3
+            if today==1:candidate.score-=35 # a sighting alone is weak strategic urgency
+        elif candidate.type=="share_information":
+            candidate.score+=maxi(0,int(edge[1])-500)
+        elif candidate.type=="form_relationship":
+            candidate.score+=maxi(0,int(edge[0])-500)/3
+            candidate.score+=maxi(0,600-int(edge[3]))/8
+            if style=="Competitive":
+                for observed: Dictionary in sim.social_state.owners[owner].memories:
+                    if observed.subject==candidate.recipient and int(observed.kind)<=4:candidate.score+=25;break
     result.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.score > y.score or x.score == y.score and str(x.type) + x.recipient < str(y.type) + y.recipient)
     return result
 
@@ -109,12 +137,32 @@ static func evaluate(state: Dictionary, sim: SeasonSimulation, owner: String) ->
         for row: Dictionary in open_rows(state, owner):
             if not sim.roster.has(str(row.recipient)) or sim.roster[row.recipient].status != "active": set_status(state, sim, row, "moot", "recipient_gone")
             elif today - int(row.created_day) > STALE_DAYS: set_status(state, sim, row, "abandoned", "stale")
+    var ranked: Array=[]
+    var keys: Dictionary={}
+    for cand: Dictionary in candidates(state,sim,owner):
+        var key: String=str(cand.type)+":"+str(cand.recipient)
+        if keys.has(key) or int(cand.score)<ConversationTuning.INITIATIVE_THRESHOLD:continue
+        if current(state,owner).any(func(r: Dictionary)->bool:return r.type==cand.type and r.recipient==cand.recipient and r.status in ["resolved","abandoned"] and r.evidence==cand.evidence and (not cand.evidence.is_empty() or int(r.created_day)==today)):continue
+        keys[key]=true
+        ranked.append(cand)
+        if ranked.size()==MAX_OPEN:break
+    # Reconsider priorities from current owned knowledge. A pending approach is
+    # left intact until its exchange ends; an obsolete open plan is not sticky.
+    for old: Dictionary in open_rows(state,owner):
+        if old.status!="open":continue
+        var matches: Array=ranked.filter(func(c: Dictionary)->bool:return c.type==old.type and c.recipient==old.recipient)
+        if matches.is_empty():set_status(state,sim,old,"reconsidered","context_changed")
+        elif old.score!=matches[0].score or old.evidence!=matches[0].evidence:
+            var updated:=old.duplicate(true)
+            updated.score=matches[0].score
+            updated.evidence=matches[0].evidence.duplicate()
+            updated.updated_tick=sim.tick
+            updated.note="reweighted"
+            store.rows[owner].append(updated)
     var live := open_rows(state, owner)
-    for cand: Dictionary in candidates(state, sim, owner):
+    for cand: Dictionary in ranked:
         if live.size() >= MAX_OPEN: break
         if live.any(func(r: Dictionary) -> bool: return r.type == cand.type and r.recipient == cand.recipient): continue
-        if current(state, owner).any(func(r: Dictionary) -> bool: return r.type == cand.type and r.recipient == cand.recipient and r.status in ["resolved", "abandoned"] and r.evidence == cand.evidence): continue
-        if int(cand.score) < ConversationTuning.INITIATIVE_THRESHOLD: continue
         store.seq = int(store.seq) + 1
         var row := {"id":int(store.seq), "owner":owner, "type":cand.type, "recipient":cand.recipient, "status":"open", "evidence":cand.evidence, "motive":TYPES[cand.type].motive,
             "agenda":TYPES[cand.type].agenda, "score":int(cand.score), "created_day":today, "updated_tick":sim.tick, "note":""}
@@ -151,8 +199,39 @@ static func interpret(memory: Dictionary, owner: String, id: int, day: int) -> i
     var who := str(row.prop.args[0])
     var about := str(row.prop.args[1])
     var rival := ConversationMemory.prop_key({"pred":OPPOSITE[pred], "args":[who, about]})
+    var best: Dictionary={}
+    var best_weight:=0
     for other: Dictionary in memory._index[owner].by_prop.get(rival, []):
-        if int(other.id) != id and other.channel == "told":
-            return ConversationMemory.believe(memory, owner, {"subject":who, "prov":"suspicion", "support":[int(other.id), id], "confidence":400, "day":day,
-                "prop":{"pred":"conflicting_claims", "args":[about, who]}})
-    return 0
+        if int(other.id)==id or other.channel!="told":continue
+        var weight:=effective_weight(memory,owner,other,day)
+        if weight>best_weight:best=other;best_weight=weight
+    if best.is_empty():return 0
+    var current_weight:=effective_weight(memory,owner,row,day)
+    return ConversationMemory.believe(memory,owner,{"subject":who,"prov":"suspicion","support":[int(best.id),id],"confidence":clampi(mini(current_weight,best_weight),50,600),"day":day,
+        "prop":{"pred":"conflicting_claims","args":[about,who],"weights":[best_weight,current_weight],"favored_record":id if current_weight>best_weight else int(best.id),"interpretation":"possible_changed_opinion" if int(best.day)<int(row.day) else "unresolved_conflict"}})
+
+static func claim_weight(row: Dictionary, day: int) -> int:
+    var confidence:=clampi(int(row.get("confidence",500)),0,1000)
+    var age:=maxi(0,day-int(row.day))
+    var provenance:=1000 if row.channel=="firsthand" else 750 if row.get("prov","")=="rumor" else 900
+    var hops:=maxi(1,row.get("chain",[]).size())
+    return clampi(confidence*provenance/(1000+age*100+(hops-1)*150)+int(row.sig)*10,0,1000)
+
+## Relevance is an exact proposition/subject match above, not a claim about
+## hidden intentions. A listener can cautiously discount a report only when
+## their own earlier record provides a reason to suspect a source's interest.
+static func source_interest(memory: Dictionary, owner: String, id: int) -> bool:
+    return memory.get("beliefs",{}).get(owner,[]).any(func(b: Dictionary)->bool:return b.prop.get("pred","")=="possible_sharer_interest" and id in b.support)
+
+static func effective_weight(memory: Dictionary, owner: String, row: Dictionary, day: int) -> int:
+    return maxi(0,claim_weight(row,day)-(100 if source_interest(memory,owner,int(row.id)) else 0))
+
+static func assess_source(memory: Dictionary, owner: String, id: int, day: int) -> void:
+    ConversationMemory.ensure(memory)
+    var row: Dictionary=memory._index.get(owner,{}).get("rows",{}).get(id,{})
+    if row.is_empty() or row.channel!="told" or row.source.is_empty() or row.subject.is_empty():return
+    for prior: Dictionary in memory._index[owner].by_counterparty.get(row.source,[]):
+        if int(prior.id)==id or int(prior.day)>day:continue
+        if prior.source==row.source and prior.prop.get("pred","")=="says_distrusts" and row.subject in prior.prop.get("args",[]):
+            ConversationMemory.believe(memory,owner,{"subject":row.source,"prov":"interpretation","support":[id,int(prior.id)],"confidence":300,"day":day,"prop":{"pred":"possible_sharer_interest","args":[row.source,row.subject],"hypothesis":"possible_rivalry_or_concern"}})
+            return

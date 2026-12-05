@@ -104,7 +104,7 @@ with sync_playwright() as automation:
   assert state()['selection']['primary'][0]['subject']==state()['roles']['third']
   capture('trust-subject-956x440')
   tap('change_person');before=state()['state_hash'];tap('back');assert state()['state_hash']==before
-  tap('save');saved=state();page.reload();wait_ready();tap('load')
+  tap('save');page.wait_for_function('!JSON.parse(window.conversationM2).busy');assert 'kept on this device' in state()['save_status'];saved=state();page.reload();wait_ready();tap('load')
   assert state()['state_hash']==saved['state_hash'],'live reload changed simulation/slice state'
   key=next(o['key'] for o in state()['selection']['primary'] if o['move']=='give_reason')
   choice(key);assert any('Dana' in x['text'] and not x['npc'] for x in state()['history'])
@@ -116,7 +116,7 @@ with sync_playwright() as automation:
   scene(1);tap('invite:accept');choice('decline');transcripts['B_refusal']=state()['history']
   scene(2);tap('invite:accept');choice('answer_trust',state()['roles']['third']);choice('ask_back_view')
   assert state()['selection']['primary'];capture('guarded-follow-up-956x440')
-  choice('explain_caution');transcripts['B_guarded']=state()['history']
+  choice('change_subject');assert state()['selection']['expectation']['kind']=='choose_topic';choice('ask_camp');transcripts['B_guarded']=state()['history']
   scene(3);tap('invite:accept');choice('trust_listener');transcripts['B_listener']=state()['history']
   scene(4);begin();choice('share_why_here');tap('end')
   for day_window in range(12):
@@ -126,6 +126,12 @@ with sync_playwright() as automation:
   return_to_partner(True)
   assert state()['tick']>=128 and state()['history'][-1]['move']=='callback_disclosure'
   results['C_callback_tick']=state()['tick'];capture('memory-callback-956x440');choice('personal_hard');transcripts['C_elapsed_memory']=state()['history']
+  scene(6);begin();choice('request_confidentiality');choice('stir_conflict',state()['roles']['third']);choice('strategy_probe_early');choice('strategy_unsure')
+  assert not state()['gaps'];transcripts['E_strategic_freedom']=state()['history'];capture('m4-strategic-conversation-956x440')
+  results['E_private_strategic_intentions']=True
+  scene(6);begin();choice('bluff_trust',state()['roles']['third'])
+  assert any(not r['npc'] and r['text'].startswith('I feel I can trust ') and 'Bluff' not in r['text'] for r in state()['history'])
+  assert state()['season_store']=='user://conversation-m4';results['M4_isolated_store']=True
   styles={}
   for role in ('partner','third','fourth'):
    scene(5);people(role);begin();choice('strategy_probe_early')

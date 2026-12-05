@@ -26,13 +26,14 @@ static func _trust_setup() -> Array:
 
 static func all() -> Array:
     return [
+        {"id":"M2.E","title":"Independent competitors: meaningful strategic choices","seed":42,"tribes":2,"cast":_cast({"partner":WARM,"third":RESERVED,"fourth":DIRECT}),"setup":_trust_setup(),"steps":[{"op":"slice_begin","with":"partner"},{"op":"choose","key":"request_confidentiality"},{"op":"choose","key":"stir_conflict","subject":"third"},{"op":"choose","key":"strategy_probe_early"},{"op":"choose","key":"strategy_unsure"},{"op":"slice_leave"}]},
         {"id":"M2.B1", "title":"Demo B: NPC-led trust conversation (gives a reason)", "seed":42, "tribes":2, "cast":_cast({"partner":WARM}), "setup":_trust_setup(),
             "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"answer_trust", "subject":"third"}, {"op":"choose", "key":"give_reason:@third"},
                 {"op":"slice_leave"}]},
         {"id":"M2.B2", "title":"Demo B: trust question declined", "seed":42, "tribes":2, "cast":_cast({"partner":WARM}), "setup":_trust_setup(),
             "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"decline"}, {"op":"slice_leave"}]},
         {"id":"M2.B3", "title":"Demo B: guarded partner, player asks back", "seed":42, "tribes":2, "cast":_cast({"partner":RESERVED}), "setup":_trust_setup(),
-            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"answer_trust", "subject":"third"}, {"op":"choose", "key":"ask_back_view"}, {"op":"choose","key":"explain_caution"},
+            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"answer_trust", "subject":"third"}, {"op":"choose", "key":"ask_back_view"}, {"op":"choose","key":"change_subject"},
                 {"op":"slice_leave"}]},
         {"id":"M2.B4", "title":"Demo B: player says they trust the partner", "seed":42, "tribes":2, "cast":_cast({"partner":DIRECT}), "setup":_trust_setup(),
             "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"trust_listener"}, {"op":"slice_leave"}]},

@@ -51,6 +51,7 @@ static func build(slice: ConversationSlice) -> Dictionary:
             if ConversationMemory.asked(slice.state.memory, player, npc, "resp:" + str(row.key)) and row.act == "ask": continue
             candidates.append_array(_expand(slice, row, str(row.key), "", expectation))
     for key: String in ConversationMoves.ROWS:
+        if candidates.any(func(o: Dictionary)->bool:return o.move==key and o.response):continue
         var row: Dictionary = ConversationMoves.ROWS[key]
         if not _appropriate(slice, key, row, met): continue
         candidates.append_array(_expand(slice, row, key, str(row.category), {}))
@@ -117,6 +118,7 @@ static func _appropriate(slice: ConversationSlice, key: String, row: Dictionary,
     var live: Dictionary = slice.state.live
     var sim := slice.sim
     if key == "introduce_self" and met != "unmet": return false
+    if key=="ask_source" and live.get("evidence",[]).is_empty():return false
     if row.get("once", false) and ConversationMemory.asked(slice.state.memory, live.player, live.npc, key): return false
     if key == "get_to_know" and not slice.own_record("disclosure_personal", "told").is_empty(): return false
     if key == "ask_settling_in" and ConversationMemory.asked(slice.state.memory, live.player, live.npc, "ask_settling_in"): return false

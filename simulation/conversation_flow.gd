@@ -53,6 +53,21 @@ static func npc_turn(slice: ConversationSlice, move: String, subject: String, op
             return "natural_close"
         live.closing=false
     match move:
+        "opinion_changed","correct_record":
+            slice.say("claim_changed" if move=="opinion_changed" else "claim_corrected",{},"react")
+            mark(live,"ask_reason")
+        "ask_source":
+            var ids: Array=live.get("evidence",[])
+            var record: Dictionary=slice.state.memory._index.get(live.npc,{}).get("rows",{}).get(int(ids[0]) if not ids.is_empty() else 0,{})
+            if record.get("channel","")=="told":
+                var guard:=int(ConversationObjectives.profile(slice.sim,live.npc).guard)
+                var trust:=int(slice.sim.social_state.owners[live.npc].edges[live.player].scores[1])
+                var protect:=bool(record.get("confidential",false)) or not slice.private_enough() or guard>=3 and trust<650
+                slice.say("source_protected" if protect else "source_named",{"source":slice.name_of(str(record.get("source","")))},"share")
+                if not protect:slice.remember(live.player,"observation",live.npc,3,{"pred":"reported_source","args":[str(record.source)],"report":int(record.id)},"told",str(record.source))
+            else:slice.say("source_own",{},"share")
+        "stir_conflict":slice.say("stir_reaction",{"subject":slice.name_of(subject)},"react")
+        "request_confidentiality":slice.say("confidential_agreed" if bool(live.get("confidential",false)) else "confidential_declined",{},"react")
         "agree_request", "decline_request", "defer_request":
             var outcome: String=live.get("practical_outcome",{}).get("outcome","")
             slice.say("practical_agreed" if outcome=="agreed" else "react_decline" if outcome in ["declined","deferred"] else "practical_unable",{},"react")
@@ -61,6 +76,7 @@ static func npc_turn(slice: ConversationSlice, move: String, subject: String, op
             # changing confidence each get their own reaction and memory.
             live.topic["subject"] = subject
             slice.say({"answer_distrust":"react_distrust", "like_not_trust":"react_like_not_trust", "trust_changing":"react_trust_changing"}[move], {"subject":slice.name_of(subject)}, "react")
+            asked=not slice.open_expectation().is_empty()
             mark(live, "ask_reason")
         "answer_trust", "bluff_trust":
             # A bluff sounds exactly like a sincere answer to the listener.
@@ -162,6 +178,7 @@ static func npc_turn(slice: ConversationSlice, move: String, subject: String, op
             slice.say("reply_check_in", {}, "share")
         "change_subject":
             slice.say("redirect", {}, "react")
+            asked=true
         "say_nothing":
             slice.say("silence_react", {}, "react")
             live.discomfort = int(live.discomfort) + 1
@@ -329,19 +346,26 @@ static func _cite_evidence(slice: ConversationSlice) -> bool:
     if ids.is_empty() or not slice.private_enough(): return false
     ConversationMemory.ensure(slice.state.memory)
     var row: Dictionary = slice.state.memory._index.get(live.npc, {}).get("rows", {}).get(int(ids[0]), {})
-    if row.is_empty() or row.prop.get("pred", "") != "seen_together": return false
+    if row.is_empty():return false
+    if row.prop.get("pred","") in ConversationObjectives.OPPOSITE and str(row.counterparty)==str(live.player):
+        var about:=str(row.prop.args[1])
+        live.topic["subject"]=about
+        slice.say("cite_conflicting",{"subject":slice.name_of(about)},"ask")
+        slice.expect("clarify_claim",about)
+        return true
+    if row.prop.get("pred", "") != "seen_together": return false
     var a := str(row.counterparty)
     var b := str(row.subject)
     var other := b if a == live.player else a
     var family := "cite_seen_you" if live.player in [a, b] else "cite_seen_pair"
-    var style := str(slice.sim.roster[live.npc].get("style", ""))
+    var style := str(slice.sim.gameplay_styles.get(live.npc, ""))
     var p := ConversationObjectives.profile(slice.sim, str(live.npc))
     # Oracle M4 #4: only open players confront; others probe indirectly and keep the sighting private.
     if family == "cite_seen_you" and style not in ["Power Player", "Wildcard"]: family = "probe_pair"
     var named := false
     if row.channel == "told":
         # Oracle M4 #2: sources stay vague unless the speaker is careless or stirring.
-        named = int(p.guard) <= 1 or style == "Wildcard"
+        named = not bool(row.get("confidential",false)) and style=="Wildcard" and int(p.risk)>=5
         family = ("cite_told_you" if live.player in [a, b] else "cite_told_pair") if named else ("cite_vague_you" if live.player in [a, b] else "cite_vague_pair")
         if named: slice.remember(live.player, "observation", str(row.source), 3, {"pred":"watched_by", "args":[str(row.source), live.player]}, "told", str(row.source))
     slice.say(family, {"subject":slice.name_of(a), "other":slice.name_of(other), "when":ConversationSliceLines.when_phrase(int(row.day), slice.sim.day()), "place":str(row.place) if not str(row.place).is_empty() else "camp", "source":slice.name_of(str(row.source))}, "ask")
@@ -356,5 +380,11 @@ static func npc_stance(sim: SeasonSimulation, npc: String, other: String) -> Str
     var p := ConversationObjectives.profile(sim, npc)
     var deception := int(sim.roster[npc].attributes.get("deception", 5))
     if int(p.candor) >= 0: return "sincere"
-    if deception >= 7 and int(p.guard) >= 4: return "false"
+    # Concealment is cheaper than lying. False covers require a real protected
+    # relationship and a risky, guarded competitor, with a context-keyed budget.
+    var trust:=int(sim.social_state.owners[npc].edges[other].scores[1]) if sim.social_state.owners[npc].edges.has(other) else 500
+    var incentive:=trust>=600 and int(p.risk)>=0
+    var opportunity:=SocialExchange.roll(str(sim.rng.seed),"cover:"+npc+other+str(sim.day()))%100
+    var budget:=15 if sim.day()==1 else 35
+    if deception>=7 and int(p.guard)>=4 and incentive and opportunity<budget:return "false"
     return "withheld" if int(p.guard) >= 2 else "sincere"

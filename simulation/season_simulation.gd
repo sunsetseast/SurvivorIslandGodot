@@ -54,6 +54,8 @@ var slice_view := Callable()
 ## v10 only (M4): objective self-evaluation at the initiative boundary.
 var slice_objectives := Callable()
 var slice_positions_known := false
+## Catalog metadata rebuilt on configure/restore; no v8/v9 snapshot change.
+var gameplay_styles: Dictionary = {}
 
 func _init(owner_id: String, season: String, seed_value: int, owners: Dictionary = {}) -> void:
     player_id = owner_id
@@ -526,6 +528,8 @@ func tribe_locations() -> Dictionary:
     return result
 
 func configure(config: Dictionary, catalog: SurvivorContestantCatalog) -> void:
+    gameplay_styles.clear()
+    for entry: Dictionary in catalog.all(): gameplay_styles[str(entry.id)]=str(entry.style)
     configuration = config.duplicate(true)
     roster = SurvivorSeasonConfiguration.roster_for(config, catalog, player_id)
     camps.clear()
@@ -1493,8 +1497,8 @@ func _initiative_boundary(npc: String) -> void:
             if int(held.n)>ConversationTuning.SEEK_ATTEMPTS: _drop_intention(npc)
             else: _intention_try(npc)
         return
-    var chosen := SocialInitiative.evaluate(self,npc)
-    if chosen.is_empty() and slice_objectives.is_valid(): chosen=slice_objectives.call(npc)
+    var chosen: Dictionary=slice_objectives.call(npc) if slice_objectives.is_valid() else {}
+    if chosen.is_empty():chosen=SocialInitiative.evaluate(self,npc)
     if chosen.is_empty(): return
     social_exchange.intentions[npc]=chosen
     _intention_try(npc)
