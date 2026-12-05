@@ -1,0 +1,114 @@
+class_name IslandConversationPanel
+extends "res://application/conversation_m2/play.gd"
+## Reuses the approved Play Mode renderer/navigation against the live host.
+var camp: Object
+var compact := false
+var chip: Button
+var clock: Button
+var portrait := TextureRect.new()
+var _cast:=SurvivorContestantCatalog.new()
+var _poll := 0.0
+var _signature := ""
+
+func _ready() -> void:
+    session=ConversationIslandSession.new(camp.local_host,camp)
+    super._ready()
+    root.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    scene_picker.hide()
+    person_picker.hide()
+    column.get_child(0).get_child(0).hide()
+    column.get_child(column.get_child_count()-1).hide()
+    var header: HBoxContainer=column.get_child(0)
+    portrait.custom_minimum_size=Vector2(42,42)
+    portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    header.add_child(portrait)
+    header.move_child(portrait,0)
+    clock=button(header,"Relaxed",_cycle_clock,"clock","pill")
+    button(header,"Minimize",func() -> void:compact=true;refresh(),"minimize","pill")
+    chip=button(root,"Conversation",func() -> void:compact=false;refresh(),"expand","pill")
+    current.add_theme_font_size_override("normal_font_size",22)
+    refresh()
+
+func _start(_id: String) -> void:
+    pass
+
+func is_open() -> bool:
+    return session.slice.active() or not camp.local_host.conversation_view().get("invitation",{}).is_empty()
+
+func _cycle_clock() -> void:
+    var modes: Array=camp.local_host.clock_modes()
+    var mode: String=modes[(modes.find(camp.local_host.clock_mode())+1)%modes.size()]
+    if camp.local_host.set_clock_mode(mode):camp.remember_preference("conversation_clock",mode)
+    refresh()
+
+func refresh() -> void:
+    if not is_instance_valid(camp) or chip==null:return
+    if camp.local_host.paused:
+        root.hide()
+        return
+    var opened:=is_open()
+    root.visible=opened
+    if not opened:
+        compact=false
+        page={"kind":"home"}
+        navigation.clear()
+        return
+    super.refresh()
+    scene_picker.hide();person_picker.hide()
+    column.visible=not compact
+    chip.visible=compact
+    clock.text=camp.local_host.clock_mode().capitalize()
+    var id: String=str(session.slice.state.live.get("npc",camp.local_host.conversation_view().get("invitation",{}).get("from","")))
+    var entry:=_cast.get_by_id(int(id))
+    var path: String=entry.get("portrait_path","")
+    if not path.is_empty() and ResourceLoader.exists(path):portrait.texture=load(path) as Texture2D
+    else:portrait.texture=null
+    chip.text="Conversation · "+session.slice.name_of(id)
+    _layout()
+
+func _layout() -> void:
+    if not is_instance_valid(camp) or chip==null:return
+    var viewport:=get_viewport().get_visible_rect().size
+    var css:=viewport
+    if OS.has_feature("web"):
+        var window:=JavaScriptBridge.get_interface("window")
+        css=Vector2(float(window.innerWidth),float(window.innerHeight))
+    root.scale=viewport/css
+    root.size=css
+    var safe: Rect2=camp.hud.touch.safe
+    safe=Rect2(safe.position/root.scale,safe.size/root.scale).grow(-10)
+    var width:=minf(safe.size.x, maxf(560,safe.size.x*.66))
+    if page.kind=="history":width=safe.size.x
+    column.position=Vector2(safe.end.x-width,maxf(safe.position.y+70,80))
+    column.size=Vector2(width,maxf(240,safe.end.y-column.position.y))
+    var background: ColorRect=root.get_child(0)
+    background.set_anchors_preset(Control.PRESET_TOP_LEFT)
+    background.position=column.position-Vector2(6,6)
+    background.size=column.size+Vector2(12,12)
+    background.color=Color("152722f2")
+    background.visible=not compact
+    chip.position=Vector2(safe.end.x-230,safe.position.y+75)
+    chip.size=Vector2(230,48)
+
+func _input(event: InputEvent) -> void:
+    if not root.visible:return
+    if event is InputEventScreenTouch and event.pressed and not scroll.get_global_rect().has_point(event.position):return
+    super._input(event)
+
+func _process(delta: float) -> void:
+    _layout()
+    _poll+=delta
+    if _poll<.2:return
+    _poll=0
+    var signature:=JSON.stringify([camp.local_host.paused,session.slice.state.live.get("id",0),session.slice.state.live.get("beats",0),camp.local_host.conversation_view().get("invitation",{}),session.slice.private_enough() if session.slice.active() else false])
+    if signature!=_signature:
+        _signature=signature
+        refresh()
+    if _review:
+        var data: Dictionary={"build_sha":ProjectSettings.get_setting("marooning_build/implementation_sha",""),"ruleset":10,"active":session.slice.active(),"tick":session.simulation().tick,"player":{"position":[camp.player.position.x,camp.player.position.y,camp.player.position.z],"heading":camp.player.rendered_yaw(),"swimming":camp.player.swimming()},"participants":camp.inhabitants.map(func(npc)->Dictionary:return {"id":npc.contestant,"position":[npc.position.x,npc.position.y,npc.position.z],"available":SocialInitiative.available(session.simulation(),npc.contestant)}),"controls":_controls(root),"selection":session.slice.selection() if session.slice.active() else {},"history":session.history(),"page":page.kind,"compact":compact,"cloud":false,"season_store":ConversationIslandSave.ROOT,"layout_overflow":column.get_combined_minimum_size().y>column.size.y+.5,"gaps":session.slice.gaps}
+        JavaScriptBridge.get_interface("window").conversationIsland=JSON.stringify(data)
+
+func _exit_tree() -> void:
+    session.close()
+    if OS.has_feature("web") and _review:JavaScriptBridge.get_interface("window").conversationIsland=null

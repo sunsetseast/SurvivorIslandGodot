@@ -204,6 +204,9 @@ func _button(value: String, action: Callable) -> Button:
 func refresh() -> void:
     if conversation != null: conversation.refresh() # engineering hookup (UI_CONTRACT §1)
     var docked := _conversation_docked()
+    if camp.island_panel!=null:
+        for button: BaseButton in [quality_button,reset_button,sensitivity_button,steering_button,controller_button,diagnostics_button,trace_button]:button.visible=not docked
+        if docked:diagnostics.hide()
     var view := camp.session.view("tonsai")
     if view.get("marooning_season", false):
         banner.text = "DAY %d — CAMP PHASE" % int(view.day)
@@ -222,7 +225,7 @@ func refresh() -> void:
     sip_button.visible = living and int(view.get("canteen_ml", -1)) >= 0 and not dialog.visible and not docked
     sip_button.disabled = camp.player.swimming() or camp.player.locked or camp.player.dive_requested or int(view.get("canteen_ml", 0)) == 0 or int(condition.get("hydration", 0)) >= LivingCampRules.MAXIMUM
     fruit_button.visible = rest_button.visible
-    action_message.visible = living and not dialog.visible
+    action_message.visible = living and not dialog.visible and (not docked or camp.island_panel==null)
     eat_button.visible = rest_button.visible
     sky_button.visible = not living
     if living:
@@ -271,7 +274,7 @@ func refresh() -> void:
 
 ## v9: hide actions the simulation refuses while talking (UI_CONTRACT §3.2), and the bottom-right buttons that sit under the dock.
 func _conversation_docked() -> bool:
-    return conversation_panel != null and conversation_panel.is_open()
+    return (camp.island_panel!=null and camp.island_panel.is_open()) or (conversation_panel != null and conversation_panel.is_open())
 
 func show_dialog(label: String) -> void:
     var options: Array=camp.session.view("tonsai").get("practical_options",[])

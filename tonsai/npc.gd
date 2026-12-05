@@ -70,6 +70,7 @@ func _process(_delta: float) -> void:
     presentation.match_speed(motion_clip, frame.speed)
 
 func _physics_process(delta: float) -> void:
+    if local_host!=null and local_host.island_slice!=null and _island_social_motion(delta):return
     if is_instance_valid(talking_to):
         walk_direction(Vector3.ZERO, false, delta, false)
         face_point(talking_to.global_position, delta)
@@ -178,3 +179,54 @@ func _activity_pose() -> void:
         return
     var pose: StringName = CampSimulation.ACTIVITIES[String(target_activity)].pose
     set_motion(&"SitDown" if pose == &"Seated" else pose)
+
+
+## M5 social travel uses the existing agent/motor and the NPC's own legitimate
+## intention. It never reports destination arrival as presence or completes work.
+func _island_social_motion(delta: float) -> bool:
+    var sim:=local_host._simulation
+    var camp:=get_parent() as TonsaiCamp
+    var shown: Dictionary=local_host.island_npc_talk
+    if int(shown.get("until",-1))>sim.tick and contestant in [shown.get("a"),shown.get("b")]:
+        var other: String=shown.b if shown.a==contestant else shown.a
+        var peer: CampPhysicalMotor=camp._social_avatar(other)
+        if peer!=null:
+            walk_direction(Vector3.ZERO,false,delta,false)
+            face_point(peer.global_position,delta)
+            set_motion(&"Talk")
+            return true
+    # An available recipient can hear a nearby approach even from behind;
+    # orient before the engine's mutual-presence check. Busy/swimming people
+    # remain unavailable and no agreement or disclosure is forced here.
+    if SocialInitiative.available(sim,contestant):
+        for speaker: String in sim.social_exchange.intentions:
+            var incoming: Dictionary=sim.social_exchange.intentions[speaker]
+            if incoming.to!=contestant or incoming.st!="seek" or not SocialInitiative.available(sim,speaker):continue
+            if camp._dynamics_witness(contestant,speaker,TonsaiCamp.LOCATION,"hearing"):
+                var approaching: CampPhysicalMotor=camp._social_avatar(speaker)
+                if approaching!=null:
+                    walk_direction(Vector3.ZERO,false,delta,false)
+                    face_point(approaching.global_position,delta)
+                    set_motion(&"Idle")
+                    return true
+    var intention: Dictionary=sim.social_exchange.intentions.get(contestant,{})
+    if intention.is_empty() or sim.unavailable.has(str(intention.to)):return false
+    var target: CampPhysicalMotor=camp._social_avatar(str(intention.to))
+    if target==null or target.swimming():return false
+    if intention.st=="invited":
+        walk_direction(Vector3.ZERO,false,delta,false)
+        face_point(target.global_position,delta)
+        set_motion(&"Idle")
+        return true
+    if intention.st!="seek" or not SocialInitiative.available(sim,contestant) or not SocialInitiative.available(sim,str(intention.to)) or not SocialInitiative.sees(sim,contestant,str(intention.to)):return false
+    if global_position.distance_to(target.global_position)<=1.8:
+        walk_direction(Vector3.ZERO,false,delta,false)
+        face_point(target.global_position,delta)
+    else:
+        agent.target_position=target.global_position
+        agent.target_desired_distance=1.5
+        var toward:=agent.get_next_path_position()-global_position
+        toward.y=0
+        walk_direction(toward.normalized(),false,delta)
+        set_motion(&"Walk")
+    return true

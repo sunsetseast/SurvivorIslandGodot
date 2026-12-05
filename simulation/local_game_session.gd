@@ -2,6 +2,10 @@ class_name LocalGameSession
 extends GameSession
 
 const MAX_STEPS := 4
+var island_poses: Dictionary = {}
+var island_npc_talk: Dictionary = {}
+var island_metrics := {"objective_calls":0,"objective_usec":0,"exchange_calls":0,"exchange_usec":0}
+var island_slice: ConversationSlice
 var _simulation: SeasonSimulation
 var _principal: String
 var _physical_location := ""
@@ -23,9 +27,16 @@ func _init(simulation: SeasonSimulation, principal: String) -> void:
 func submit(request: Dictionary) -> Dictionary:
     if paused and (str(request.get("kind", "")).begins_with("camp.") or str(request.get("kind", "")).begins_with("gather.")): return {"ok":false, "reason":"paused"}
     if paused and not practical_dialogue and request.get("kind")=="talk.practical": return {"ok":false,"reason":"paused"}
+    var motive := str(_simulation.social_exchange.get("invitations",{}).get(_simulation.contestant_for(_principal),{}).get("m","")) if island_slice != null else ""
     var before := _simulation.revision
     var result := _simulation.command(_principal, request, _talk_observation)
     _talk_observation = {}
+    if island_slice != null and result.get("ok",false):
+        if result.event.get("type","")=="conversation_opened" and not island_slice.active():
+            island_slice.open(str(result.event.with),"npc" if request.get("kind")=="talk.answer" else "player",motive)
+        if request.get("kind")=="talk.choose":
+            result.event.merge({"type":"conversation_beat","with":request.target,"ended":result.event.has("closed")})
+        sync_island_conversation()
     # Held charges only a fresh, accepted beat: a replayed receipt leaves the
     # revision unchanged and an invalid or stale command is not ok.
     var fresh: bool = result.get("ok", false) and _simulation.revision != before
@@ -33,7 +44,7 @@ func submit(request: Dictionary) -> Dictionary:
         # A practical-request answer is one conversational beat (consistent with talk.act).
         for i in int(ConversationTuning.CLOCK_MODES.held.charge):
             _simulation.advance(_physical_location)
-    if fresh and request.get("kind") == "talk.act" and _simulation.ruleset_version >= 9 and _clock_mode == "held":
+    if fresh and (request.get("kind")=="talk.act" or island_slice!=null and request.get("kind")=="talk.choose") and _simulation.ruleset_version >= 9 and _clock_mode == "held":
         # Held (OD1): world time moves only by acts. A beat charges a fixed slice;
         # an accepted spend_time span runs to completion at once.
         var ticks: int = int(ConversationTuning.CLOCK_MODES.held.charge)
@@ -63,6 +74,7 @@ func step(elapsed: float) -> void:
     while _accumulator >= interval:
         if gathering_guard.is_valid(): gathering_guard.call()
         _simulation.advance(_physical_location)
+        sync_island_conversation()
         _accumulator -= interval
     last_step_usec = Time.get_ticks_usec() - started
 
@@ -79,12 +91,12 @@ func bind_physical_location(location: String) -> void:
             if person.stage == "occupied" and _simulation.roster[id].controller == "human" and _simulation.ruleset_version >= 4:
                 person["remaining"] = maxi(1, int(person.deadline) - _simulation.tick)
                 person["needs_presence"] = true
-            if _simulation.roster[id].controller == "ai" and person.stage == "occupied":
+            if _simulation.roster[id].controller == "ai" and person.stage == "occupied" and island_slice==null:
                 person["remaining"] = maxi(1, int(person.deadline) - _simulation.tick)
                 person.stage = "travel"
                 person.deadline = _simulation.tick + 24
 
-    if _simulation.ruleset_version >= 5:
+    if _simulation.ruleset_version >= 5 and island_slice==null:
         for actor: String in _simulation.gathering_state.actions.keys():
             if _simulation.roster[actor].location == location:
                 _simulation.gathering_state.actions.erase(actor)
@@ -156,7 +168,7 @@ func current_day() -> int:
 func set_paused(value: bool, allow_practical_dialogue := false) -> void:
     practical_dialogue=value and allow_practical_dialogue
     if paused == value: return
-    if value and _simulation.ruleset_version >= 5:
+    if value and _simulation.ruleset_version >= 5 and island_slice==null:
         _simulation.gathering_state.actions.clear()
         _simulation.gathering_state.routes.clear()
     _simulation.clear_encounters()
@@ -242,3 +254,39 @@ func controls_actor(actor: String) -> bool:
 func bind_dynamics_observer(observer: Callable) -> void:
     _simulation.dynamics_observer=observer
     _simulation.clear_encounters()
+
+## M5 attaches the existing engine to this session's sole season authority.
+func enable_island_conversations(saved: Dictionary = {}) -> void:
+    island_slice = ConversationSlice.new(_simulation,saved)
+    island_slice.island_mode=true
+    _simulation.slice_objectives=func(npc: String)->Dictionary:
+        var started:=Time.get_ticks_usec()
+        var result:=island_slice.objective_boundary(npc)
+        island_metrics.objective_calls+=1
+        island_metrics.objective_usec+=Time.get_ticks_usec()-started
+        return result
+    _simulation.slice_npc_exchange=func(a: String,b: String,intention: Dictionary) -> Dictionary:
+        var row:=ConversationObjectives.pursuing_for(island_slice.state,a,b)
+        if row.is_empty() or not _simulation._direct_presence(a,b):return {"ok":false}
+        var started:=Time.get_ticks_usec()
+        var result:=island_slice.npc_exchange(a,b,row)
+        island_metrics.exchange_calls+=1
+        island_metrics.exchange_usec+=Time.get_ticks_usec()-started
+        if result.ok:island_npc_talk={"a":a,"b":b,"until":_simulation.tick+8}
+        return result
+
+func sync_island_conversation() -> void:
+    if island_slice == null or not island_slice.active(): return
+    var live: Dictionary=island_slice.state.live
+    if _simulation.camps[_simulation.roster[live.player].location].conversations.get(live.player)!=live.npc:
+        island_slice._finish_close("departure","engine_closed")
+
+
+func close_island_conversations() -> void:
+    if island_slice==null:return
+    _simulation.slice_command=Callable()
+    _simulation.slice_view=Callable()
+    _simulation.slice_objectives=Callable()
+    _simulation.slice_npc_exchange=Callable()
+    island_slice.sim=null
+    island_slice=null

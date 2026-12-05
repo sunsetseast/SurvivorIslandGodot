@@ -27,6 +27,7 @@ var player: CampThirdPerson
 var navigation: NavigationRegion3D
 var inhabitants: Array[TonsaiNpc] = []
 var destinations: Dictionary[StringName, Vector3] = {}
+var island_panel: IslandConversationPanel
 var partner: TonsaiNpc
 var hud: TonsaiCampHud
 var gathering: TonsaiGathering
@@ -84,7 +85,14 @@ func _ready() -> void:
     layer.add_child(hud)
     if profile != null:
         hud.apply_preferences()
-    if conversation_v9():
+    if local_host != null and local_host.island_slice != null:
+        island_panel=IslandConversationPanel.new()
+        island_panel.camp=self
+        add_child(island_panel)
+        local_host.set_clock_mode(str(profile.preferences.get("conversation_clock",ConversationTuning.DEFAULT_CLOCK_MODE)) if profile!=null else ConversationTuning.DEFAULT_CLOCK_MODE)
+        if local_host.island_slice.active():
+            _apply_talk_result({"ok":true,"event":{"type":"conversation_opened","with":local_host.island_slice.state.live.npc}})
+    elif conversation_v9():
         _install_conversation_ui()
     if OS.has_feature("web"):
         _bridge = JavaScriptBridge.get_interface("window")
@@ -183,13 +191,20 @@ func _spawn_cast() -> void:
             npc.position = destinations[StringName(activity.activity)] + Vector3.UP * .14
         if local_host != null and local_host._simulation.ruleset_version >= 5:
             var state: Dictionary = local_host._simulation.gathering_state
-            if state.routes.has(id) or CampGathering.held(state,id) != "":
+            if local_host.island_slice!=null and local_host.island_poses.has(id):
+                var saved_pose: Dictionary=local_host.island_poses[id]
+                var point: Array=saved_pose.get("position",[])
+                if CampGathering.point(point):npc.position=Vector3(point[0],point[1],point[2]);npc.rotation.y=float(saved_pose.get("heading",0))
+            elif state.routes.has(id) or CampGathering.held(state,id) != "":
                 var saved: Array = state.positions[id]
                 npc.position = site.ground(float(saved[0]),float(saved[2])) + Vector3.UP*.14
         add_child(npc)
         inhabitants.append(npc)
 
 func checkpoint_player() -> bool:
+    if local_host!=null and local_host.island_slice!=null:
+        for npc: TonsaiNpc in inhabitants:
+            local_host.island_poses[npc.contestant]={"position":[npc.position.x,npc.position.y,npc.position.z],"heading":npc.rotation.y}
     var point := player.position
     if not _valid_point(point):
         return false
@@ -341,7 +356,7 @@ func _apply_talk_result(result: Dictionary) -> void:
     if not result.get("ok", false):
         return
     var event: Dictionary = result.event
-    match event.type:
+    match event.get("type",""):
         "conversation_opened":
             for npc in inhabitants:
                 if npc.contestant == event.with:
@@ -353,7 +368,9 @@ func _apply_talk_result(result: Dictionary) -> void:
                     partner.interrupt(player)
                     if remote != null:
                         partner.talking_to = null
-                    if hud.conversation != null:
+                    if island_panel!=null:
+                        island_panel.refresh()
+                    elif hud.conversation != null:
                         hud.conversation.refresh()
                     else:
                         hud.show_dialog(partner.display_name)
@@ -362,7 +379,8 @@ func _apply_talk_result(result: Dictionary) -> void:
             hud.reply.text=event.reply
         "conversation_beat":
             player.presentation.select(&"Talk")
-            if hud.conversation != null: hud.conversation.refresh()
+            if island_panel!=null:island_panel.refresh()
+            elif hud.conversation != null: hud.conversation.refresh()
             if event.get("ended", false):
                 _apply_talk_result({"ok":true, "event":{"type":"conversation_closed", "with":event.with}})
         "conversation_reply":
@@ -373,7 +391,9 @@ func _apply_talk_result(result: Dictionary) -> void:
                 partner.resume()
             partner = null
             player.presentation.select(&"Idle")
-            if hud.conversation != null:
+            if island_panel!=null:
+                island_panel.refresh()
+            elif hud.conversation != null:
                 hud.conversation.refresh()
             else:
                 player.locked = false
@@ -559,7 +579,7 @@ func _dynamics_witness(owner: String, actor: String, location: String, mode: Str
     var limit: float={"encounter":3.0,"nearby":ConversationTuning.NEARBY_METERS,"sight":ConversationTuning.SIGHT_METERS}.get(mode,SeasonSimulation.REACH)
     if offset.length()>limit: return false
     var locked_talk: bool=is_instance_valid(partner) and ((observer==player and subject==partner) or (subject==player and observer==partner))
-    if offset.length()>1.5 and not (mode=="direct" and locked_talk):
+    if offset.length()>1.5 and mode!="hearing" and not (mode=="direct" and locked_talk):
         if Vector3(sin(observer.travel_heading),0,cos(observer.travel_heading)).dot(Vector3(offset.x,0,offset.z).normalized())<cos(deg_to_rad(70)): return false
     var ray := PhysicsRayQueryParameters3D.create(observer.global_position+Vector3.UP*1.35,subject.global_position+Vector3.UP*1.35,1)
     return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
