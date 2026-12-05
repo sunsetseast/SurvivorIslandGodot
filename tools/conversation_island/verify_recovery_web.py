@@ -10,7 +10,16 @@ with sync_playwright() as pw:
  def app():return page.evaluate("JSON.parse(window.survivorApp||'{}')")
  def island():return page.evaluate("JSON.parse(window.conversationIsland||'{}')")
  def tap(key):
-  x,y=app()['actions'][key];page.touchscreen.tap(x*956,y*440)
+  for attempt in range(16):
+   x,y=app()['actions'][key]
+   if .04<y<.94:
+    page.touchscreen.tap(x*956,y*440);return
+   client=c.new_cdp_session(page);start=352 if y>.94 else 110;end=110 if y>.94 else 352
+   client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':478,'y':start,'id':701}]})
+   for step in range(1,9):
+    client.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':478,'y':start+(end-start)*step/8,'id':701}]});page.wait_for_timeout(35)
+   client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});client.detach();page.wait_for_timeout(700)
+  raise AssertionError('Unreachable menu action '+key)
  def main():
   page.goto(a.url.rstrip('/')+'/?v10test=1&review');page.wait_for_function("window.survivorApp && JSON.parse(window.survivorApp).screen==='MAIN'")
  try:
@@ -18,13 +27,13 @@ with sync_playwright() as pw:
   # the test damages the active IndexedDB record. Other stores are untouched.
   page.goto(a.url.rstrip('/')+'/source-commit.txt')
   fault=page.evaluate("""async()=>{for(let info of await indexedDB.databases()){let db=await new Promise((r,j)=>{let q=indexedDB.open(info.name);q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});for(let name of db.objectStoreNames){let tx=db.transaction(name,'readonly'),os=tx.objectStore(name);let rows=await new Promise((r,j)=>{let q=os.getAllKeys();q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});let key=rows.find(k=>String(k).includes('conversation-island-v10/')&&String(k).endsWith('/slot-1/manifest.json'));if(!key)continue;let read=()=>new Promise((r,j)=>{let q=db.transaction(name).objectStore(name).get(key);q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});let manifest=JSON.parse(new TextDecoder().decode((await read()).contents)),body=JSON.parse(manifest.body);if(!body.previous)throw Error('Need recoverable previous generation');let active=key.replace('manifest.json','gen-'+body.active+'.json');await new Promise((r,j)=>{let tx=db.transaction(name,'readwrite'),os=tx.objectStore(name),q=os.get(active);q.onsuccess=()=>{let value=q.result;value.contents=new TextEncoder().encode('QA deliberate corrupted generation');value.timestamp=new Date();os.put(value,active)};tx.oncomplete=r;tx.onerror=()=>j(tx.error)});db.close();return {database:info.name,store:name,slot:1,damaged_generation:body.active,previous:body.previous}}db.close()}throw Error('M5 manifest not found')}""")
-  result['persisted_generation_fault']=fault;main();tap('load');page.wait_for_function("JSON.parse(window.survivorApp).screen==='SLOTS'");tap('slot1');page.wait_for_function("JSON.parse(window.survivorApp).actions.recover");assert 'damaged' in app()['status'];result['corruption_explicit_not_silent']=True
-  tap('recover');page.wait_for_function("window.conversationIsland && JSON.parse(window.survivorApp).screen==='SESSION'");assert island()['build_sha']==a.sha and island()['active'];result['previous_generation_recovered']=True
+  result['persisted_generation_fault']=fault;print('PERSISTED FAULT WRITTEN',flush=True);main();print('OPENED DAMAGED CHECKPOINT MENU',flush=True);tap('load');page.wait_for_function("JSON.parse(window.survivorApp).screen==='SLOTS'");tap('slot1');page.wait_for_function("JSON.parse(window.survivorApp).actions.recover");assert 'damaged' in app()['status'];result['corruption_explicit_not_silent']=True;print('EXPLICIT RECOVERY OFFERED',flush=True)
+  tap('recover');page.wait_for_function("window.conversationIsland && JSON.parse(window.survivorApp).screen==='SESSION'");assert island()['build_sha']==a.sha and island()['active'];result['previous_generation_recovered']=True;print('PREVIOUS GENERATION RECOVERED',flush=True)
   # Complete backup import is a separate empty slot, preserving the recovered
   # season and its identity. No filesystem or simulation state is injected.
   tap('menu');page.wait_for_function("JSON.parse(window.survivorApp).screen==='MAIN'");tap('load');page.wait_for_function("JSON.parse(window.survivorApp).actions.import_backup")
   with page.expect_file_chooser() as chooser:tap('import_backup')
-  chooser.value.set_files(a.backup);page.wait_for_function("JSON.parse(window.survivorApp).status.includes('imported into slot 2')",timeout=60000)
+  chooser.value.set_files(a.backup);print('PRIVATE BACKUP FILE SELECTED',flush=True);page.wait_for_function("JSON.parse(window.survivorApp).status.includes('imported into slot 2')",timeout=60000)
   tap('slot2');page.wait_for_function("window.conversationIsland && JSON.parse(window.survivorApp).screen==='SESSION'");assert island()['active'];backup=json.loads(a.backup.read_text());payload=json.loads(json.loads(backup['archive'])['payload']);expected=payload['slice']['live']['history'];actual=island()['history'];assert actual[-len(expected):]==expected,'Imported live transcript differs';result['complete_import_into_empty_slot']=True
   assert not errors,errors;result.update(candidate=a.sha,errors=errors,physical_iPhone='owner acceptance outstanding');(a.out/'recovery-import.json').write_text(json.dumps(result,indent=2));print('PERSISTED CORRUPTION, EXPLICIT RECOVERY AND COMPLETE IMPORT PASSED',flush=True)
  except Exception:

@@ -161,6 +161,8 @@ run_godot --fixed-fps 60 --script res://tests/gathering_ui_test.gd
 run_godot --fixed-fps 60 --script res://tests/equipment_water_ui_test.gd
 run_godot --fixed-fps 60 --script res://tests/tonsai_test.gd
 run_godot --fixed-fps 60 --script res://tests/conversation_camp_test.gd
+run_godot --fixed-fps 60 --script res://tests/conversation_island_camp_test.gd
+run_godot --fixed-fps 60 --script res://tests/conversation_island_information_test.gd
 run_godot --fixed-fps 60 --script res://tests/application_test.gd
 if [[ -n "${SURVIVOR_PRIVATE_CAST:-}" ]]; then
   run_godot --fixed-fps 60 --script res://tests/opening_application_test.gd

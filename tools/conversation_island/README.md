@@ -31,3 +31,9 @@ to DPR 1. No Chromium result represents physical iPhone Safari acceptance.
 18 valid cast entries, every portrait, gameplay-style metadata and the exclusive
 M5 build gate. The established branding validator separately loads all 11 assets
 and the Survivant font. Neither check accepts loose staging files as evidence.
+
+`verify_opening_web.py URL OUT --sha SHA` creates a fresh profile, selects the
+real staged roster, configures the season, uses actual touch movement/boarding/
+paddling, waits for the real raft/shore transition and starts Day 1. Its camera
+review calls only change the view. The earned profile can then be passed to the
+camp and persistence drivers; no camp-start fixture is needed.

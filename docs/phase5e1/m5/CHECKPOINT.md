@@ -106,3 +106,16 @@ Export QA tools live in `tools/conversation_island`. Recovery fault injection is
 restricted to a disposable test profile's persisted M5 generation; no owner
 browser profile or previous preview storage is used. The three PR workflows
 now consistently check out the PR head SHA rather than an implicit merge ref.
+
+The exported `8324e47` recovery test also passed: IndexedDB active-generation
+corruption was detected without silent fallback; real touch scrolling reached
+the existing recovery control; explicit recovery restored the previous live
+conversation; the complete backup imported into empty slot 2. An initial driver
+attempt tapped below the scroll viewport; no game/storage fix was needed.
+
+The full private build at `ded440e` has passed all eight unchanged deck-traffic
+cases (all carrier deposits, longest jam 3 seconds). Remaining build stages and
+final-candidate browser/CI/publication checks are still pending. The new camp
+and information tests are now explicitly executed by the build pipeline as well
+as copied into its disposable stage. The full opening driver uses actual touch
+scrolling for contestant selection and checks the packaged source SHA.
