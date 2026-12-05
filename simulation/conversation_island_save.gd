@@ -18,7 +18,7 @@ func root_for(slot: int) -> String:
     return ROOT+"/"+store.storage_prefix.sha256_text().left(24)+"/slot-"+str(slot)
 
 static func encode(sim: SeasonSimulation, slice: ConversationSlice, poses: Dictionary = {}) -> String:
-    var payload := {"format":"survivor-island-v10","version":1,"ruleset":10,"engine":SaveCodec.encode(sim.snapshot(),maxi(1,sim.revision),maxi(1,int(Time.get_unix_time_from_system()))),"slice":slice.to_dict(),"live":sim._live.duplicate(true),"origins":sim._talk_origin.duplicate(true),"anchors":sim._talk_anchor.duplicate(true),"poses":poses.duplicate(true)}
+    var payload := {"format":"survivor-island-v10","version":1,"ruleset":10,"engine":SaveCodec.encode(sim.snapshot(),maxi(1,sim.revision),maxi(1,int(Time.get_unix_time_from_system()))),"slice":slice.to_dict(),"command_receipts":sim._receipts.duplicate(true),"live":sim._live.duplicate(true),"origins":sim._talk_origin.duplicate(true),"anchors":sim._talk_anchor.duplicate(true),"poses":poses.duplicate(true)}
     var text := JSON.stringify(payload,"",true)
     return JSON.stringify({"payload":text,"sha256":text.sha256_text()})
 
@@ -35,16 +35,20 @@ func decode(raw: String) -> Dictionary:
     if engine.get("status")!="valid" or int(engine.state.ruleset_version)!=9:return {"ok":false,"reason":"engine"}
     var state: Variant=data.get("slice")
     if state is not Dictionary or state.get("ruleset")!=10 or state.get("format")!=1 or state.get("memory") is not Dictionary or state.get("archive") is not Array or state.get("live") is not Dictionary or state.get("receipts") is not Dictionary:return {"ok":false,"reason":"conversation"}
-    var problem:=ConversationMemory.validate(state.memory)
-    if not problem.is_empty():return {"ok":false,"reason":problem}
     for lane: String in ["ledger","ring"]:
         if state.memory.get(lane) is not Dictionary:return {"ok":false,"reason":"memory"}
         for owner: String in state.memory[lane]:
             if not engine.state.roster.has(owner) or state.memory[lane][owner] is not Array:return {"ok":false,"reason":"memory_owner"}
             for row: Variant in state.memory[lane][owner]:
                 if row is not Dictionary or row.get("owner")!=owner or row.get("kind") not in ConversationMemory.KINDS or row.get("channel") not in ConversationMemory.CHANNELS or row.get("visibility")!="owner" or row.get("prop") is not Dictionary:return {"ok":false,"reason":"memory_record"}
+    var problem:=ConversationMemory.validate(state.memory)
+    if not problem.is_empty():return {"ok":false,"reason":problem}
+    if data.get("command_receipts",{}) is not Dictionary:return {"ok":false,"reason":"receipts"}
     for field: String in ["live","origins","anchors","poses"]:
         if data.get(field) is not Dictionary:return {"ok":false,"reason":"presence"}
+    for id: String in data.poses:
+        var pose: Variant=data.poses[id]
+        if pose is not Dictionary or not engine.state.roster.has(id) or engine.state.roster[id].controller!="ai" or not CampGathering.point(pose.get("position",[])) or not GameStateData.number(pose.get("heading"),-1000000000,1000000000):return {"ok":false,"reason":"pose"}
     if not state.live.is_empty():
         var me: String=engine.state.controlled
         var npc: String=str(state.live.get("npc",""))
@@ -59,6 +63,7 @@ func restore(raw: String) -> Dictionary:
     var host:=LocalGameSession.new(sim,sim.player_id)
     host.enable_island_conversations(data.slice)
     host.island_poses=data.poses
+    sim._receipts=data.get("command_receipts",{}).duplicate(true)
     sim._live=data.live.duplicate(true)
     sim._talk_origin=data.origins.duplicate(true)
     for origin: Dictionary in sim._talk_origin.values():
@@ -85,9 +90,11 @@ func write(slot: int, state: Dictionary, expected_revision: int) -> Dictionary:
     var sim: SeasonSimulation
     var slice: ConversationSlice
     var poses: Dictionary={}
-    if live_session!=null and live_session.checkpoint()==state:
+    if live_session!=null:
+        if live_session.island_slice==null or live_session.checkpoint()!=state:return {"status":"conflict"}
         sim=live_session._simulation;slice=live_session.island_slice;poses=live_session.island_poses
     else:
+        if previous.status!="empty":return {"status":"session_required"}
         sim=SeasonSimulation.restore(state,false,9,catalog)
         slice=ConversationSlice.new(sim)
     var raw:=encode(sim,slice,poses)

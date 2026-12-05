@@ -227,6 +227,16 @@ func _island_social_motion(delta: float) -> bool:
         agent.target_desired_distance=1.5
         var toward:=agent.get_next_path_position()-global_position
         toward.y=0
+        var before:=global_position
         walk_direction(toward.normalized(),false,delta)
+        var moved:=Vector2(global_position.x-before.x,global_position.z-before.z).length()
+        travel_distance+=moved
+        _no_progress=maxf(0,_no_progress-delta*2) if moved>.007 else _no_progress+delta
+        if _no_progress>=4.0:
+            var objective:=ConversationObjectives.pursuing_for(local_host.island_slice.state,contestant,str(intention.to))
+            if not objective.is_empty():ConversationObjectives.set_status(local_host.island_slice.state,sim,objective,"reconsidered","path_blocked")
+            sim._drop_intention(contestant)
+            _no_progress=0
+            target_activity=&""
         set_motion(&"Walk")
     return true

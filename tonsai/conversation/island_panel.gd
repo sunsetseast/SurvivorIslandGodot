@@ -3,6 +3,8 @@ extends "res://application/conversation_m2/play.gd"
 ## Reuses the approved Play Mode renderer/navigation against the live host.
 var camp: Object
 var compact := false
+var finished := false
+var _was_active := false
 var chip: Button
 var clock: Button
 var portrait := TextureRect.new()
@@ -34,7 +36,18 @@ func _start(_id: String) -> void:
     pass
 
 func is_open() -> bool:
-    return session.slice.active() or not camp.local_host.conversation_view().get("invitation",{}).is_empty()
+    return finished or session.slice.active() or not camp.local_host.conversation_view().get("invitation",{}).is_empty()
+
+func _choose(key: String,subject := "") -> void:
+    if finished:
+        finished=false
+        compact=false
+        page={"kind":"home"}
+        navigation.clear()
+        refresh()
+        camp.hud.refresh()
+        return
+    super._choose(key,subject)
 
 func _cycle_clock() -> void:
     var modes: Array=camp.local_host.clock_modes()
@@ -47,6 +60,10 @@ func refresh() -> void:
     if camp.local_host.paused:
         root.hide()
         return
+    var active:=session.slice.active()
+    if active:session.selected=str(session.slice.state.live.npc);finished=false
+    elif _was_active and not session.slice.state.archive.is_empty():finished=session.slice.state.archive.back().reason=="natural_close"
+    _was_active=active
     var opened:=is_open()
     root.visible=opened
     if not opened:
@@ -56,10 +73,16 @@ func refresh() -> void:
         return
     super.refresh()
     scene_picker.hide();person_picker.hide()
+    if finished:
+        _clear()
+        topic.text="Conversation ended. You can review History or return to camp."
+        more_button.hide();back_button.hide()
+        end_button.show();end_button.text="Back to camp"
+    else:end_button.text="End"
     column.visible=not compact
     chip.visible=compact
     clock.text=camp.local_host.clock_mode().capitalize()
-    var id: String=str(session.slice.state.live.get("npc",camp.local_host.conversation_view().get("invitation",{}).get("from","")))
+    var id: String=session.selected if finished else str(session.slice.state.live.npc) if active else str(camp.local_host.conversation_view().get("invitation",{}).get("from",""))
     var entry:=_cast.get_by_id(int(id))
     var path: String=entry.get("portrait_path","")
     if not path.is_empty() and ResourceLoader.exists(path):portrait.texture=load(path) as Texture2D
@@ -81,11 +104,13 @@ func _layout() -> void:
     var width:=minf(safe.size.x, maxf(560,safe.size.x*.66))
     if page.kind=="history":width=safe.size.x
     column.position=Vector2(safe.end.x-width,maxf(safe.position.y+70,80))
-    column.size=Vector2(width,maxf(240,safe.end.y-column.position.y))
+    # Leave an uncovered lower strip where the camera thumb can acquire its
+    # gesture while the conversation stays readable and the movement thumb lives.
+    column.size=Vector2(width,maxf(225,safe.end.y-column.position.y-55))
     var background: ColorRect=root.get_child(0)
     background.set_anchors_preset(Control.PRESET_TOP_LEFT)
-    background.position=column.position-Vector2(6,6)
-    background.size=column.size+Vector2(12,12)
+    background.position=column.position-Vector2(6,0)
+    background.size=column.size+Vector2(12,6)
     background.color=Color("152722f2")
     background.visible=not compact
     chip.position=Vector2(safe.end.x-230,safe.position.y+75)
@@ -101,12 +126,13 @@ func _process(delta: float) -> void:
     _poll+=delta
     if _poll<.2:return
     _poll=0
-    var signature:=JSON.stringify([camp.local_host.paused,session.slice.state.live.get("id",0),session.slice.state.live.get("beats",0),camp.local_host.conversation_view().get("invitation",{}),session.slice.private_enough() if session.slice.active() else false])
+    var card: Dictionary={} if session.slice.active() else camp.local_host.conversation_view().get("invitation",{})
+    var signature:=JSON.stringify([camp.local_host.paused,session.slice.state.archive.size(),session.slice.state.live.get("id",0),session.slice.state.live.get("beats",0),card,session.slice.private_enough() if session.slice.active() else false])
     if signature!=_signature:
         _signature=signature
         refresh()
     if _review:
-        var data: Dictionary={"build_sha":ProjectSettings.get_setting("marooning_build/implementation_sha",""),"ruleset":10,"active":session.slice.active(),"tick":session.simulation().tick,"player":{"position":[camp.player.position.x,camp.player.position.y,camp.player.position.z],"heading":camp.player.rendered_yaw(),"swimming":camp.player.swimming()},"participants":camp.inhabitants.map(func(npc)->Dictionary:return {"id":npc.contestant,"position":[npc.position.x,npc.position.y,npc.position.z],"available":SocialInitiative.available(session.simulation(),npc.contestant)}),"controls":_controls(root),"selection":session.slice.selection() if session.slice.active() else {},"history":session.history(),"page":page.kind,"compact":compact,"cloud":false,"season_store":ConversationIslandSave.ROOT,"layout_overflow":column.get_combined_minimum_size().y>column.size.y+.5,"gaps":session.slice.gaps}
+        var data: Dictionary={"build_sha":ProjectSettings.get_setting("marooning_build/implementation_sha",""),"ruleset":10,"active":session.slice.active(),"tick":session.simulation().tick,"player":{"position":[camp.player.position.x,camp.player.position.y,camp.player.position.z],"heading":camp.player.rendered_yaw(),"swimming":camp.player.swimming()},"participants":camp.inhabitants.map(func(npc)->Dictionary:return {"id":npc.contestant,"position":[npc.position.x,npc.position.y,npc.position.z],"available":SocialInitiative.available(session.simulation(),npc.contestant)}),"controls":_controls(root),"selection":session.slice.selection() if session.slice.active() else {},"history":session.history(),"continuation_hash":JSON.stringify(ConversationLab.canonical(session.slice.state.live),"",true).sha256_text(),"bounds":_css_rect(scroll),"dialogue":{"text":current.text,"bounds":_css_rect(current),"scroll":current.get_v_scroll_bar().value,"maximum":current.get_v_scroll_bar().max_value-current.get_v_scroll_bar().page},"history_scroll":{"value":history.get_v_scroll_bar().value,"maximum":history.get_v_scroll_bar().max_value-history.get_v_scroll_bar().page},"page":page.kind,"compact":compact,"finished":finished,"cloud":false,"season_store":ConversationIslandSave.ROOT,"layout_overflow":column.get_combined_minimum_size().y>column.size.y+.5,"gaps":session.slice.gaps}
         JavaScriptBridge.get_interface("window").conversationIsland=JSON.stringify(data)
 
 func _exit_tree() -> void:

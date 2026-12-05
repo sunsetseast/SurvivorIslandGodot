@@ -206,6 +206,8 @@ func refresh() -> void:
     var docked := _conversation_docked()
     if camp.island_panel!=null:
         for button: BaseButton in [quality_button,reset_button,sensitivity_button,steering_button,controller_button,diagnostics_button,trace_button]:button.visible=not docked
+        if not camp._review:
+            diagnostics_button.hide();trace_button.hide()
         if docked:diagnostics.hide()
     var view := camp.session.view("tonsai")
     if view.get("marooning_season", false):

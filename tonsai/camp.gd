@@ -194,7 +194,7 @@ func _spawn_cast() -> void:
             if local_host.island_slice!=null and local_host.island_poses.has(id):
                 var saved_pose: Dictionary=local_host.island_poses[id]
                 var point: Array=saved_pose.get("position",[])
-                if CampGathering.point(point):npc.position=Vector3(point[0],point[1],point[2]);npc.rotation.y=float(saved_pose.get("heading",0))
+                if CampGathering.point(point):npc.position=Vector3(point[0],point[1],point[2]);npc.set_heading(float(saved_pose.get("heading",0)));npc.delay=float(saved_pose.get("delay",0))
             elif state.routes.has(id) or CampGathering.held(state,id) != "":
                 var saved: Array = state.positions[id]
                 npc.position = site.ground(float(saved[0]),float(saved[2])) + Vector3.UP*.14
@@ -204,7 +204,7 @@ func _spawn_cast() -> void:
 func checkpoint_player() -> bool:
     if local_host!=null and local_host.island_slice!=null:
         for npc: TonsaiNpc in inhabitants:
-            local_host.island_poses[npc.contestant]={"position":[npc.position.x,npc.position.y,npc.position.z],"heading":npc.rotation.y}
+            local_host.island_poses[npc.contestant]={"position":[npc.position.x,npc.position.y,npc.position.z],"heading":npc.travel_heading,"delay":npc.delay}
     var point := player.position
     if not _valid_point(point):
         return false
@@ -322,6 +322,7 @@ func nearby() -> TonsaiNpc:
     for candidate in inhabitants:
         if candidate.is_remote_human:
             continue
+        if local_host!=null and local_host.island_slice!=null and not SocialInitiative.available(local_host._simulation,candidate.contestant):continue
         var separation := player.global_position.distance_to(candidate.global_position)
         if separation >= distance:
             continue
@@ -370,6 +371,7 @@ func _apply_talk_result(result: Dictionary) -> void:
                         partner.talking_to = null
                     if island_panel!=null:
                         island_panel.refresh()
+                        hud.refresh()
                     elif hud.conversation != null:
                         hud.conversation.refresh()
                     else:
@@ -379,7 +381,9 @@ func _apply_talk_result(result: Dictionary) -> void:
             hud.reply.text=event.reply
         "conversation_beat":
             player.presentation.select(&"Talk")
-            if island_panel!=null:island_panel.refresh()
+            if island_panel!=null:
+                island_panel.refresh()
+                hud.refresh()
             elif hud.conversation != null: hud.conversation.refresh()
             if event.get("ended", false):
                 _apply_talk_result({"ok":true, "event":{"type":"conversation_closed", "with":event.with}})
@@ -393,6 +397,7 @@ func _apply_talk_result(result: Dictionary) -> void:
             player.presentation.select(&"Idle")
             if island_panel!=null:
                 island_panel.refresh()
+                hud.refresh()
             elif hud.conversation != null:
                 hud.conversation.refresh()
             else:
@@ -422,6 +427,7 @@ func _physics_process(delta: float) -> void:
         if _standalone:
             local_host.set_paused(dialogue_holds(),dialogue_holds())
             local_host.step(delta)
+        if local_host.island_slice!=null:local_host.sync_island_conversation(true)
         # v9: the engine may close the exchange on its own (separation, wrap-up).
         if is_instance_valid(partner) and conversation_v9() and not local_host.in_conversation():
             _apply_talk_result({"ok":true, "event":{"type":"conversation_closed", "with":partner.contestant}})

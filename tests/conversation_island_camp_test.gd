@@ -9,10 +9,19 @@ func frames(n: int) -> void:
     for i in n:
         await physics_frame
         if camp!=null:camp.local_host.step(1.0/60)
+func touch(id: int,point: Vector2,pressed: bool) -> void:
+    var event:=InputEventScreenTouch.new()
+    event.index=id;event.position=point;event.pressed=pressed
+    root.push_input(event,true)
+func drag(id: int,point: Vector2,relative: Vector2) -> void:
+    var event:=InputEventScreenDrag.new()
+    event.index=id;event.position=point;event.relative=relative
+    root.push_input(event,true)
 func _initialize() -> void:
     call_deferred("run")
 func run() -> void:
     root.size=Vector2i(956,440)
+    root.content_scale_size=Vector2i(956,440)
     var cast:=SurvivorContestantCatalog.new()
     var fixture:=not cast.available
     if fixture:cast=OpeningFixture.catalog()
@@ -53,8 +62,10 @@ func run() -> void:
     check(host.island_slice.state.live.beats==1 and not host.island_slice.selection().primary.is_empty(),"actual first encounter response through reused panel")
     for size: Vector2i in [Vector2i(956,440),Vector2i(812,375)]:
         root.size=size
+        root.content_scale_size=size
         await frames(3)
         panel._layout()
+        check(root.get_visible_rect().size==Vector2(size),"actual logical viewport matches target landscape")
         check(panel.column.get_combined_minimum_size().y<=panel.column.size.y+.5,"landscape panel height "+str(size))
         check(panel.column.position.x>size.x*.2,"world/movement area remains visible "+str(size))
     panel._navigate({"kind":"categories"})
@@ -63,9 +74,37 @@ func run() -> void:
     panel._show_history()
     check(panel.history.visible and not panel.history.text.is_empty(),"readable history")
     panel._show_history()
+    host.island_slice._finish_close("natural_close","test_presentation")
+    panel.refresh()
+    check(panel.finished and panel.root.visible and panel.end_button.text=="Back to camp","NPC ending stays readable until dismissed")
+    check(not panel._controls(panel.root).has("tomorrow"),"no Laboratory idle shortcuts leak into camp")
+    panel._choose("leave")
+    await frames(3)
+    check(camp.begin_talk(),"real conversation can resume after ending")
+    var home:=camp.hud.touch.home()
+    var viewport:=root.get_visible_rect().size
+    var look:=Vector2(viewport.x-40,viewport.y-20)
+    var yaw:=camp.player.yaw
+    var beats:=int(host.island_slice.state.live.beats)
+    touch(201,home,true);touch(202,look,true)
+    await frames(2)
+    drag(201,home-Vector2(0,30),Vector2(0,-30))
+    drag(202,look-Vector2(45,0),Vector2(-45,0))
+    await frames(10)
+    check(camp.hud.touch.move_finger==201 and camp.hud.touch.look_finger==202,"dialogue leaves independent movement and camera touch ownership")
+    check(absf(camp.player.yaw-yaw)>.02 and host.island_slice.state.live.beats==beats,"camera drag works without selecting dialogue")
+    touch(201,home,false);touch(202,look,false)
+    await frames(2)
     var before:=camp.player.position
+    host.set_clock_mode("held")
+    host._accumulator=0
+    var held_tick:=sim.tick
+    var closed_tick:=-1
     camp.player.touch_direction=Vector2(0,-1)
-    await frames(120)
+    for i in 120:
+        await frames(1)
+        if closed_tick<0 and not host.island_slice.active():closed_tick=sim.tick
+    check(closed_tick==held_tick,"Held physical departure closes without advancing the conversation clock")
     camp.player.touch_direction=Vector2.ZERO
     check(camp.player.position.distance_to(before)>3,"player can physically walk away")
     check(not host.island_slice.active(),"separation closes real engine and slice")
@@ -73,5 +112,5 @@ func run() -> void:
     host.close_island_conversations()
     await physics_frame
     if fixture:DirAccess.remove_absolute(SurvivorContestantCatalog.PRIVATE_PATH)
-    print("conversation_island_camp_test: ",checks," checks, ",failures," failures; private_cast=",not fixture)
+    print("conversation_island_camp_test: ",checks," checks, ",failures," failures; catalog_preexisting=",not fixture)
     quit(1 if failures else 0)

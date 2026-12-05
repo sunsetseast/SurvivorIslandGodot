@@ -29,22 +29,47 @@ func run() -> void:
     host.bind_physical_location("tonsai")
     sim.camps.tonsai.interrupt(peer,sim.tick)
     sim.dynamics_observer=func(_a: String,_b: String,_l: String,_m: String)->bool:return true
+    sim.dynamics_observer=func(_a: String,_b: String,_l: String,mode: String)->bool:return mode=="hearing"
+    check(not sim._audience(me,peer).is_empty(),"audible bystanders affect privacy")
+    sim._bystanders(me,peer,{"privacy":"open","seen":{}})
+    check(sim.social_exchange.sightings.values().all(func(rows: Array)->bool:return rows.is_empty()),"hearing alone never fabricates a visual sighting")
+    sim.dynamics_observer=func(_a: String,_b: String,_l: String,_m: String)->bool:return true
+    sim.unavailable[me]="swimming"
+    host.observe_talk(peer,1,true)
+    check(not host.submit({"id":"9".repeat(32),"kind":"talk.begin","actor":me,"target":peer}).ok,"swimming player cannot initiate a live conversation")
+    sim.unavailable.erase(me)
+    var energy: int=sim.conditions[peer].energy
+    sim.conditions[peer].energy=10*LivingCampRules.SCALE
+    host.observe_talk(peer,1,true)
+    check(not host.submit({"id":"0".repeat(32),"kind":"talk.begin","actor":me,"target":peer}).ok,"actual NPC unavailability is authoritative")
+    sim.conditions[peer].energy=energy
     host.observe_talk(peer,1,true)
     var result:=host.submit({"id":"c".repeat(32),"kind":"talk.begin","actor":me,"target":peer})
     check(result.ok and host.island_slice.active(),"real begin opens adaptive conversation: "+str(result.get("reason","")))
     if not host.island_slice.active():quit(1);return
     check(not host.island_slice.selection().primary.is_empty(),"real options available")
     var request: Dictionary={"id":"d".repeat(32),"kind":"talk.choose","actor":me,"target":peer,"key":"introduce_self","subject":"","exchange":host.island_slice.state.live.id,"step":0}
+    host.set_clock_mode("held")
     host.observe_talk(peer,1,true)
     check(host.submit(request).ok,"first encounter real response")
     var memory:=host.island_slice.to_dict()
     var social:=sim.social_state.duplicate(true)
+    var signals: Array=[0]
+    var observed:=func(_result: Dictionary)->void:signals[0]+=1
+    host.resolved.connect(observed)
+    host.observe_talk(peer,1,true)
+    check(host.submit({"id":"c".repeat(32),"kind":"talk.begin","actor":me,"target":peer}).ok,"accepted begin receipt survives current busy state")
+    check(signals[0]==0 and host.island_slice.to_dict()==memory,"cached receipt does not repeat presentation effects")
+    host.resolved.disconnect(observed)
     host.observe_talk(peer,1,true)
     check(host.submit(request).ok and host.island_slice.to_dict()==memory and sim.social_state==social,"retry does not duplicate memory or relationships")
     var provider:=ConversationIslandSave.new(LocalDataStore.new("m5-regression"),cast)
     provider.erase(1)
     provider.live_session=host
     check(provider.write(1,sim.snapshot(),0).status=="valid","complete island generation written")
+    var stale:=sim.snapshot()
+    stale.revision=int(stale.revision)+1
+    check(provider.write(1,stale,1).status=="conflict","mismatched live snapshot cannot replace memories with a fresh slice")
     var saved:=provider.inspect(1)
     check(saved.status=="valid" and saved.state.configuration==config,"configuration retained")
     var restored:=provider.restore(saved.raw)
@@ -55,8 +80,11 @@ func run() -> void:
     check(rs._live==sim._live and rs._talk_origin==sim._talk_origin and rs._talk_anchor==sim._talk_anchor,"walk-away origins and exchange authority retained")
     restored.session.bind_physical_location("tonsai")
     rs.dynamics_observer=sim.dynamics_observer
+    restored.session.set_clock_mode("held")
+    var held_tick:=rs.tick
     restored.session.observe_talk(peer,1,true)
     check(restored.session.submit(request).ok and restored.session.island_slice.to_dict()==memory,"once-only effects survive restore")
+    check(rs.tick==held_tick,"replayed command does not charge Held time again after reload")
     var other:=ConversationIslandSave.new(LocalDataStore.new("m5-other-namespace"),cast)
     check(other.root_for(1)!=provider.root_for(1) and provider.root_for(1).begins_with(ConversationIslandSave.ROOT),"M5 slot and owner isolation")
     check(not provider.root_for(1).begins_with(ConversationSeasonStore.ROOT),"standalone M4 save isolation")
@@ -93,5 +121,5 @@ func run() -> void:
     restored.session.close_island_conversations()
     host.close_island_conversations()
     if fixture:DirAccess.remove_absolute(SurvivorContestantCatalog.PRIVATE_PATH)
-    print("conversation_island_test: ",checks," checks, ",failures," failures; private_cast=",not fixture)
+    print("conversation_island_test: ",checks," checks, ",failures," failures; catalog_preexisting=",not fixture)
     quit(1 if failures else 0)

@@ -38,6 +38,7 @@ var _slot_mode := false
 var _v9_test_pathway := false
 var _island_v10 := false
 var _island_saving := false
+var _island_ui_factor := -1.0
 var _island_restore: LocalGameSession
 var _confirm_slot := 0
 var _exit_confirmation := false
@@ -117,7 +118,7 @@ func _ready() -> void:
         if window.visualViewport != null:
             _visual_resize = JavaScriptBridge.create_callback(_visual_viewport_changed)
             window.visualViewport.addEventListener("resize", _visual_resize)
-    auth.restore_session.call_deferred()
+    if not _island_v10:auth.restore_session.call_deferred()
     _main("Local storage is unavailable. Progress may be lost." if not profile.available \
             else "Experimental v10 island: local saves are isolated; cloud and multiplayer are disabled." if _island_v10 else "Phase 5E v9 test build: saves are kept apart from normal play and stay on this device." if _v9_test_pathway else "")
 
@@ -213,10 +214,15 @@ func _process(delta: float) -> void:
         return
     _review_elapsed = 0.0
     var actions := {}
+    var action_rects: Dictionary={}
     var size := get_viewport().get_visible_rect().size
     for key: String in _actions:
         var center: Vector2 = _actions[key].get_global_rect().get_center() / size
         actions[key] = [center.x, center.y]
+        if _island_v10:
+            var css:=Vector2(float(_review.innerWidth),float(_review.innerHeight))
+            var rect: Rect2=_actions[key].get_global_rect()
+            action_rects[key]=[rect.position.x*css.x/size.x,rect.position.y*css.y/size.y,rect.size.x*css.x/size.x,rect.size.y*css.y/size.y]
     if screen == Screen.SELECTION and is_instance_valid(_selection):
         _review.survivorApp = JSON.stringify({"screen":"SELECTION", "actions":actions,
             "selection":_selection.review_state(), "season":"", "ui_font":_ui.theme.default_font.get_font_name()})
@@ -238,7 +244,7 @@ func _process(delta: float) -> void:
         "preferences": profile.preferences, "season": view.get("season_id", ""),
         "tick": view.get("tick", 0), "knowledge": view.get("knowledge", []).size(),
         "location_ms": _location_ms, "unload_ms": _unload_ms, "save_usec": _save_usec,
-        "island_v10":_island_v10,"save_busy":_island_saving,"save_namespace":saves.store.storage_prefix,
+        "action_rects":action_rects,"island_v10":_island_v10,"save_busy":_island_saving,"save_namespace":saves.store.storage_prefix,
         "step_usec": session.last_step_usec if session != null else 0,
         "title_elapsed": _title_environment.elapsed if is_instance_valid(_title_environment) else 0.0,
         "title_camera": var_to_str(_title_environment.camera.position) if is_instance_valid(_title_environment) else "",
@@ -263,8 +269,9 @@ func _main(message := "") -> void:
     _button("new", "New Game", _new_game)
     _button("load", "Load Game", _slots.bind(false))
     _button("settings", "Settings", _settings)
-    _button("account", "Account", _accounts.open)
-    _button("multiplayer", "Multiplayer Test", _open_multiplayer)
+    if not _island_v10:
+        _button("account", "Account", _accounts.open)
+        _button("multiplayer", "Multiplayer Test", _open_multiplayer)
     _button("credits", "Credits", _credits)
     _status.visible = not _status.text.is_empty()
     _build_brand()
@@ -593,6 +600,9 @@ func _session_menu() -> void:
             _button("supplies", "Tribal Supplies", _show_supplies, row)
         if _island_v10:_button("backup", "Backup", _island_backup, row)
         _button("menu", "Main Menu", _exit_session, row)
+    if _island_v10:
+        _island_ui_factor=-1
+        _style_island_session()
 
 func _save(manual: bool) -> bool:
     if _island_v10:
@@ -800,6 +810,9 @@ func _button(key: String, label: String, action: Callable, parent: Control = nul
     return button
 
 func _identity_changed() -> void:
+    if _island_v10:
+        cloud.bind(null,null)
+        return
     var previous := saves
     var signed_in := not auth.account.is_empty() and not auth.recovery_pending()
     if remote != null and not signed_in:
@@ -846,6 +859,7 @@ func _menu_scale() -> float:
     return maxf(.6, _ui.size.y / 540.0)
 
 func _layout_menus() -> void:
+    if _island_v10 and screen==Screen.SESSION:_style_island_session()
     _update_account_layout()
     _layout_brand()
     for child: Node in _ui.get_children():
@@ -1223,3 +1237,24 @@ func _import_island_backup() -> void:
     var result: Dictionary=(saves as ConversationIslandSave).import_archive(text,index,profile.guest_id)
     if result.ok:result.ok=await _flush_island()
     _draw_slots("Complete island backup imported into slot %d."%index if result.ok else "Backup could not be imported. Existing seasons were not replaced.")
+
+
+func _style_island_session() -> void:
+    if _stack==null or not is_instance_valid(_stack) or screen!=Screen.SESSION:return
+    var factor:=1.0
+    if OS.has_feature("web"):
+        factor=_ui.size.y/maxf(1,float(JavaScriptBridge.get_interface("window").innerHeight))
+    if absf(factor-_island_ui_factor)<.001:return
+    _island_ui_factor=factor
+    var panel:=_stack.get_parent() as PanelContainer
+    if panel!=null:panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+    _stack.add_theme_constant_override("separation",roundi(4*factor))
+    for key: String in ["save","supplies","backup","menu"]:
+        if not _actions.has(key):continue
+        var control: Button=_actions[key]
+        M2ConversationStyle.style_button(control,"pill",roundi(16*factor))
+        control.add_theme_font_override("font",M2ConversationStyle.body_font())
+        control.custom_minimum_size=Vector2(80,44)*factor
+        if key=="supplies":control.text="Supplies"
+    _status.add_theme_font_override("font",M2ConversationStyle.body_font())
+    _status.add_theme_font_size_override("font_size",roundi(13*factor))
