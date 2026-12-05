@@ -113,6 +113,12 @@ func open(npc: String, initiator: String, motive := "", privacy := "open") -> bo
     line_origin="reply"
     return true
 
+static func _response_row(move: String) -> Dictionary:
+    for list: Array in ConversationMoves.RESPONSES.values():
+        for response: Dictionary in list:
+            if response.key == move: return response
+    return {}
+
 ## The current selection payload (contract §1.3). Empty when no exchange.
 func selection() -> Dictionary:
     if state.live.is_empty(): return {}
@@ -157,6 +163,13 @@ func choose(key: String, subject := "") -> Dictionary:
         var labels: Array = row.labels
         var variant := SocialExchange.roll(str(sim.rng.seed),"%s:%s:%d:label:%s" % [live.player,live.npc,int(live.id),key]) % labels.size()
         label = ConversationSliceLines.render(str(labels[variant]),{"subject":name_of(chosen_subject),"player":name_of(live.player)})
+    # M4: a menu label may describe intent ("Bluff: ..."); the player speaks
+    # only the in-world line, identical to the sincere answer.
+    var spoken_row := _response_row(move)
+    if spoken_row.has("spoken"):
+        var spoken: Array = spoken_row.spoken
+        var pick := SocialExchange.roll(str(sim.rng.seed),"%s:%s:%d:label:%s" % [live.player,live.npc,int(live.id),key]) % spoken.size()
+        label = ConversationSliceLines.render(str(spoken[pick]),{"subject":name_of(chosen_subject),"player":name_of(live.player)})
     var base_live: Dictionary=sim._live.get(live.player,{})
     if not str(base_live.get("request","")).is_empty():
         var answer: String={"agree_request":"agree","decline_request":"decline","defer_request":"defer"}.get(move,"defer")
@@ -318,17 +331,18 @@ func host_truth(row: Dictionary) -> void:
     rec["tick"] = sim.tick
     state.host.append(rec)
 
-func npc_least_trusted() -> String:
+func npc_plausible_cover(ally: String) -> String:
     var npc: String = state.live.npc
-    var worst := ""
-    var low := 451
+    var best := ""
+    var gap := 100000
     for id: String in sim.roster:
-        if id == npc or id == state.live.player or sim.roster[id].tribe != sim.roster[npc].tribe or sim.roster[id].status != "active": continue
-        var t := int(sim.social_state.owners[npc].edges[id].scores[1])
-        if t < low or t == low and id < worst:
-            worst = id
-            low = t
-    return worst
+        if id == npc or id == ally or id == state.live.player or sim.roster[id].tribe != sim.roster[npc].tribe or sim.roster[id].status != "active": continue
+        var e: Array = sim.social_state.owners[npc].edges[id].scores
+        var d := absi(int(e[1]) - 500) + absi(int(e[0]) - 500)
+        if d < gap or d == gap and id < best:
+            best = id
+            gap = d
+    return best
 
 ## Autonomous NPC-to-NPC exchange (M4.2): only between available NPCs in
 ## sight of each other (no teleport, no background omniscience). The speaker
@@ -360,7 +374,7 @@ func npc_exchange(a: String, b: String, row: Dictionary) -> Dictionary:
             "place":place, "sig":3, "text_ref":"n%d" % exchange, "prop":{"pred":"told_seen_together", "args":[x, y, b], "source_record":int(seen.id)}})
         var trust := int(sim.social_state.owners[b].edges[a].scores[1])
         var heard := ConversationMemory.remember(state.memory, b, {"kind":"observation", "class":"observation", "channel":"told", "source":a, "chain":[a], "counterparty":x, "subject":y,
-            "witnesses":[x, y], "day":sim.day(), "tick":sim.tick, "place":place, "sig":3, "confidence":clampi(trust, 100, 900), "text_ref":"n%d" % exchange, "prop":{"pred":"seen_together", "args":[x, y]}})
+            "witnesses":[x, y], "day":sim.day(), "tick":sim.tick, "place":place, "sig":3, "confidence":clampi(trust, 100, 600), "text_ref":"n%d" % exchange, "prop":{"pred":"seen_together", "args":[x, y]}})
         if x != b: sim._claim(b, a, x, "seen_talking", "npc:%d" % exchange, 0, y if y != b else "", clampi(trust, 0, 1000))
         sim._remember(b, a, 5, sim._talk_key("slice-npc:%d" % exchange), sim.tick, sim.day(), sim.roster[b].location, "participant", 0, "", 0, "share_observation", 0, [1, 0, 0, 3])
         host_truth({"speaker":a, "listener":b, "pred":"seen_together", "about":y, "stance":"sincere"})

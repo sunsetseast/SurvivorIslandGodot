@@ -48,7 +48,7 @@ func _objectives() -> void:
     s.selected = "partner"
     check(s.answer_invitation("accept").ok, "player accepts")
     var first: Dictionary = s.slice.line_log.back() if not s.slice.line_log.is_empty() else {}
-    check(str(first.get("text", "")).contains("well") and s.slice.state.live.agenda.id == "verify_observation", "I6 talk cites the owned observation: " + str(first.get("text", "")))
+    check(str(first.get("text", "")).contains("Dana") and not str(first.get("text", "")).contains("well") and s.slice.state.live.agenda.id == "verify_observation", "I6/O4 an unstyled observer probes indirectly and keeps the sighting private: " + str(first.get("text", "")))
     print("TRANSCRIPT investigate: ", first.get("name", ""), ": ", first.get("text", ""))
     check(s.slice.open_expectation().get("kind", "") == "confirm_observation", "the citation opens an answerable expectation")
     s.choose("qualify_seen")
@@ -87,6 +87,8 @@ func _semantic_and_deception() -> void:
     var me := s.lab.player()
     var third: String = s.lab.roles.third
     check(s.choose("bluff_trust", third).ok, "I7 explicit bluff option resolves")
+    var spoken: Array = s.slice.state.live.history.filter(func(h: Dictionary) -> bool: return str(h.get("speaker", "")) == me)
+    check(not spoken.is_empty() and not str(spoken.back().text).contains("Bluff") and str(spoken.back().text).contains(s.slice.name_of(third)), "I7 the bluff is spoken as an in-world line: " + (str(spoken.back().text) if not spoken.is_empty() else ""))
     var claims: Array = s.slice.state.memory.ledger.get(npc, []) + s.slice.state.memory.ring.get(npc, [])
     var heard: Array = claims.filter(func(r: Dictionary) -> bool: return r.prop.get("pred", "") == "says_trusts" and r.prov == "claim")
     check(heard.size() == 1 and not JSON.stringify(heard).contains("stance") and not JSON.stringify(heard).contains("truth"), "I7 listener stores a claim with no truth flag")
@@ -119,6 +121,11 @@ func _semantic_and_deception() -> void:
     var r := ConversationSliceDemos.run(ConversationSliceDemos.find("M2.B5"))
     var host: Array = r.slice_state.get("host", [])
     check(host.any(func(h: Dictionary) -> bool: return h.stance in ["false", "withheld"] and h.pred == "says_trusts"), "I7 deceptive, guarded NPC does not disclose sincerely: %s" % [host])
+    var said5 := " / ".join(r.transcript.map(func(l: Dictionary) -> String: return str(l.text)))
+    check(not said5.contains("lean the same way") and not said5.contains("good to be open"), "O1 withholding never sounds like agreement: " + said5)
+    var told: Array = r.slice_state.memory.rows.filter(func(m: Dictionary) -> bool: return m.prop.get("pred", "") == "npc_trust_opinion") if r.slice_state.memory.has("rows") else []
+    var withheld := host.any(func(h: Dictionary) -> bool: return h.stance == "withheld" and h.pred == "says_trusts")
+    check(not withheld or told.is_empty(), "O1 truth record and the player's told memory agree")
     var d := ConversationSliceSession.new()
     d.start("D")
     var stances := {}
@@ -171,6 +178,10 @@ func _npc_to_npc() -> void:
             if s.answer_invitation("accept").ok:
                 var said := " / ".join(s.slice.state.live.history.map(func(h: Dictionary) -> String: return str(h.get("text", ""))))
                 print("TRANSCRIPT relay: ", said)
-                check(said.contains(s.slice.name_of(a)), "D talk cites the source of the told observation: " + said)
+                var named := ConversationMemory.recall(s.slice.state.memory, me, {"kinds":["observation"]}, sim.day()).any(func(m: Dictionary) -> bool: return m.prop.get("pred", "") == "watched_by")
+                var low_guard := int(ConversationObjectives.profile(sim, b).guard) <= 1
+                check((said.contains("Someone mentioned") and not said.contains(s.slice.name_of(a)) and not named and not low_guard) or (low_guard and said.contains(s.slice.name_of(a)) and named), "O2 source named only by a careless relayer, and then the player learns who was watching: " + said)
+                var heard_conf := int(s.slice.state.memory._index[b].rows[int(res.shared)].confidence)
+                check(heard_conf <= 600, "O7 a told observation stays below firsthand confidence (%d)" % heard_conf)
     print("TRANSCRIPT npc: ", JSON.stringify(s.slice.line_log.map(func(l: Dictionary) -> String: return "%s: %s" % [l.name, l.text])))
     s.close()

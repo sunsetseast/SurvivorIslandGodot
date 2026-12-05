@@ -67,7 +67,9 @@ static func npc_turn(slice: ConversationSlice, move: String, subject: String, op
             live.topic["subject"] = subject
             # One reaction beat, from the NPC's own state (same in every branch).
             var view := slice.npc_view_of(subject)
-            slice.say({"trusts":"ask_reason_agree", "seen":"ask_reason", "unknown":"ask_reason_unknown"}[view], {"subject":slice.name_of(subject)}, "ask_reason")
+            # Oracle M4 #1: an NPC that would not disclose does not echo agreement.
+            if view == "trusts" and npc_stance(slice.sim, str(live.npc), subject) != "sincere": view = "noncommittal"
+            slice.say({"trusts":"ask_reason_agree", "seen":"ask_reason", "unknown":"ask_reason_unknown", "noncommittal":"ask_reason_noncommittal"}[view], {"subject":slice.name_of(subject)}, "ask_reason")
             slice.expect("trust_reason", subject)
             mark(live, "ask_reason")
             asked = true
@@ -223,11 +225,13 @@ static func _run_agenda_move(slice: ConversationSlice) -> void:
             var family := "reciprocate_early" if live.used.has("refused") else "reciprocate" if not other.is_empty() else "reciprocate_you" if close else "reciprocate_early"
             # M4 disclosure stance from the NPC's own profile and knowledge.
             var stance := npc_stance(slice.sim, str(live.npc), other) if family == "reciprocate" else "sincere"
-            if stance == "withheld": family = "trust_cautious"
+            # Withholding is non-committal and leaves no told claim; a false claim
+            # names a plausible, low-cost cover (Oracle M4 #1, #5).
+            if stance == "withheld": family = "reciprocate_withheld"
             elif stance == "false":
-                other = slice.npc_least_trusted()
-                if other.is_empty(): family = "trust_cautious"
-            slice.host_truth({"speaker":live.npc, "listener":live.player, "pred":"says_trusts", "about":other, "stance":stance if family == "reciprocate" else "withheld"})
+                other = slice.npc_plausible_cover(other)
+                if other.is_empty(): family = "reciprocate_withheld"
+            slice.host_truth({"speaker":live.npc, "listener":live.player, "pred":"says_trusts", "about":other if family == "reciprocate" else "", "stance":stance if family == "reciprocate" else "withheld"})
             slice.say(family, {"other":slice.name_of(other)}, "share")
             if family == "reciprocate": slice.remember(live.player, "disclosure_strategic", live.npc, 4, {"pred":"npc_trust_opinion", "args":[live.npc,other]}, "told")
         "cite_evidence":
@@ -330,7 +334,16 @@ static func _cite_evidence(slice: ConversationSlice) -> bool:
     var b := str(row.subject)
     var other := b if a == live.player else a
     var family := "cite_seen_you" if live.player in [a, b] else "cite_seen_pair"
-    if row.channel == "told": family = "cite_told_you" if live.player in [a, b] else "cite_told_pair"
+    var style := str(slice.sim.roster[live.npc].get("style", ""))
+    var p := ConversationObjectives.profile(slice.sim, str(live.npc))
+    # Oracle M4 #4: only open players confront; others probe indirectly and keep the sighting private.
+    if family == "cite_seen_you" and style not in ["Power Player", "Wildcard"]: family = "probe_pair"
+    var named := false
+    if row.channel == "told":
+        # Oracle M4 #2: sources stay vague unless the speaker is careless or stirring.
+        named = int(p.guard) <= 1 or style == "Wildcard"
+        family = ("cite_told_you" if live.player in [a, b] else "cite_told_pair") if named else ("cite_vague_you" if live.player in [a, b] else "cite_vague_pair")
+        if named: slice.remember(live.player, "observation", str(row.source), 3, {"pred":"watched_by", "args":[str(row.source), live.player]}, "told", str(row.source))
     slice.say(family, {"subject":slice.name_of(a), "other":slice.name_of(other), "when":ConversationSliceLines.when_phrase(int(row.day), slice.sim.day()), "place":str(row.place) if not str(row.place).is_empty() else "camp", "source":slice.name_of(str(row.source))}, "ask")
     slice.remember(live.npc, "callback_used", live.player, 2, {"pred":"cited_evidence", "args":[int(row.id)]}, "own_statement")
     return true

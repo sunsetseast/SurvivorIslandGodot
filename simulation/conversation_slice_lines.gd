@@ -7,6 +7,11 @@ extends RefCounted
 ## Slots: {player} {npc} {subject} {other} {evidence} {when} {place}.
 
 const LINES := {
+    "ask_reason_noncommittal": {"any":["{subject}, huh. What have you seen?","{subject}. Interesting. What makes you say that?"]},
+    "reciprocate_withheld": {"any":["I'm keeping my own read quiet for now.","Still working that out, honestly."]},
+    "probe_pair": {"any":["How are you getting on with {other}?","You and {other} seem to get along. How's that going?"]},
+    "cite_vague_you": {"any":["Someone mentioned seeing you with {other} at the {place}. What was that about?","Someone said you and {other} were talking at the {place}. Should I be worried?"]},
+    "cite_vague_pair": {"any":["Someone mentioned {subject} and {other} off together at the {place}. Have you noticed that?","Someone mentioned {subject} and {other} talking quietly at the {place}. Does that match what you have seen?"]},
     "react_distrust": {"any":["You don't trust {subject}? That's worth knowing. I'll keep my eyes open.","Huh. I hadn't heard anyone say that about {subject} yet."]},
     "react_like_not_trust": {"any":["Liking someone and trusting them aren't the same thing out here. Fair.","That's a careful line to draw with {subject}. I get it."]},
     "react_trust_changing": {"any":["Something change with {subject}? You don't have to say what.","Less now. Okay. I'll remember that."]},
@@ -633,7 +638,7 @@ const LINES := {
     }
 }
 const RHETORICAL := ["greet_known","reply_strategy_direct","react_trust_you","reciprocate","answer_settling"]
-const QUESTIONS := {"cite_seen_you":"confirm_observation","cite_seen_pair":"confirm_observation","cite_told_you":"confirm_observation","cite_told_pair":"confirm_observation","ask_reason_agree":"trust_reason","ask_reason_unknown":"trust_reason","open_practical":"practical_request","reply_observation_unseen":"confirm_observation","open_trust": "trust_who", "ask_reason": "trust_reason", "react_ask_why": "guarded_motive", "guarded_view_question": "guarded_motive", "reply_intro": "how_settling", "reply_settling_q": "how_settling", "recall_prior_meeting": "how_settling", "callback_disclosure": "personal_check", "reply_check_in": "how_settling", "reply_recall_disclosure": "personal_check", "reply_strategy_warm": "strategy_target"}
+const QUESTIONS := {"ask_reason_noncommittal":"trust_reason","probe_pair":"confirm_observation","cite_vague_you":"confirm_observation","cite_vague_pair":"confirm_observation","cite_seen_you":"confirm_observation","cite_seen_pair":"confirm_observation","cite_told_you":"confirm_observation","cite_told_pair":"confirm_observation","ask_reason_agree":"trust_reason","ask_reason_unknown":"trust_reason","open_practical":"practical_request","reply_observation_unseen":"confirm_observation","open_trust": "trust_who", "ask_reason": "trust_reason", "react_ask_why": "guarded_motive", "guarded_view_question": "guarded_motive", "reply_intro": "how_settling", "reply_settling_q": "how_settling", "recall_prior_meeting": "how_settling", "callback_disclosure": "personal_check", "reply_check_in": "how_settling", "reply_recall_disclosure": "personal_check", "reply_strategy_warm": "strategy_target"}
 
 ## When phrases from the day/tick of a stored record (no host truth).
 static func when_phrase(record_day: int, today: int) -> String:
