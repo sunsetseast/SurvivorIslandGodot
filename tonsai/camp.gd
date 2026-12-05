@@ -585,7 +585,11 @@ func _dynamics_witness(owner: String, actor: String, location: String, mode: Str
     var limit: float={"encounter":3.0,"nearby":ConversationTuning.NEARBY_METERS,"sight":ConversationTuning.SIGHT_METERS}.get(mode,SeasonSimulation.REACH)
     if offset.length()>limit: return false
     var locked_talk: bool=is_instance_valid(partner) and ((observer==player and subject==partner) or (subject==player and observer==partner))
-    if offset.length()>1.5 and mode!="hearing" and not (mode=="direct" and locked_talk):
+    # In the live island, a nearby audible opener can request the human's
+    # attention without first controlling their camera. This is co-presence,
+    # not new visual knowledge: sight/nearby perception keeps its view cone.
+    var audible_opener: bool=mode=="direct" and local_host.island_slice!=null
+    if offset.length()>1.5 and mode!="hearing" and not audible_opener and not (mode=="direct" and locked_talk):
         if Vector3(sin(observer.travel_heading),0,cos(observer.travel_heading)).dot(Vector3(offset.x,0,offset.z).normalized())<cos(deg_to_rad(70)): return false
     var ray := PhysicsRayQueryParameters3D.create(observer.global_position+Vector3.UP*1.35,subject.global_position+Vector3.UP*1.35,1)
     return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()

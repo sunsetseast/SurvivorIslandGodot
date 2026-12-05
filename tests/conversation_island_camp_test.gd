@@ -47,6 +47,12 @@ func run() -> void:
     camp.player.set_heading(PI/2)
     sim.camps.tonsai.interrupt(npc.contestant,sim.tick)
     await frames(3)
+    npc.position=camp.player.position+Vector3(2.1,0,0)
+    camp.player.set_heading(-PI/2)
+    check(not SocialInitiative.sees(sim,sim.contestant_for(sim.player_id),npc.contestant),"facing away still excludes visual knowledge")
+    check(sim._direct_presence(npc.contestant,sim.contestant_for(sim.player_id)),"nearby audible approach does not require player eye contact")
+    npc.position=camp.player.position+Vector3(.8,0,0)
+    camp.player.set_heading(PI/2)
     check(camp.begin_talk(),"physically approach actual tribemate and begin")
     var bystander: TonsaiNpc=camp.inhabitants[1]
     var prior:=bystander.position

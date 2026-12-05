@@ -82,3 +82,27 @@ navigation query every frame, and restores the authoritative activity route
 when the conversation opportunity ends. The live-report harness now records
 whole loaded-camp frame costs alongside simulation/objective costs. Final
 measurements and exported verification are pending; no device-FPS claim.
+
+### Durable Web storage and audible approaches
+
+The private development export at `8324e47` passed a real flush barrier (no early
+success), full Chromium-process closure/reopening with exact Held-conversation
+continuation, complete backup download, and an injected rejected flush with an
+explicit failure message. Software raster screenshots from that development
+run were undersized; final delivery captures must use a DPR-1 context and assert
+pixel dimensions, rather than relabelling low-resolution images.
+
+A paired loaded-camp run at `8324e47` reduced the M5 frame-cost regression to
+3.879 ms mean / 6.654 ms p95 against its v9 control's 3.616 / 6.442 ms. It also
+recorded zero player invitations and zero loaded NPC exchanges (11 abstract
+rival exchanges). Those zeros remain evidence, not capability passes. A targeted
+fixture then reproduced the adapter's mutual-eye-contact requirement blocking
+an otherwise audible 2.1-m opener. M5 direct co-presence now uses actual range,
+LOS and non-swimming state without demanding player camera orientation. Visual
+perception still requires its view cone; normal v8/v9 behavior is unchanged.
+Loaded camp assertions pass 27/27. A fresh natural run is still required.
+
+Export QA tools live in `tools/conversation_island`. Recovery fault injection is
+restricted to a disposable test profile's persisted M5 generation; no owner
+browser profile or previous preview storage is used. The three PR workflows
+now consistently check out the PR head SHA rather than an implicit merge ref.
