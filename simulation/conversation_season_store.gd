@@ -52,7 +52,7 @@ static func manifest(root := ROOT) -> Dictionary:
     return body
 
 ## Generation-safe write. Returns {ok, gen, bytes} or {ok:false, reason}.
-static func write(raw: String, root := ROOT) -> Dictionary:
+static func write(raw: String, root := ROOT, recovered_parent := 0) -> Dictionary:
     var counts := census(raw)
     if counts.is_empty(): return {"ok":false, "reason":"archive_invalid"}
     if raw.length() > ConversationSliceSave.MAX_BYTES: return {"ok":false, "reason":"supported_size_exceeded"}
@@ -63,11 +63,21 @@ static func write(raw: String, root := ROOT) -> Dictionary:
     else:
         for name: String in DirAccess.get_files_at(root):
             if name.begins_with("gen-"): last = maxi(last, int(name.trim_prefix("gen-").trim_suffix(".json")))
+    # Explicit recovery must retain the chosen verified checkpoint, not the
+    # damaged head it is replacing. Ordinary writes keep their existing parent.
+    var parent := int(old.active) if old.state == "ok" else 0
+    var parent_entry: Dictionary = old.get("files", {}).get(str(parent), {}) if old.state == "ok" else {}
+    if recovered_parent > 0:
+        var recovered := recover(recovered_parent, root)
+        if not recovered.ok: return {"ok":false, "reason":"recovery_parent_invalid"}
+        parent = recovered_parent
+        last = maxi(last, parent)
+        parent_entry = {"sha256":recovered.raw.sha256_text(), "bytes":recovered.raw.length(), "counts":census(recovered.raw)}
     var gen := last + 1
     if not _write(_path(root, gen), raw) or census(_read(_path(root, gen))) != counts: return {"ok":false, "reason":"verify_failed"}
     var entries := {str(gen):{"sha256":raw.sha256_text(), "bytes":raw.length(), "counts":counts}}
-    if old.state == "ok" and old.get("files", {}).has(str(int(old.active))): entries[str(int(old.active))] = old.files[str(int(old.active))]
-    var body := JSON.stringify({"format":"survivor-m3-manifest", "version":1, "active":gen, "previous":int(old.active) if old.state == "ok" else 0, "files":entries}, "", true)
+    if parent > 0 and not parent_entry.is_empty(): entries[str(parent)] = parent_entry
+    var body := JSON.stringify({"format":"survivor-m3-manifest", "version":1, "active":gen, "previous":parent, "files":entries}, "", true)
     var text := JSON.stringify({"body":body, "sha256":body.sha256_text()})
     if not _write(root + "/" + MANIFEST + ".next", text): return {"ok":false, "reason":"manifest_write_failed"}
     if DirAccess.rename_absolute(root + "/" + MANIFEST + ".next", root + "/" + MANIFEST) != OK: return {"ok":false, "reason":"manifest_activate_failed"}

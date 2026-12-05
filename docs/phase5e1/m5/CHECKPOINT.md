@@ -119,3 +119,33 @@ final-candidate browser/CI/publication checks are still pending. The new camp
 and information tests are now explicitly executed by the build pipeline as well
 as copied into its disposable stage. The full opening driver uses actual touch
 scrolling for contestant selection and checks the packaged source SHA.
+
+### Release verification and recovery-parent correction
+
+`6b40564` passed all three exact-head workflows: Web 47549947889, Character
+47549947979, Tonsai 47549947878. The complete private pipeline passed; its
+production code was unchanged between `ded440e` and `6b40564`. Mounted final-pack
+validation loaded 18 cast entries/portraits, six styles and all 11 branding
+resources. Actual exported touch testing completed configuration, marooning,
+raft/shore/Day-1 transition, live subject binding, categories/history, two-thumb
+input and durable continuation. A real personal-memory callback occurred after
+461 elapsed camp ticks. DPR-1 captures are exactly 956×440 and 812×375.
+
+Natural loaded-camp sample, fixed opening fixture with actual private profiles:
+14 genuine invitations to the idle human; seven rival exchanges and zero loaded
+NPC exchanges. In a separate sample the human repeatedly chose normal shelter
+rest; no NPC state/readiness/objective was injected. It produced 15 loaded NPC
+exchanges (28 total), 13 resolved relationship and two resolved acquaintance
+objectives. No autonomous factual-report transfer was observed. The controlled
+physical information fixture remains separate evidence. Otherwise-idle paired
+CPU frame costs were 3.555/6.213 ms mean/p95 for v9 and 3.862/6.541 for M5;
+these are headless container measurements, not iPhone FPS.
+
+A subsequent meaningful recovery regression failed: explicit repair kept the
+corrupted head as its fallback. M5 now tells the existing generation store to
+retain the selected verified parent when activating the repaired generation.
+Normal writes keep their previous behavior; format, namespaces, memory content
+and IndexedDB completion bridge are unchanged. Private adapter/save assertions
+pass 70/70, including a second corruption and invalid-parent rejection. Existing
+M3 persistence 28/28 and Day-39 memory 20/20 pass. Final corrected-candidate CI
+and exported recovery/host verification must complete before publication.

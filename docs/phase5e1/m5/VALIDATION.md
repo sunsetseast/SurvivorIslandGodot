@@ -9,7 +9,7 @@ claim of physical iPhone acceptance.
 
 ## Verified integration checkpoints
 
-- Private-cast adapter/save: 66 checks; same season authority, actual roster and
+- Private-cast adapter/save: 70 checks; same season authority, actual roster and
   styles, unsupported-state rejection, exact continuation, command receipts,
   once-only effects, complete backup and explicit principal rebinding.
 - Loaded camp: 27 checks; actual logical landscape sizes, declared safe insets,
@@ -61,3 +61,9 @@ quota errors, storage eviction and season-memory growth limitations remain;
 significant records are not discarded to fit. Save explicitly and retain a
 private backup before closing Safari. Chromium/native timing is not iPhone FPS.
 Physical M4 and M5 iPhone Safari acceptance remains the owner's responsibility.
+
+Explicit recovery now retains its selected verified parent rather than the
+corrupted head. Regression coverage verifies that another damaged active
+generation still offers that valid fallback. The M3 generation format and
+ordinary save behavior remain unchanged. The exported recovery driver also checks the retained parent directly from
+IndexedDB after UI completion; its corrected-candidate run is pending.

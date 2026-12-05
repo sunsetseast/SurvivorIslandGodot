@@ -1201,7 +1201,7 @@ func _load_island(index: int, generation := 0) -> void:
     # will activate a new generation only after full validation.
     if generation>0:
         var raw:=ConversationIslandSave.encode(loaded.session._simulation,loaded.session.island_slice,loaded.session.island_poses)
-        var written:=ConversationSeasonStore.write(raw,provider.root_for(index))
+        var written:=ConversationSeasonStore.write(raw,provider.root_for(index),generation)
         if not written.ok or not await _flush_island():
             _island_restore=null
             _status.text="Recovery could not be stored durably."
