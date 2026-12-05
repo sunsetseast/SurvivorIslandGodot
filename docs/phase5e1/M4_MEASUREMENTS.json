@@ -1,0 +1,1572 @@
+{
+  "source_checkpoint": "66801dc9894d780e01d37711c0b83e509fdda39a plus M4 owner corrections; final SHA recorded by Git history/PR",
+  "toolchain": "Godot 4.7.2 headless Linux",
+  "method": "three fixed seeds; all 18 real synthetic contestants; 8640 scheduled ticks; no forced readiness/intention/observation during sampling; copied-memory 18-owner evaluation timing excludes copying and index rebuild; timings observational, not acceptance thresholds",
+  "samples": [
+    {
+      "boundary_including_exchange": {
+        "max_usec": 2207,
+        "mean_usec": 348.962343096234,
+        "p95_usec": 968,
+        "samples": 717
+      },
+      "cast": 18,
+      "completed_npc_exchanges": 49,
+      "day": 4,
+      "exchange_outcomes": {
+        "form_relationship:false": 127,
+        "form_relationship:true": 46,
+        "investigate:false": 55,
+        "investigate:true": 19,
+        "learn_trust:false": 45,
+        "learn_trust:true": 16,
+        "share_information:false": 7,
+        "share_information:true": 3
+      },
+      "final_hash": "50db3d1d4462067c327bc206a4ec5493ae89ec049cf33407e96efcf9d6715d51",
+      "fixture": "M2.E starting venue/profiles only; no forced intentions, readiness or memories during scheduling",
+      "human_input": "none; invitations may lapse",
+      "initiator_distribution": {
+        "10": 7,
+        "12": 3,
+        "13": 7,
+        "16": 6,
+        "18": 2,
+        "2": 3,
+        "4": 7,
+        "6": 7,
+        "7": 7
+      },
+      "measurement_engine_unchanged": true,
+      "npc_exchange_attempts": {
+        "max_usec": 1346,
+        "mean_usec": 110.361635220126,
+        "p95_usec": 440,
+        "samples": 318
+      },
+      "objective_evaluation_18_owner_batch": {
+        "max_usec": 15921,
+        "mean_usec": 12399.1,
+        "p95_usec": 15921,
+        "samples": 10
+      },
+      "objective_types": {
+        "form_relationship": 259,
+        "investigate": 99,
+        "learn_trust": 61,
+        "learn_unfamiliar": 5,
+        "share_information": 5
+      },
+      "objectives_resolved": 49,
+      "objectives_using_told_memory": 6,
+      "owned_sightings_imported": 113,
+      "player_initiations_in_bounded_recent_history": 0,
+      "recipient_distribution": {
+        "10": 4,
+        "11": 4,
+        "12": 3,
+        "13": 4,
+        "14": 1,
+        "15": 2,
+        "16": 2,
+        "17": 4,
+        "18": 5,
+        "2": 4,
+        "3": 3,
+        "5": 4,
+        "7": 4,
+        "8": 1,
+        "9": 4
+      },
+      "sample_npc_transcript": [
+        {
+          "act": "npc",
+          "exchange": 1,
+          "move": "npc_trust_question",
+          "name": "Castaway 03",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "Who do you feel you can trust so far?",
+          "tick": 359
+        },
+        {
+          "act": "npc",
+          "exchange": 1,
+          "move": "npc_trust_guarded",
+          "name": "Castaway 13",
+          "origin": "npc_exchange",
+          "speaker": "13",
+          "text": "I'm still working that out. I'd rather keep it to myself for now.",
+          "tick": 359
+        },
+        {
+          "act": "npc",
+          "exchange": 2,
+          "move": "npc_trust_question",
+          "name": "Castaway 09",
+          "origin": "npc_exchange",
+          "speaker": "9",
+          "text": "Is there anyone you feel comfortable trusting here?",
+          "tick": 379
+        },
+        {
+          "act": "npc",
+          "exchange": 2,
+          "move": "npc_trust_guarded",
+          "name": "Castaway 12",
+          "origin": "npc_exchange",
+          "speaker": "12",
+          "text": "I don't want to name anybody right now.",
+          "tick": 379
+        },
+        {
+          "act": "npc",
+          "exchange": 3,
+          "move": "npc_bond",
+          "name": "Castaway 13",
+          "origin": "npc_exchange",
+          "speaker": "13",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 404
+        },
+        {
+          "act": "npc",
+          "exchange": 3,
+          "move": "npc_bond_reply",
+          "name": "Castaway 10",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 404
+        },
+        {
+          "act": "npc",
+          "exchange": 4,
+          "move": "npc_bond",
+          "name": "Rosa",
+          "origin": "npc_exchange",
+          "speaker": "7",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 579
+        },
+        {
+          "act": "npc",
+          "exchange": 4,
+          "move": "npc_bond_reply",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 579
+        },
+        {
+          "act": "npc",
+          "exchange": 5,
+          "move": "npc_bond",
+          "name": "Abe",
+          "origin": "npc_exchange",
+          "speaker": "15",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 758
+        },
+        {
+          "act": "npc",
+          "exchange": 5,
+          "move": "npc_bond_reply",
+          "name": "Wes",
+          "origin": "npc_exchange",
+          "speaker": "18",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 758
+        },
+        {
+          "act": "npc",
+          "exchange": 6,
+          "move": "npc_bond",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 973
+        },
+        {
+          "act": "npc",
+          "exchange": 6,
+          "move": "npc_bond_reply",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "5",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 973
+        },
+        {
+          "act": "npc",
+          "exchange": 7,
+          "move": "npc_bond",
+          "name": "Castaway 03",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 1054
+        },
+        {
+          "act": "npc",
+          "exchange": 7,
+          "move": "npc_bond_reply",
+          "name": "Castaway 13",
+          "origin": "npc_exchange",
+          "speaker": "13",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 1054
+        },
+        {
+          "act": "npc",
+          "exchange": 8,
+          "move": "npc_bond",
+          "name": "Castaway 04",
+          "origin": "npc_exchange",
+          "speaker": "4",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1202
+        },
+        {
+          "act": "npc",
+          "exchange": 8,
+          "move": "npc_bond_reply",
+          "name": "Castaway 10",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1202
+        },
+        {
+          "act": "npc",
+          "exchange": 9,
+          "move": "npc_share_seen",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "I noticed Abe and Kip together at the camp. I don't know what they discussed.",
+          "tick": 1335
+        },
+        {
+          "act": "npc",
+          "exchange": 9,
+          "move": "npc_receive",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "5",
+          "text": "Huh. Good to know.",
+          "tick": 1335
+        },
+        {
+          "act": "npc",
+          "exchange": 10,
+          "move": "npc_bond",
+          "name": "Castaway 13",
+          "origin": "npc_exchange",
+          "speaker": "13",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1401
+        },
+        {
+          "act": "npc",
+          "exchange": 10,
+          "move": "npc_bond_reply",
+          "name": "Castaway 03",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 1401
+        },
+        {
+          "act": "npc",
+          "exchange": 11,
+          "move": "npc_bond",
+          "name": "Castaway 04",
+          "origin": "npc_exchange",
+          "speaker": "4",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1555
+        },
+        {
+          "act": "npc",
+          "exchange": 11,
+          "move": "npc_bond_reply",
+          "name": "Castaway 08",
+          "origin": "npc_exchange",
+          "speaker": "8",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1555
+        },
+        {
+          "act": "npc",
+          "exchange": 12,
+          "move": "npc_bond",
+          "name": "Joy",
+          "origin": "npc_exchange",
+          "speaker": "16",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 1713
+        },
+        {
+          "act": "npc",
+          "exchange": 12,
+          "move": "npc_bond_reply",
+          "name": "Lena",
+          "origin": "npc_exchange",
+          "speaker": "11",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1713
+        },
+        {
+          "act": "npc",
+          "exchange": 13,
+          "move": "npc_bond",
+          "name": "Castaway 10",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1776
+        },
+        {
+          "act": "npc",
+          "exchange": 13,
+          "move": "npc_bond_reply",
+          "name": "Castaway 13",
+          "origin": "npc_exchange",
+          "speaker": "13",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 1776
+        },
+        {
+          "act": "npc",
+          "exchange": 14,
+          "move": "npc_bond",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1842
+        },
+        {
+          "act": "npc",
+          "exchange": 14,
+          "move": "npc_bond_reply",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "5",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1842
+        },
+        {
+          "act": "npc",
+          "exchange": 15,
+          "move": "npc_bond",
+          "name": "Kip",
+          "origin": "npc_exchange",
+          "speaker": "6",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1996
+        },
+        {
+          "act": "npc",
+          "exchange": 15,
+          "move": "npc_bond_reply",
+          "name": "Wes",
+          "origin": "npc_exchange",
+          "speaker": "18",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 1996
+        },
+        {
+          "act": "npc",
+          "exchange": 16,
+          "move": "npc_bond",
+          "name": "Castaway 14",
+          "origin": "npc_exchange",
+          "speaker": "14",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 2081
+        },
+        {
+          "act": "npc",
+          "exchange": 16,
+          "move": "npc_bond_reply",
+          "name": "Castaway 10",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 2081
+        },
+        {
+          "act": "npc",
+          "exchange": 17,
+          "move": "npc_bond",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 2105
+        },
+        {
+          "act": "npc",
+          "exchange": 17,
+          "move": "npc_bond_reply",
+          "name": "Kip",
+          "origin": "npc_exchange",
+          "speaker": "6",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 2105
+        },
+        {
+          "act": "npc",
+          "exchange": 18,
+          "move": "npc_bond",
+          "name": "Castaway 10",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 2230
+        },
+        {
+          "act": "npc",
+          "exchange": 18,
+          "move": "npc_bond_reply",
+          "name": "Castaway 17",
+          "origin": "npc_exchange",
+          "speaker": "17",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 2230
+        },
+        {
+          "act": "npc",
+          "exchange": 19,
+          "move": "npc_bond",
+          "name": "Rosa",
+          "origin": "npc_exchange",
+          "speaker": "7",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 2254
+        },
+        {
+          "act": "npc",
+          "exchange": 19,
+          "move": "npc_bond_reply",
+          "name": "Joy",
+          "origin": "npc_exchange",
+          "speaker": "16",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 2254
+        },
+        {
+          "act": "npc",
+          "exchange": 20,
+          "move": "npc_bond",
+          "name": "Joy",
+          "origin": "npc_exchange",
+          "speaker": "16",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 2259
+        },
+        {
+          "act": "npc",
+          "exchange": 20,
+          "move": "npc_bond_reply",
+          "name": "Wes",
+          "origin": "npc_exchange",
+          "speaker": "18",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 2259
+        }
+      ],
+      "save_bytes": 835193,
+      "save_reload_continuation_equal": true,
+      "seed": 117,
+      "simulated_ticks": 8640,
+      "slice_memories": 211,
+      "successful_exchange_cost": {
+        "max_usec": 1346,
+        "mean_usec": 341.47619047619,
+        "p95_usec": 662,
+        "samples": 84
+      },
+      "successful_exchange_initiators": {
+        "10": 7,
+        "12": 3,
+        "13": 7,
+        "14": 3,
+        "15": 8,
+        "16": 6,
+        "18": 2,
+        "2": 9,
+        "3": 6,
+        "4": 7,
+        "5": 5,
+        "6": 7,
+        "7": 7,
+        "8": 5,
+        "9": 2
+      },
+      "successful_exchange_recipients": {
+        "10": 7,
+        "11": 5,
+        "12": 7,
+        "13": 9,
+        "14": 1,
+        "15": 4,
+        "16": 4,
+        "17": 4,
+        "18": 9,
+        "2": 4,
+        "3": 5,
+        "4": 2,
+        "5": 7,
+        "6": 7,
+        "7": 4,
+        "8": 1,
+        "9": 4
+      },
+      "told_memories": 3,
+      "wall_seconds": 12.620985
+    },
+    {
+      "boundary_including_exchange": {
+        "max_usec": 2038,
+        "mean_usec": 326.218055555556,
+        "p95_usec": 822,
+        "samples": 720
+      },
+      "cast": 18,
+      "completed_npc_exchanges": 43,
+      "day": 4,
+      "exchange_outcomes": {
+        "form_relationship:false": 114,
+        "form_relationship:true": 41,
+        "investigate:false": 47,
+        "investigate:true": 14,
+        "learn_trust:false": 56,
+        "learn_trust:true": 14,
+        "share_information:false": 4,
+        "share_information:true": 2
+      },
+      "final_hash": "b351e2eab566df07bb7d569791543fc247df11ef18c8acdc814d0e6915fd918e",
+      "fixture": "M2.E starting venue/profiles only; no forced intentions, readiness or memories during scheduling",
+      "human_input": "none; invitations may lapse",
+      "initiator_distribution": {
+        "10": 8,
+        "12": 4,
+        "13": 6,
+        "16": 6,
+        "2": 2,
+        "6": 10,
+        "7": 7
+      },
+      "measurement_engine_unchanged": true,
+      "npc_exchange_attempts": {
+        "max_usec": 753,
+        "mean_usec": 97.8390410958904,
+        "p95_usec": 420,
+        "samples": 292
+      },
+      "objective_evaluation_18_owner_batch": {
+        "max_usec": 12831,
+        "mean_usec": 11451.2,
+        "p95_usec": 12831,
+        "samples": 10
+      },
+      "objective_types": {
+        "form_relationship": 264,
+        "investigate": 72,
+        "learn_trust": 78,
+        "learn_unfamiliar": 7,
+        "share_information": 4
+      },
+      "objectives_resolved": 43,
+      "objectives_using_told_memory": 0,
+      "owned_sightings_imported": 101,
+      "player_initiations_in_bounded_recent_history": 0,
+      "recipient_distribution": {
+        "10": 2,
+        "11": 4,
+        "12": 1,
+        "13": 4,
+        "15": 2,
+        "16": 2,
+        "17": 1,
+        "18": 1,
+        "3": 5,
+        "4": 4,
+        "5": 1,
+        "6": 4,
+        "8": 6,
+        "9": 6
+      },
+      "sample_npc_transcript": [
+        {
+          "act": "npc",
+          "exchange": 1,
+          "move": "npc_bond",
+          "name": "Castaway 06",
+          "origin": "npc_exchange",
+          "speaker": "6",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 508
+        },
+        {
+          "act": "npc",
+          "exchange": 1,
+          "move": "npc_bond_reply",
+          "name": "Castaway 09",
+          "origin": "npc_exchange",
+          "speaker": "9",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 508
+        },
+        {
+          "act": "npc",
+          "exchange": 2,
+          "move": "npc_bond",
+          "name": "Abe",
+          "origin": "npc_exchange",
+          "speaker": "15",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 757
+        },
+        {
+          "act": "npc",
+          "exchange": 2,
+          "move": "npc_bond_reply",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 757
+        },
+        {
+          "act": "npc",
+          "exchange": 3,
+          "move": "npc_bond",
+          "name": "Rosa",
+          "origin": "npc_exchange",
+          "speaker": "7",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 966
+        },
+        {
+          "act": "npc",
+          "exchange": 3,
+          "move": "npc_bond_reply",
+          "name": "Kip",
+          "origin": "npc_exchange",
+          "speaker": "5",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 966
+        },
+        {
+          "act": "npc",
+          "exchange": 4,
+          "move": "npc_bond",
+          "name": "Castaway 12",
+          "origin": "npc_exchange",
+          "speaker": "12",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1016
+        },
+        {
+          "act": "npc",
+          "exchange": 4,
+          "move": "npc_bond_reply",
+          "name": "Castaway 16",
+          "origin": "npc_exchange",
+          "speaker": "16",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1016
+        },
+        {
+          "act": "npc",
+          "exchange": 5,
+          "move": "npc_bond",
+          "name": "Abe",
+          "origin": "npc_exchange",
+          "speaker": "15",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 1030
+        },
+        {
+          "act": "npc",
+          "exchange": 5,
+          "move": "npc_bond_reply",
+          "name": "Joy",
+          "origin": "npc_exchange",
+          "speaker": "17",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1030
+        },
+        {
+          "act": "npc",
+          "exchange": 6,
+          "move": "npc_bond",
+          "name": "Lena",
+          "origin": "npc_exchange",
+          "speaker": "14",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 1227
+        },
+        {
+          "act": "npc",
+          "exchange": 6,
+          "move": "npc_bond_reply",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "4",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 1227
+        },
+        {
+          "act": "npc",
+          "exchange": 7,
+          "move": "npc_bond",
+          "name": "Rosa",
+          "origin": "npc_exchange",
+          "speaker": "7",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1420
+        },
+        {
+          "act": "npc",
+          "exchange": 7,
+          "move": "npc_bond_reply",
+          "name": "Joy",
+          "origin": "npc_exchange",
+          "speaker": "17",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 1420
+        },
+        {
+          "act": "npc",
+          "exchange": 8,
+          "move": "npc_bond",
+          "name": "Castaway 06",
+          "origin": "npc_exchange",
+          "speaker": "6",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 1633
+        },
+        {
+          "act": "npc",
+          "exchange": 8,
+          "move": "npc_bond_reply",
+          "name": "Castaway 08",
+          "origin": "npc_exchange",
+          "speaker": "8",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1633
+        },
+        {
+          "act": "npc",
+          "exchange": 9,
+          "move": "npc_bond",
+          "name": "Castaway 16",
+          "origin": "npc_exchange",
+          "speaker": "16",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1676
+        },
+        {
+          "act": "npc",
+          "exchange": 9,
+          "move": "npc_bond_reply",
+          "name": "Castaway 06",
+          "origin": "npc_exchange",
+          "speaker": "6",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1676
+        },
+        {
+          "act": "npc",
+          "exchange": 10,
+          "move": "npc_bond",
+          "name": "Castaway 03",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 1807
+        },
+        {
+          "act": "npc",
+          "exchange": 10,
+          "move": "npc_bond_reply",
+          "name": "Castaway 16",
+          "origin": "npc_exchange",
+          "speaker": "16",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 1807
+        },
+        {
+          "act": "npc",
+          "exchange": 11,
+          "move": "npc_bond",
+          "name": "Rosa",
+          "origin": "npc_exchange",
+          "speaker": "7",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 1807
+        },
+        {
+          "act": "npc",
+          "exchange": 11,
+          "move": "npc_bond_reply",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "4",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1807
+        },
+        {
+          "act": "npc",
+          "exchange": 12,
+          "move": "npc_bond",
+          "name": "Castaway 10",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1866
+        },
+        {
+          "act": "npc",
+          "exchange": 12,
+          "move": "npc_bond_reply",
+          "name": "Castaway 06",
+          "origin": "npc_exchange",
+          "speaker": "6",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 1866
+        },
+        {
+          "act": "npc",
+          "exchange": 13,
+          "move": "npc_bond",
+          "name": "Castaway 13",
+          "origin": "npc_exchange",
+          "speaker": "13",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1871
+        },
+        {
+          "act": "npc",
+          "exchange": 13,
+          "move": "npc_bond_reply",
+          "name": "Castaway 06",
+          "origin": "npc_exchange",
+          "speaker": "6",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1871
+        },
+        {
+          "act": "npc",
+          "exchange": 14,
+          "move": "npc_bond",
+          "name": "Castaway 06",
+          "origin": "npc_exchange",
+          "speaker": "6",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 1957
+        },
+        {
+          "act": "npc",
+          "exchange": 14,
+          "move": "npc_bond_reply",
+          "name": "Castaway 03",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1957
+        },
+        {
+          "act": "npc",
+          "exchange": 15,
+          "move": "npc_bond",
+          "name": "Castaway 08",
+          "origin": "npc_exchange",
+          "speaker": "8",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 2071
+        },
+        {
+          "act": "npc",
+          "exchange": 15,
+          "move": "npc_bond_reply",
+          "name": "Castaway 11",
+          "origin": "npc_exchange",
+          "speaker": "11",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 2071
+        },
+        {
+          "act": "npc",
+          "exchange": 16,
+          "move": "npc_bond",
+          "name": "Abe",
+          "origin": "npc_exchange",
+          "speaker": "15",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 2143
+        },
+        {
+          "act": "npc",
+          "exchange": 16,
+          "move": "npc_bond_reply",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 2143
+        },
+        {
+          "act": "npc",
+          "exchange": 17,
+          "move": "npc_bond",
+          "name": "Castaway 16",
+          "origin": "npc_exchange",
+          "speaker": "16",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 2334
+        },
+        {
+          "act": "npc",
+          "exchange": 17,
+          "move": "npc_bond_reply",
+          "name": "Castaway 03",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 2334
+        },
+        {
+          "act": "npc",
+          "exchange": 18,
+          "move": "npc_bond",
+          "name": "Castaway 13",
+          "origin": "npc_exchange",
+          "speaker": "13",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 2384
+        },
+        {
+          "act": "npc",
+          "exchange": 18,
+          "move": "npc_bond_reply",
+          "name": "Castaway 16",
+          "origin": "npc_exchange",
+          "speaker": "16",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 2384
+        },
+        {
+          "act": "npc",
+          "exchange": 19,
+          "move": "npc_bond",
+          "name": "Castaway 06",
+          "origin": "npc_exchange",
+          "speaker": "6",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 2667
+        },
+        {
+          "act": "npc",
+          "exchange": 19,
+          "move": "npc_bond_reply",
+          "name": "Castaway 03",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 2667
+        },
+        {
+          "act": "npc",
+          "exchange": 20,
+          "move": "npc_share_seen",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "I saw Rosa and Kip talking at the camp.",
+          "tick": 3026
+        },
+        {
+          "act": "npc",
+          "exchange": 20,
+          "move": "npc_receive",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "4",
+          "text": "Huh. Good to know.",
+          "tick": 3026
+        }
+      ],
+      "save_bytes": 907394,
+      "save_reload_continuation_equal": true,
+      "seed": 42,
+      "simulated_ticks": 8640,
+      "slice_memories": 187,
+      "successful_exchange_cost": {
+        "max_usec": 753,
+        "mean_usec": 315.197183098592,
+        "p95_usec": 593,
+        "samples": 71
+      },
+      "successful_exchange_initiators": {
+        "10": 8,
+        "12": 4,
+        "13": 6,
+        "14": 5,
+        "15": 6,
+        "16": 6,
+        "2": 7,
+        "3": 4,
+        "6": 10,
+        "7": 7,
+        "8": 4,
+        "9": 4
+      },
+      "successful_exchange_recipients": {
+        "10": 2,
+        "11": 5,
+        "12": 4,
+        "13": 6,
+        "14": 2,
+        "15": 5,
+        "16": 6,
+        "17": 2,
+        "18": 2,
+        "2": 3,
+        "3": 6,
+        "4": 9,
+        "5": 2,
+        "6": 5,
+        "8": 6,
+        "9": 6
+      },
+      "told_memories": 2,
+      "wall_seconds": 12.253406
+    },
+    {
+      "boundary_including_exchange": {
+        "max_usec": 1843,
+        "mean_usec": 307.253256150507,
+        "p95_usec": 779,
+        "samples": 691
+      },
+      "cast": 18,
+      "completed_npc_exchanges": 36,
+      "day": 4,
+      "exchange_outcomes": {
+        "form_relationship:false": 99,
+        "form_relationship:true": 34,
+        "investigate:false": 35,
+        "investigate:true": 15,
+        "learn_trust:false": 41,
+        "learn_trust:true": 15,
+        "share_information:false": 8,
+        "share_information:true": 2
+      },
+      "final_hash": "14993d64ff827320e1a2fb97ca0e295a02ead8cf92d1f7c962fa905fea56e64e",
+      "fixture": "M2.E starting venue/profiles only; no forced intentions, readiness or memories during scheduling",
+      "human_input": "none; invitations may lapse",
+      "initiator_distribution": {
+        "10": 8,
+        "12": 5,
+        "16": 4,
+        "18": 1,
+        "2": 2,
+        "4": 6,
+        "6": 4,
+        "7": 6
+      },
+      "measurement_engine_unchanged": true,
+      "npc_exchange_attempts": {
+        "max_usec": 1072,
+        "mean_usec": 97.6465863453815,
+        "p95_usec": 406,
+        "samples": 249
+      },
+      "objective_evaluation_18_owner_batch": {
+        "max_usec": 9875,
+        "mean_usec": 8727.2,
+        "p95_usec": 9875,
+        "samples": 10
+      },
+      "objective_types": {
+        "form_relationship": 242,
+        "investigate": 69,
+        "learn_trust": 57,
+        "learn_unfamiliar": 4,
+        "share_information": 3
+      },
+      "objectives_resolved": 36,
+      "objectives_using_told_memory": 3,
+      "owned_sightings_imported": 90,
+      "player_initiations_in_bounded_recent_history": 0,
+      "recipient_distribution": {
+        "10": 3,
+        "11": 4,
+        "13": 6,
+        "14": 1,
+        "15": 2,
+        "16": 1,
+        "17": 3,
+        "18": 2,
+        "2": 2,
+        "3": 5,
+        "5": 3,
+        "7": 4
+      },
+      "sample_npc_transcript": [
+        {
+          "act": "npc",
+          "exchange": 1,
+          "move": "npc_bond",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 723
+        },
+        {
+          "act": "npc",
+          "exchange": 1,
+          "move": "npc_bond_reply",
+          "name": "Lena",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 723
+        },
+        {
+          "act": "npc",
+          "exchange": 2,
+          "move": "npc_bond",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 772
+        },
+        {
+          "act": "npc",
+          "exchange": 2,
+          "move": "npc_bond_reply",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 772
+        },
+        {
+          "act": "npc",
+          "exchange": 3,
+          "move": "npc_bond",
+          "name": "Lena",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1026
+        },
+        {
+          "act": "npc",
+          "exchange": 3,
+          "move": "npc_bond_reply",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 1026
+        },
+        {
+          "act": "npc",
+          "exchange": 4,
+          "move": "npc_bond",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1055
+        },
+        {
+          "act": "npc",
+          "exchange": 4,
+          "move": "npc_bond_reply",
+          "name": "Lena",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 1055
+        },
+        {
+          "act": "npc",
+          "exchange": 5,
+          "move": "npc_bond",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 1139
+        },
+        {
+          "act": "npc",
+          "exchange": 5,
+          "move": "npc_bond_reply",
+          "name": "Lena",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1139
+        },
+        {
+          "act": "npc",
+          "exchange": 6,
+          "move": "npc_bond",
+          "name": "Rosa",
+          "origin": "npc_exchange",
+          "speaker": "7",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 1211
+        },
+        {
+          "act": "npc",
+          "exchange": 6,
+          "move": "npc_bond_reply",
+          "name": "Abe",
+          "origin": "npc_exchange",
+          "speaker": "13",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1211
+        },
+        {
+          "act": "npc",
+          "exchange": 7,
+          "move": "npc_bond",
+          "name": "Castaway 16",
+          "origin": "npc_exchange",
+          "speaker": "16",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 1727
+        },
+        {
+          "act": "npc",
+          "exchange": 7,
+          "move": "npc_bond_reply",
+          "name": "Castaway 11",
+          "origin": "npc_exchange",
+          "speaker": "11",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 1727
+        },
+        {
+          "act": "npc",
+          "exchange": 8,
+          "move": "npc_bond",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 2069
+        },
+        {
+          "act": "npc",
+          "exchange": 8,
+          "move": "npc_bond_reply",
+          "name": "Lena",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 2069
+        },
+        {
+          "act": "npc",
+          "exchange": 9,
+          "move": "npc_bond",
+          "name": "Kip",
+          "origin": "npc_exchange",
+          "speaker": "4",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 2225
+        },
+        {
+          "act": "npc",
+          "exchange": 9,
+          "move": "npc_bond_reply",
+          "name": "Abe",
+          "origin": "npc_exchange",
+          "speaker": "13",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 2225
+        },
+        {
+          "act": "npc",
+          "exchange": 10,
+          "move": "npc_bond",
+          "name": "Lena",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 2245
+        },
+        {
+          "act": "npc",
+          "exchange": 10,
+          "move": "npc_bond_reply",
+          "name": "Rosa",
+          "origin": "npc_exchange",
+          "speaker": "7",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 2245
+        },
+        {
+          "act": "npc",
+          "exchange": 11,
+          "move": "npc_bond",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 2282
+        },
+        {
+          "act": "npc",
+          "exchange": 11,
+          "move": "npc_bond_reply",
+          "name": "Abe",
+          "origin": "npc_exchange",
+          "speaker": "13",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 2282
+        },
+        {
+          "act": "npc",
+          "exchange": 12,
+          "move": "npc_bond",
+          "name": "Castaway 12",
+          "origin": "npc_exchange",
+          "speaker": "12",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 2569
+        },
+        {
+          "act": "npc",
+          "exchange": 12,
+          "move": "npc_bond_reply",
+          "name": "Castaway 05",
+          "origin": "npc_exchange",
+          "speaker": "5",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 2569
+        },
+        {
+          "act": "npc",
+          "exchange": 13,
+          "move": "npc_share_seen",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "I noticed Kip and Abe together at the camp. I don't know what they discussed.",
+          "tick": 2671
+        },
+        {
+          "act": "npc",
+          "exchange": 13,
+          "move": "npc_receive",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "Interesting. Thanks for telling me.",
+          "tick": 2671
+        },
+        {
+          "act": "npc",
+          "exchange": 14,
+          "move": "npc_bond",
+          "name": "Lena",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 2874
+        },
+        {
+          "act": "npc",
+          "exchange": 14,
+          "move": "npc_bond_reply",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 2874
+        },
+        {
+          "act": "npc",
+          "exchange": 15,
+          "move": "npc_bond",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 3371
+        },
+        {
+          "act": "npc",
+          "exchange": 15,
+          "move": "npc_bond_reply",
+          "name": "Theo",
+          "origin": "npc_exchange",
+          "speaker": "2",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 3371
+        },
+        {
+          "act": "npc",
+          "exchange": 16,
+          "move": "npc_bond",
+          "name": "Castaway 12",
+          "origin": "npc_exchange",
+          "speaker": "12",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 3625
+        },
+        {
+          "act": "npc",
+          "exchange": 16,
+          "move": "npc_bond_reply",
+          "name": "Castaway 17",
+          "origin": "npc_exchange",
+          "speaker": "17",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 3625
+        },
+        {
+          "act": "npc",
+          "exchange": 17,
+          "move": "npc_bond",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 3767
+        },
+        {
+          "act": "npc",
+          "exchange": 17,
+          "move": "npc_bond_reply",
+          "name": "Lena",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 3767
+        },
+        {
+          "act": "npc",
+          "exchange": 18,
+          "move": "npc_bond",
+          "name": "Lena",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 3778
+        },
+        {
+          "act": "npc",
+          "exchange": 18,
+          "move": "npc_bond_reply",
+          "name": "Dana",
+          "origin": "npc_exchange",
+          "speaker": "3",
+          "text": "Good to talk. We're still figuring each other out.",
+          "tick": 3778
+        },
+        {
+          "act": "npc",
+          "exchange": 19,
+          "move": "npc_bond",
+          "name": "Joy",
+          "origin": "npc_exchange",
+          "speaker": "14",
+          "text": "I wanted to get to know you a little better.",
+          "tick": 3791
+        },
+        {
+          "act": "npc",
+          "exchange": 19,
+          "move": "npc_bond_reply",
+          "name": "Lena",
+          "origin": "npc_exchange",
+          "speaker": "10",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 3791
+        },
+        {
+          "act": "npc",
+          "exchange": 20,
+          "move": "npc_bond",
+          "name": "Castaway 06",
+          "origin": "npc_exchange",
+          "speaker": "6",
+          "text": "We've been busy. Good to have a moment to talk.",
+          "tick": 3886
+        },
+        {
+          "act": "npc",
+          "exchange": 20,
+          "move": "npc_bond_reply",
+          "name": "Castaway 11",
+          "origin": "npc_exchange",
+          "speaker": "11",
+          "text": "I'm glad we have a moment. Let's see how we get on.",
+          "tick": 3886
+        }
+      ],
+      "save_bytes": 861956,
+      "save_reload_continuation_equal": true,
+      "seed": 99,
+      "simulated_ticks": 8640,
+      "slice_memories": 162,
+      "successful_exchange_cost": {
+        "max_usec": 1072,
+        "mean_usec": 295.318181818182,
+        "p95_usec": 507,
+        "samples": 66
+      },
+      "successful_exchange_initiators": {
+        "10": 8,
+        "12": 5,
+        "14": 5,
+        "15": 3,
+        "16": 4,
+        "18": 1,
+        "2": 9,
+        "3": 9,
+        "4": 6,
+        "6": 4,
+        "7": 6,
+        "8": 3,
+        "9": 3
+      },
+      "successful_exchange_recipients": {
+        "10": 13,
+        "11": 5,
+        "12": 3,
+        "13": 8,
+        "14": 2,
+        "15": 2,
+        "16": 5,
+        "17": 4,
+        "18": 2,
+        "2": 4,
+        "3": 8,
+        "4": 3,
+        "5": 3,
+        "7": 4
+      },
+      "told_memories": 2,
+      "wall_seconds": 12.183454
+    }
+  ]
+}

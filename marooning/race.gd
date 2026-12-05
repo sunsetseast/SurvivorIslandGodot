@@ -430,19 +430,24 @@ func move_raft(tribe: String, access: Callable) -> void:
     if not route.is_empty(): target=route[0]
     var gap := planar(raft.position,target)
     var direction: Vector3=raft.position.direction_to(target)
+    var waiting_for_yield:=false
     for other: String in rafts:
         if other==tribe or (not route.is_empty() and not bool(raft.get("dock_route",false))): continue
         var offset: Vector3=raft.position-rafts[other].position
         var separation := Vector2(offset.x,offset.z).length()
+        if separation<18 and rafts[other].get("yield_for","")==tribe and float(rafts[other].get("reverse_remaining",0))>0:waiting_for_yield=true
         if separation>.01 and separation<10:
             direction+=offset.normalized()*(10-separation)*.24
     var desired_heading := atan2(direction.x,direction.z)
     var reversing := float(raft.get("reverse_remaining",0))>0
-    if reversing: desired_heading=float(raft.heading)
+    if reversing or waiting_for_yield: desired_heading=float(raft.heading)
     var turn_error := absf(angle_difference(float(raft.heading),desired_heading))
     var previous_heading := float(raft.heading)
     raft.heading=rotate_toward(float(raft.heading),desired_heading,STEP*.9)
     var travel_speed := float(raft.momentum)*(1.0 if reversing else clampf(cos(turn_error),.12,1))
+    if waiting_for_yield:
+        travel_speed=0.0
+        raft.momentum=0.0
     if reward_resolved() and route.is_empty(): travel_speed=minf(travel_speed,sqrt(maxf(0,gap)*1.1))
     var previous: Vector3=raft.position
     var travel := minf(travel_speed*STEP,float(raft.reverse_remaining) if reversing else gap)
@@ -459,7 +464,29 @@ func move_raft(tribe: String, access: Callable) -> void:
     else:
         raft.momentum=0.0
         raft.heading=previous_heading
-        if reversing: raft.reverse_remaining=0.0
+        if reversing:
+            raft.reverse_remaining=0.0
+            raft.erase("yield_for")
+        # Two underway hulls can meet after the finite dock-recovery budget
+        # was spent elsewhere. Give one deterministic right of way: the later
+        # configured hull backwaters once per peer, under ordinary stroke force
+        # and all collision checks. This never retries a static obstruction.
+        # A later hull yields once to an actual blocking underway peer. The
+        # finite dock/static recovery budget is unrelated to this new encounter.
+        # Backwater still consumes accepted strokes and checks every real pose;
+        # its seaward passing leg prevents re-entering the same head-on course.
+        if not reversing and contributors>0 and reward_resolved() and route.is_empty():
+            var peer:=blocking_vessel(tribe,candidate)
+            var yielded: Dictionary=raft.get("yielded_to",{})
+            if not peer.is_empty() and rafts[peer].state=="underway" and rafts.keys().find(tribe)>rafts.keys().find(peer) and not yielded.has(peer):
+                yielded[peer]=true
+                raft["yielded_to"]=yielded
+                raft.repaths+=1 # total manoeuvres remain diagnostic
+                raft["reverse_remaining"]=3.5
+                raft["yield_for"]=peer
+                raft.waypoints.append(Vector3(raft.position.x,raft.position.y,minf(raft.position.z,rafts[peer].position.z)-10.0))
+                raft.blocked_seconds=0.0
+                event("vessel_yield",int(raft.crew[0]))
     if not blocked: raft.momentum=minf(float(raft.momentum),travel_speed)
     raft.velocity=(raft.position-previous)/STEP
     var actual := (raft.position as Vector3).distance_to(previous)
@@ -470,6 +497,7 @@ func move_raft(tribe: String, access: Callable) -> void:
         if float(raft.reverse_remaining)<.02:
             raft.reverse_remaining=0.0
             raft.momentum=0.0
+            raft.erase("yield_for")
     raft.max_speed=maxf(float(raft.max_speed),actual/STEP)
     # Tiny successful collision-boundary steps are not meaningful route progress.
     if not raft.has("progress_position"): raft["progress_position"]=previous
@@ -481,7 +509,7 @@ func move_raft(tribe: String, access: Callable) -> void:
         # Do not let contacts from the contested approach exhaust its budget.
         # Both phases stay bounded at three attempts; total repaths stays diagnostic.
         var dock_recovery := bool(raft.get("dock_route",false))
-        var attempts := int(raft.get("dock_repaths",0)) if dock_recovery else int(raft.repaths)
+        var attempts: int = int(raft.get("dock_repaths",0)) if dock_recovery else int(raft.repaths)-int(raft.get("yielded_to",{}).size())
         if not reversing and bool(raft.collision_seen) and contributors>0 and planar(raft.position,raft.progress_position)<.35 and attempts<3:
             # Backwater uses the same accepted stroke force, continuous hull
             # collision checks and actual distance. Clearance is not relocation.
@@ -534,6 +562,9 @@ static func planar(a: Vector3,b: Vector3) -> float:
     return Vector2(a.x-b.x,a.z-b.z).length()
 
 func vessel_clear(tribe: String, candidate: Vector3) -> bool:
+    return blocking_vessel(tribe,candidate).is_empty()
+
+func blocking_vessel(tribe: String, candidate: Vector3) -> String:
     # Conservative oriented-rectangle separation, evaluated along a <=.074m step.
     var raft: Dictionary=rafts[tribe]
     var forward := Vector2(sin(float(raft.heading)),cos(float(raft.heading)))
@@ -548,8 +579,8 @@ func vessel_clear(tribe: String, candidate: Vector3) -> bool:
         for axis: Vector2 in [forward,side,other_forward,other_side]:
             var extent := absf(axis.dot(forward))*4.12+absf(axis.dot(side))*2.07+absf(axis.dot(other_forward))*4.12+absf(axis.dot(other_side))*2.07
             if absf(offset.dot(axis))>extent: separated=true
-        if not separated: return false
-    return true
+        if not separated: return other
+    return ""
 
 func assign_unloading(tribe: String) -> void:
     var raft: Dictionary=rafts[tribe]

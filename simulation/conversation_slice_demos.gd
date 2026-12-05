@@ -8,6 +8,7 @@ const NAMES := {"player":{"name":"Sam"}, "partner":{"name":"Theo"}, "third":{"na
     "fifth":{"name":"Rosa"}, "sixth":{"name":"Lena"}, "seventh":{"name":"Abe"}, "eighth":{"name":"Joy"}, "ninth":{"name":"Wes"}}
 const WARM := {"likeability":8, "connections":6, "paratend":3, "aggression":3, "honesty":7}
 const RESERVED := {"likeability":4, "connections":4, "paratend":9, "aggression":3, "honesty":6}
+const SCHEMER := {"likeability":6, "connections":4, "paratend":7, "aggression":4, "honesty":3, "deception":8}
 const DIRECT := {"likeability":5, "connections":5, "paratend":4, "aggression":8, "honesty":6}
 
 static func _cast(overrides: Dictionary) -> Dictionary:
@@ -25,19 +26,22 @@ static func _trust_setup() -> Array:
 
 static func all() -> Array:
     return [
+        {"id":"M2.E","title":"Independent competitors: meaningful strategic choices","seed":42,"tribes":2,"cast":_cast({"partner":WARM,"third":RESERVED,"fourth":DIRECT}),"setup":_trust_setup(),"steps":[{"op":"slice_begin","with":"partner"},{"op":"choose","key":"request_confidentiality"},{"op":"choose","key":"stir_conflict","subject":"third"},{"op":"choose","key":"strategy_probe_early"},{"op":"choose","key":"strategy_unsure"},{"op":"slice_leave"}]},
         {"id":"M2.B1", "title":"Demo B: NPC-led trust conversation (gives a reason)", "seed":42, "tribes":2, "cast":_cast({"partner":WARM}), "setup":_trust_setup(),
             "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"answer_trust", "subject":"third"}, {"op":"choose", "key":"give_reason:@third"},
                 {"op":"slice_leave"}]},
         {"id":"M2.B2", "title":"Demo B: trust question declined", "seed":42, "tribes":2, "cast":_cast({"partner":WARM}), "setup":_trust_setup(),
             "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"decline"}, {"op":"slice_leave"}]},
         {"id":"M2.B3", "title":"Demo B: guarded partner, player asks back", "seed":42, "tribes":2, "cast":_cast({"partner":RESERVED}), "setup":_trust_setup(),
-            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"answer_trust", "subject":"third"}, {"op":"choose", "key":"ask_back_view"}, {"op":"choose","key":"explain_caution"},
+            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"answer_trust", "subject":"third"}, {"op":"choose", "key":"ask_back_view"}, {"op":"choose","key":"change_subject"},
                 {"op":"slice_leave"}]},
         {"id":"M2.B4", "title":"Demo B: player says they trust the partner", "seed":42, "tribes":2, "cast":_cast({"partner":DIRECT}), "setup":_trust_setup(),
             "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"trust_listener"}, {"op":"slice_leave"}]},
         {"id":"M2.A", "title":"Demo A: first encounter, then recognition on return", "seed":42, "tribes":2, "cast":_cast({"sixth":WARM}), "setup":_trust_setup(),
             "steps":[{"op":"slice_begin", "with":"sixth"}, {"op":"choose", "key":"introduce_self"}, {"op":"choose", "key":"settling_rough"},
                 {"op":"slice_leave"}, {"op":"advance","ticks":64}, {"op":"slice_begin", "with":"sixth"}, {"op":"choose","key":"settling_ask_back"}, {"op":"slice_leave"}]},
+        {"id":"M2.B5", "title":"M4: guarded, deceptive partner answers the trust question", "seed":42, "tribes":2, "cast":_cast({"partner":SCHEMER}), "setup":_trust_setup(),
+            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"answer_trust", "subject":"third"}, {"op":"choose", "key":"feeling"}, {"op":"slice_leave"}]},
         {"id":"M2.C", "title":"Demo C: personal disclosure remembered later", "seed":42, "tribes":2, "cast":_cast({"partner":WARM}), "setup":_trust_setup(),
             "steps":[{"op":"slice_begin", "with":"partner"}, {"op":"choose", "key":"share_why_here"}, {"op":"slice_leave"},
                 {"op":"advance", "ticks":2880}, {"op":"slice_begin", "with":"partner","quiet_request":true}, {"op":"choose","key":"personal_hard"}, {"op":"slice_leave"}]},

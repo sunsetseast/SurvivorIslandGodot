@@ -132,3 +132,6 @@ CI 47196238262 failed before tests while importing NotoSans: Godot 4.7.2
 reported a worker-thread `propagate_notification` violation and signal 11. The
 simulation stage now uses the same serial-import setting already established in
 the Tonsai stage. No font or runtime behavior was replaced.
+
+M4 targeted and release evidence is tracked separately in
+[M4_VALIDATION.md](M4_VALIDATION.md), preserving this M1 baseline record.

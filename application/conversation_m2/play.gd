@@ -59,11 +59,11 @@ func _ready() -> void:
     title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _styles.style_label(title,16,_styles.PARCHMENT)
     header.add_child(title)
-    for label: String in ["First meeting","Trust & impressions","A cautious partner","Trusting each other","Why you're here","Early game"]: scene_picker.add_item(label)
+    for label: String in ["First meeting","Trust & impressions","A cautious partner","Trusting each other","Why you're here","Early game","Independent competitors"]: scene_picker.add_item(label)
     scene_picker.custom_minimum_size = Vector2(185,44)
     scene_picker.clip_text = true
     scene_picker.pressed.connect(_scene_menu)
-    scene_picker.item_selected.connect(func(index: int) -> void: _start(["A","B1","B3","B4","C","D"][index]))
+    scene_picker.item_selected.connect(func(index: int) -> void: _start(["A","B1","B3","B4","C","D","E"][index]))
     _styles.style_button(scene_picker,"pill",16)
     header.add_child(scene_picker)
     person_picker.custom_minimum_size = Vector2(90,44)
@@ -374,7 +374,7 @@ func _load() -> void:
     session.close()
     session = result.session
     _populate_people()
-    scene_picker.select(["A","B1","B3","B4","C","D"].find(session.demo))
+    scene_picker.select(["A","B1","B3","B4","C","D","E"].find(session.demo))
     navigation.clear()
     page={"kind":"home"}
     status.text="Welcome back. The conversation is where you left it."

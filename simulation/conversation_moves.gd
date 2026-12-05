@@ -20,6 +20,14 @@ const CATEGORIES := [
 ## act: ask|tell|offer|answer|react. subject_kind: none|third|listener|memory|event.
 ## once: offered at most once per pair. reply: NPC reaction family (ConversationSliceLines).
 const ROWS := {
+    "answer_trust":{"category":"relationships","act":"tell","min_met":"unmet","max_met":"familiar","sensitivity":2,"subject_kind":"third","weight":90,"never_primary":true,"labels":["I feel I can trust {subject}, so far."],"tone":"direct","agenda_fit":[]},
+    "answer_distrust":{"category":"relationships","act":"tell","min_met":"unmet","max_met":"familiar","sensitivity":2,"subject_kind":"third","weight":90,"never_primary":true,"labels":["Honestly? I don't trust {subject}."],"tone":"guarded","agenda_fit":[]},
+    "like_not_trust":{"category":"relationships","act":"tell","min_met":"unmet","max_met":"familiar","sensitivity":2,"subject_kind":"third","weight":90,"never_primary":true,"labels":["I like {subject}, but I wouldn't trust them with my game."],"tone":"direct","agenda_fit":[]},
+    "trust_changing":{"category":"relationships","act":"tell","min_met":"unmet","max_met":"familiar","sensitivity":2,"subject_kind":"third","weight":90,"never_primary":true,"labels":["I trusted {subject} more at the start. Less now."],"tone":"serious","agenda_fit":[]},
+    "bluff_trust":{"category":"move","act":"tell","min_met":"unmet","max_met":"familiar","sensitivity":2,"subject_kind":"third","weight":90,"never_primary":true,"labels":["Bluff: say you trust {subject}"],"spoken":["I feel I can trust {subject}, so far."],"tone":"direct","agenda_fit":[]},
+    "stir_conflict":{"category":"move","act":"tell","min_met":"unmet","max_met":"familiar","sensitivity":2,"subject_kind":"third","weight":140,"tone":"guarded","labels":["Stir conflict: suggest {subject} wants them isolated."],"spoken":["I get the feeling {subject} would rather you didn't get too close to the others."],"reply":"stir_reaction","agenda_fit":[]},
+    "request_confidentiality":{"category":"relationships","act":"ask","min_met":"unmet","max_met":"familiar","sensitivity":2,"subject_kind":"none","weight":180,"tone":"guarded","labels":["Can we keep what I say between us?"],"reply":"confidential_agreed","agenda_fit":[]},
+    "ask_source":{"category":"read","act":"ask","min_met":"unmet","max_met":"familiar","sensitivity":0,"subject_kind":"none","weight":160,"tone":"direct","labels":["How did you hear about that?"],"reply":"source_own","agenda_fit":[]},
     "introduce_self": {"category":"connect", "act":"tell", "min_met":"unmet", "max_met":"unmet", "sensitivity":0, "subject_kind":"none", "weight":420, "once":true, "tone":"warm",
         "labels":["Hi, I'm {player}.", "I don't think we've properly met. I'm {player}."], "reply":"reply_intro", "agenda_fit":["get_acquainted"]},
     "ask_settling_in": {"category":"connect", "act":"ask", "min_met":"unmet", "max_met":"introduced", "sensitivity":0, "subject_kind":"none", "weight":360, "once":true, "tone":"warm",
@@ -51,6 +59,11 @@ const ROWS := {
 }
 ## Direct responses to an open NPC expectation (respond-first set).
 const RESPONSES := {
+    "clarify_claim":[
+        {"key":"opinion_changed","act":"answer","subject_kind":"none","tone":"serious","labels":["My view has changed since we last talked."],"status":"answered"},
+        {"key":"correct_record","act":"answer","subject_kind":"none","tone":"direct","labels":["I got that wrong earlier. I stand by what I said most recently."],"status":"answered"},
+        {"key":"decline","act":"answer","subject_kind":"none","tone":"guarded","labels":["I'd rather not explain that right now."],"status":"declined"},
+        {"key":"unsure","act":"answer","subject_kind":"none","tone":"guarded","labels":["I'm still working out what I think."],"status":"answered"}],
     "practical_request":[
         {"key":"agree_request","act":"answer","subject_kind":"none","tone":"warm","labels":["Yes, I'll help if I can."],"status":"answered"},
         {"key":"decline_request","act":"answer","subject_kind":"none","tone":"guarded","labels":["I can't help with that right now."],"status":"declined"},
@@ -62,6 +75,10 @@ const RESPONSES := {
         {"key":"unsure", "act":"answer", "subject_kind":"none", "tone":"guarded", "labels":["I'm not sure yet. It's early."], "status":"answered"},
         {"key":"ask_why", "act":"ask", "subject_kind":"none", "tone":"guarded", "labels":["Why do you ask?"], "status":"superseded"},
         {"key":"decline", "act":"answer", "subject_kind":"none", "tone":"guarded", "labels":["I'd rather not say."], "status":"declined"},
+        {"key":"answer_distrust", "act":"answer", "subject_kind":"third", "tone":"guarded", "labels":["Honestly? I don't trust {subject}."], "status":"answered", "stance":"sincere"},
+        {"key":"like_not_trust", "act":"answer", "subject_kind":"third", "tone":"direct", "labels":["I like {subject}, but I wouldn't trust them with my game."], "status":"answered", "stance":"sincere"},
+        {"key":"trust_changing", "act":"answer", "subject_kind":"third", "tone":"serious", "labels":["I trusted {subject} more at the start. Less now."], "status":"answered", "stance":"sincere"},
+        {"key":"bluff_trust", "act":"answer", "subject_kind":"third", "tone":"direct", "labels":["Bluff: say you trust {subject}"], "spoken":["Honestly? {subject}.", "{subject}, so far."], "status":"answered", "stance":"false"},
     ],
     "trust_reason": [
         {"key":"give_reason", "act":"answer", "subject_kind":"memory", "tone":"direct", "labels":["{subject} {evidence}."], "status":"answered"},

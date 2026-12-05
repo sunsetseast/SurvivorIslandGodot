@@ -7,6 +7,22 @@ extends RefCounted
 ## Slots: {player} {npc} {subject} {other} {evidence} {when} {place}.
 
 const LINES := {
+"cite_conflicting":{"any":["You've described your trust in {subject} differently. Has your view changed?","I'm hearing different things from you about {subject}. How should I understand that?"]},"claim_changed":{"any":["Fair enough. People can change their minds. I'll keep the timing in mind.","I understand that your view has moved on. I'm still making up my own mind."]},"claim_corrected":{"any":["Thanks for correcting that. I'll remember both what you said and the correction.","All right. That helps explain the difference, though I'll stay cautious."]},"npc_intro":{"any":["I'm {npc}. Good to have a moment to get acquainted.","I don't think we've properly talked. I'm {npc}."]},"npc_bond":{"any":["I wanted to get to know you a little better.","We've been busy. Good to have a moment to talk."]},"npc_trust_question":{"any":["Who do you feel you can trust so far?","Is there anyone you feel comfortable trusting here?"]},"npc_trust_guarded":{"any":["I'm still working that out. I'd rather keep it to myself for now.","I don't want to name anybody right now."]},"npc_trust_answer":{"any":["I feel I can trust {subject}, so far. It's still my own read.","{subject} is someone I feel comfortable with, though things can change."]},"npc_bond_reply":{"any": ["Good to talk. We're still figuring each other out.", "I'm glad we have a moment. Let's see how we get on."]},"source_own":{"any": ["That's my own read. I could be wrong.", "I'm describing how it looks to me, rather than quoting anyone."]},"source_named":{"any": ["{source} told me. I haven't independently checked it.", "I heard it from {source}; that's a report, not something I witnessed."]},"source_protected":{"any": ["I can't name them. You're right to weigh that when you consider the story.", "I'd rather protect their confidence. I understand if that leaves you uncertain."]},"stir_reaction":{"any": ["That's a serious suggestion. I'll make up my own mind about {subject}.", "I'll keep it in mind, but I don't want to turn on {subject} on somebody else's say-so."]},"confidential_declined":{"any":["I can listen, but I can't promise to keep everything to myself.","I don't want to promise confidentiality when I might need to act on what I hear."]},"confidential_agreed":{"any": ["I'll treat what you share here as confidential.", "We can keep this conversation private."]},
+    "ask_reason_noncommittal": {"any":["{subject}, huh. What have you seen?","{subject}. Interesting. What makes you say that?"]},
+    "reciprocate_withheld": {"any":["I'm keeping my own read quiet for now.","Still working that out, honestly."]},
+    "probe_pair": {"any":["How are you getting on with {other}?","You and {other} seem to get along. How's that going?"]},
+    "cite_vague_you": {"any":["Someone mentioned seeing you with {other} at the {place}. What was that about?","Someone said you and {other} were talking at the {place}. Should I be worried?"]},
+    "cite_vague_pair": {"any":["Someone mentioned {subject} and {other} off together at the {place}. Have you noticed that?","Someone mentioned {subject} and {other} talking quietly at the {place}. Does that match what you have seen?"]},
+    "react_distrust": {"any":["You don't trust {subject}? That's worth knowing. I'll keep my eyes open.","Huh. I hadn't heard anyone say that about {subject} yet."]},
+    "react_like_not_trust": {"any":["Liking someone and trusting them aren't the same thing out here. Fair.","That's a careful line to draw with {subject}. I get it."]},
+    "react_trust_changing": {"any":["Something change with {subject}? You don't have to say what.","Less now. Okay. I'll remember that."]},
+    "npc_share_seen": {"any":["I saw {subject} and {other} talking at the {place}.","I noticed {subject} and {other} together at the {place}. I don't know what they discussed."]},
+    "npc_withhold_seen": {"any":["Nothing worth mentioning today.","Quiet day. Nothing to report."]},
+    "npc_receive": {"any":["Huh. Good to know.","Interesting. Thanks for telling me."]},
+    "cite_seen_you": {"any":["I saw you and {other} at the {place} {when}. What was that about?","You and {other} looked deep in it at the {place} {when}. Anything I should know?"]},
+    "cite_seen_pair": {"any":["I saw {subject} and {other} together at the {place} {when}. What do you make of that?","{subject} and {other} keep ending up together. I noticed it at the {place} {when}. What's your read?"]},
+    "cite_told_you": {"any":["{source} mentioned seeing you with {other} at the {place}. What was that about?","I heard from {source} that you and {other} were talking at the {place}. Should I be worried?"]},
+    "cite_told_pair": {"any":["{source} says {subject} and {other} were off together at the {place}. Have you noticed that?","I heard {subject} and {other} were talking quietly at the {place}. Does that match what you've seen?"]},
     "reciprocate_you": {"warm":["For what it's worth, I trust you more than most people here.","Since you were honest with me: you're one of the people I feel good about."],
         "any":["For what it's worth, you're one of the people I feel good about here.","I'll say it plainly: I trust you more than most."]},
     "reciprocate_early": {"any":["I'd like to get to know you better.","I don't have a list yet. I'd like to get to know you better, though."]},
@@ -623,7 +639,7 @@ const LINES := {
     }
 }
 const RHETORICAL := ["greet_known","reply_strategy_direct","react_trust_you","reciprocate","answer_settling"]
-const QUESTIONS := {"ask_reason_agree":"trust_reason","ask_reason_unknown":"trust_reason","open_practical":"practical_request","reply_observation_unseen":"confirm_observation","open_trust": "trust_who", "ask_reason": "trust_reason", "react_ask_why": "guarded_motive", "guarded_view_question": "guarded_motive", "reply_intro": "how_settling", "reply_settling_q": "how_settling", "recall_prior_meeting": "how_settling", "callback_disclosure": "personal_check", "reply_check_in": "how_settling", "reply_recall_disclosure": "personal_check", "reply_strategy_warm": "strategy_target"}
+const QUESTIONS := {"redirect":"choose_topic","react_distrust":"trust_reason","react_trust_changing":"trust_reason","cite_conflicting":"clarify_claim","ask_reason_noncommittal":"trust_reason","probe_pair":"confirm_observation","cite_vague_you":"confirm_observation","cite_vague_pair":"confirm_observation","cite_seen_you":"confirm_observation","cite_seen_pair":"confirm_observation","cite_told_you":"confirm_observation","cite_told_pair":"confirm_observation","ask_reason_agree":"trust_reason","ask_reason_unknown":"trust_reason","open_practical":"practical_request","reply_observation_unseen":"confirm_observation","open_trust": "trust_who", "ask_reason": "trust_reason", "react_ask_why": "guarded_motive", "guarded_view_question": "guarded_motive", "reply_intro": "how_settling", "reply_settling_q": "how_settling", "recall_prior_meeting": "how_settling", "callback_disclosure": "personal_check", "reply_check_in": "how_settling", "reply_recall_disclosure": "personal_check", "reply_strategy_warm": "strategy_target"}
 
 ## When phrases from the day/tick of a stored record (no host truth).
 static func when_phrase(record_day: int, today: int) -> String:
@@ -644,7 +660,7 @@ static func render(text: String, slots: Dictionary) -> String:
 ## variant resolves its slots from the declared set, no intent ids leak.
 static func errors() -> Array:
     var problems: Array = []
-    var allowed := ["player", "npc", "subject", "other", "evidence", "when", "place", "story", "need"]
+    var allowed := ["player", "npc", "subject", "other", "evidence", "when", "place", "story", "need", "source"]
     for key: String in LINES:
         var variants: Dictionary={}
         for family: Array in LINES[key].values():

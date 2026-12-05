@@ -9,6 +9,7 @@ const AGENDAS := {
     "probe_trust_map": ["ask_trust", "ask_reason", "reciprocate", "preclose"],
     "get_acquainted": ["intro", "ask_settling", "share_self", "preclose"],
     "check_in": ["callback", "share_self", "preclose"],
+    "verify_observation": ["cite_evidence", "ask_reason", "preclose"],
 }
 const CONTINUE_THRESHOLD := 2
 const WARY_PARANOIA := 7
@@ -52,14 +53,39 @@ static func npc_turn(slice: ConversationSlice, move: String, subject: String, op
             return "natural_close"
         live.closing=false
     match move:
+        "opinion_changed","correct_record":
+            slice.say("claim_changed" if move=="opinion_changed" else "claim_corrected",{},"react")
+            mark(live,"ask_reason")
+        "ask_source":
+            var ids: Array=live.get("evidence",[])
+            var record: Dictionary=slice.state.memory._index.get(live.npc,{}).get("rows",{}).get(int(ids[0]) if not ids.is_empty() else 0,{})
+            if record.get("channel","")=="told":
+                var guard:=int(ConversationObjectives.profile(slice.sim,live.npc).guard)
+                var trust:=int(slice.sim.social_state.owners[live.npc].edges[live.player].scores[1])
+                var protect:=bool(record.get("confidential",false)) or not slice.private_enough() or guard>=3 and trust<650
+                slice.say("source_protected" if protect else "source_named",{"source":slice.name_of(str(record.get("source","")))},"share")
+                if not protect:slice.remember(live.player,"observation",live.npc,3,{"pred":"reported_source","args":[str(record.source)],"report":int(record.id)},"told",str(record.source))
+            else:slice.say("source_own",{},"share")
+        "stir_conflict":slice.say("stir_reaction",{"subject":slice.name_of(subject)},"react")
+        "request_confidentiality":slice.say("confidential_agreed" if bool(live.get("confidential",false)) else "confidential_declined",{},"react")
         "agree_request", "decline_request", "defer_request":
             var outcome: String=live.get("practical_outcome",{}).get("outcome","")
             slice.say("practical_agreed" if outcome=="agreed" else "react_decline" if outcome in ["declined","deferred"] else "practical_unable",{},"react")
-        "answer_trust":
+        "answer_distrust", "like_not_trust", "trust_changing":
+            # Distinct intentions: distrust, liking without strategic trust, and
+            # changing confidence each get their own reaction and memory.
+            live.topic["subject"] = subject
+            slice.say({"answer_distrust":"react_distrust", "like_not_trust":"react_like_not_trust", "trust_changing":"react_trust_changing"}[move], {"subject":slice.name_of(subject)}, "react")
+            asked=not slice.open_expectation().is_empty()
+            mark(live, "ask_reason")
+        "answer_trust", "bluff_trust":
+            # A bluff sounds exactly like a sincere answer to the listener.
             live.topic["subject"] = subject
             # One reaction beat, from the NPC's own state (same in every branch).
             var view := slice.npc_view_of(subject)
-            slice.say({"trusts":"ask_reason_agree", "seen":"ask_reason", "unknown":"ask_reason_unknown"}[view], {"subject":slice.name_of(subject)}, "ask_reason")
+            # Oracle M4 #1: an NPC that would not disclose does not echo agreement.
+            if view == "trusts" and npc_stance(slice.sim, str(live.npc), subject) != "sincere": view = "noncommittal"
+            slice.say({"trusts":"ask_reason_agree", "seen":"ask_reason", "unknown":"ask_reason_unknown", "noncommittal":"ask_reason_noncommittal"}[view], {"subject":slice.name_of(subject)}, "ask_reason")
             slice.expect("trust_reason", subject)
             mark(live, "ask_reason")
             asked = true
@@ -152,6 +178,7 @@ static func npc_turn(slice: ConversationSlice, move: String, subject: String, op
             slice.say("reply_check_in", {}, "share")
         "change_subject":
             slice.say("redirect", {}, "react")
+            asked=true
         "say_nothing":
             slice.say("silence_react", {}, "react")
             live.discomfort = int(live.discomfort) + 1
@@ -213,8 +240,20 @@ static func _run_agenda_move(slice: ConversationSlice) -> void:
             var e: Array = slice.sim.social_state.owners[live.npc].edges[live.player].scores
             var close: bool = int(e[0]) >= 600 and int(e[1]) >= 600 and int(e[3]) >= ConversationTuning.ACQUAINTED_FAMILIARITY
             var family := "reciprocate_early" if live.used.has("refused") else "reciprocate" if not other.is_empty() else "reciprocate_you" if close else "reciprocate_early"
+            # M4 disclosure stance from the NPC's own profile and knowledge.
+            var stance := npc_stance(slice.sim, str(live.npc), other) if family == "reciprocate" else "sincere"
+            # Withholding is non-committal and leaves no told claim; a false claim
+            # names a plausible, low-cost cover (Oracle M4 #1, #5).
+            if stance == "withheld": family = "reciprocate_withheld"
+            elif stance == "false":
+                other = slice.npc_plausible_cover(other)
+                if other.is_empty(): family = "reciprocate_withheld"
+            slice.host_truth({"speaker":live.npc, "listener":live.player, "pred":"says_trusts", "about":other if family == "reciprocate" else "", "stance":stance if family == "reciprocate" else "withheld"})
             slice.say(family, {"other":slice.name_of(other)}, "share")
             if family == "reciprocate": slice.remember(live.player, "disclosure_strategic", live.npc, 4, {"pred":"npc_trust_opinion", "args":[live.npc,other]}, "told")
+        "cite_evidence":
+            mark(live, goal)
+            if not _cite_evidence(slice): _agenda_move(slice)
         "share_self":
             mark(live, goal)
             _share_self(slice)
@@ -298,3 +337,60 @@ static func _remember_target_fishing(slice: ConversationSlice) -> void:
         "day":slice.sim.day(), "tick":slice.sim.tick, "place":str(slice.sim.roster[live.npc].location), "sig":clampi(2 + (wary - 8) / 3, 2, 5), "text_ref":"x%d" % int(live.id),
         "prop":{"pred":"fished_for_targets", "args":[live.player]}})
     if id > 0: ConversationMemory.believe(slice.state.memory, live.npc, {"subject":live.player, "prov":"suspicion", "support":[id], "confidence":clampi(wary * 50, 100, 900), "day":slice.sim.day(), "prop":{"pred":"strategic_early", "args":[live.player]}})
+
+## M4 verify/investigate: the NPC cites its own evidence (an owned memory id
+## carried by the objective, re-read through the owner's index) and asks.
+static func _cite_evidence(slice: ConversationSlice) -> bool:
+    var live: Dictionary = slice.state.live
+    var ids: Array = live.get("evidence", [])
+    if ids.is_empty() or not slice.private_enough(): return false
+    ConversationMemory.ensure(slice.state.memory)
+    var row: Dictionary = slice.state.memory._index.get(live.npc, {}).get("rows", {}).get(int(ids[0]), {})
+    if row.is_empty():return false
+    if row.prop.get("pred","") in ConversationObjectives.OPPOSITE and str(row.counterparty)==str(live.player):
+        var about:=str(row.prop.args[1])
+        live.topic["subject"]=about
+        slice.say("cite_conflicting",{"subject":slice.name_of(about)},"ask")
+        slice.expect("clarify_claim",about)
+        return true
+    if row.prop.get("pred", "") != "seen_together": return false
+    var a := str(row.counterparty)
+    var b := str(row.subject)
+    var other := b if a == live.player else a
+    var family := "cite_seen_you" if live.player in [a, b] else "cite_seen_pair"
+    var style := str(slice.sim.gameplay_styles.get(live.npc, ""))
+    var p := ConversationObjectives.profile(slice.sim, str(live.npc))
+    # Oracle M4 #4: only open players confront; others probe indirectly and keep the sighting private.
+    if family == "cite_seen_you" and style not in ["Power Player", "Wildcard"]: family = "probe_pair"
+    var named := false
+    if row.channel == "told":
+        # Oracle M4 #2: sources stay vague unless the speaker is careless or stirring.
+        named = not bool(row.get("confidential",false)) and style=="Wildcard" and int(p.risk)>=5
+        family = ("cite_told_you" if live.player in [a, b] else "cite_told_pair") if named else ("cite_vague_you" if live.player in [a, b] else "cite_vague_pair")
+        if named: slice.remember(live.player, "observation", str(row.source), 3, {"pred":"watched_by", "args":[str(row.source), live.player]}, "told", str(row.source))
+    slice.say(family, {"subject":slice.name_of(a), "other":slice.name_of(other), "when":ConversationSliceLines.when_phrase(int(row.day), slice.sim.day()), "place":str(row.place) if not str(row.place).is_empty() else "camp", "source":slice.name_of(str(row.source))}, "ask")
+    slice.remember(live.npc, "callback_used", live.player, 2, {"pred":"cited_evidence", "args":[int(row.id)]}, "own_statement")
+    return true
+
+## Disclosure stance (contract §4): candid owners say what they believe;
+## guarded owners withhold; a deceptive, guarded owner protecting its game may
+## misrepresent. Deterministic from attributes + style, never random.
+static func npc_stance(sim: SeasonSimulation, npc: String, other: String, listener := "") -> String:
+    if other.is_empty(): return "withheld"
+    var p := ConversationObjectives.profile(sim, npc)
+    var deception := int(sim.roster[npc].attributes.get("deception", 5))
+    if int(p.candor) >= 0: return "sincere"
+    # Concealment is cheaper than lying. False covers require a real protected
+    # relationship and a risky, guarded competitor. Concealment is the default
+    # unless protecting that relationship outweighs the cost of a false cover.
+    var trust:=int(sim.social_state.owners[npc].edges[other].scores[1]) if sim.social_state.owners[npc].edges.has(other) else 500
+    var recipient:=listener if not listener.is_empty() else sim.contestant_for(sim.player_id)
+    var listener_trust:=int(sim.social_state.owners[npc].edges[recipient].scores[1]) if sim.social_state.owners[npc].edges.has(recipient) else 500
+    var honesty:=int(sim.roster[npc].attributes.get("honesty",5))
+    var incentive:=trust>=600 and int(p.risk)>=0
+    var protection_value:=maxi(0,trust-listener_trust)+int(p.guard)*15+int(p.risk)*12+deception*10-honesty*15
+    # Early uncertainty makes a lie costly, but strong tactical reasons can
+    # outweigh it on Day 1. No day, identity, archetype or seed unlocks lying.
+    var cover_cost:=350+maxi(0,4-sim.day())*35
+    if deception>=7 and int(p.guard)>=4 and incentive and protection_value>cover_cost:return "false"
+    return "withheld" if int(p.guard) >= 2 else "sincere"
