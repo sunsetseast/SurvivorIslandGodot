@@ -74,6 +74,9 @@ with sync_playwright() as automation:
        option=o;break
      if option:break
     if option:break
+  if not option:
+   option=next((o for o in sel['free'] if o['key']==key),None)
+   if option:tap('topics')
   assert option,('option not offered',key)
   previous=len(state()['history']);tap('option:'+key)
   if state()['page']=='subject':

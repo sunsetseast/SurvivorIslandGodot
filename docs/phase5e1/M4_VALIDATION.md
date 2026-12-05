@@ -85,6 +85,21 @@ required release check and will be recorded in PR #32.
 
 ## Release verification
 
+The full local slice-enabled build passed at `0b639c8`, including all eight
+unchanged deck scenarios (all carriers deposited; maximum jam 4 seconds,
+previously failing case 2 seconds). Actual mounted-PCK checks verified the source
+marker, both gate flags, 18 synthetic contestants, a real conversation and
+SaveCodec round trip. The packaged export passed real Chromium touch interactions
+at 956×440 and 812×375, including Demo E, player-initiated bluffing, direct trust
+responses, recognition, elapsed personal callback, subject changes, Back,
+scrolling, browser-chrome resize, reload and unflagged normal entry.
+
+The subsequent QA-only change teaches the browser driver to find existing free
+actions inside Topics; it changes no game code. Final revision-marker export,
+private-host checks, browser durability/isolation and exact-head CI evidence are
+linked from the PR. Physical Safari acceptance is not inferred from Chromium.
+
+
 Exported Web interactions, browser persistence, hosted integrity/access checks and
 all three exact-candidate CI workflows are required before publication. Final
 release evidence is recorded in [draft PR #32](https://github.com/sunsetseast/SurvivorIslandGodot/pull/32);
