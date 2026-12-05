@@ -8,6 +8,7 @@ const NAMES := {"player":{"name":"Sam"}, "partner":{"name":"Theo"}, "third":{"na
     "fifth":{"name":"Rosa"}, "sixth":{"name":"Lena"}, "seventh":{"name":"Abe"}, "eighth":{"name":"Joy"}, "ninth":{"name":"Wes"}}
 const WARM := {"likeability":8, "connections":6, "paratend":3, "aggression":3, "honesty":7}
 const RESERVED := {"likeability":4, "connections":4, "paratend":9, "aggression":3, "honesty":6}
+const SCHEMER := {"likeability":6, "connections":4, "paratend":7, "aggression":4, "honesty":3, "deception":8}
 const DIRECT := {"likeability":5, "connections":5, "paratend":4, "aggression":8, "honesty":6}
 
 static func _cast(overrides: Dictionary) -> Dictionary:
@@ -38,6 +39,8 @@ static func all() -> Array:
         {"id":"M2.A", "title":"Demo A: first encounter, then recognition on return", "seed":42, "tribes":2, "cast":_cast({"sixth":WARM}), "setup":_trust_setup(),
             "steps":[{"op":"slice_begin", "with":"sixth"}, {"op":"choose", "key":"introduce_self"}, {"op":"choose", "key":"settling_rough"},
                 {"op":"slice_leave"}, {"op":"advance","ticks":64}, {"op":"slice_begin", "with":"sixth"}, {"op":"choose","key":"settling_ask_back"}, {"op":"slice_leave"}]},
+        {"id":"M2.B5", "title":"M4: guarded, deceptive partner answers the trust question", "seed":42, "tribes":2, "cast":_cast({"partner":SCHEMER}), "setup":_trust_setup(),
+            "steps":[{"op":"slice_approach", "from":"partner", "motive":"bond"}, {"op":"choose", "key":"answer_trust", "subject":"third"}, {"op":"choose", "key":"feeling"}, {"op":"slice_leave"}]},
         {"id":"M2.C", "title":"Demo C: personal disclosure remembered later", "seed":42, "tribes":2, "cast":_cast({"partner":WARM}), "setup":_trust_setup(),
             "steps":[{"op":"slice_begin", "with":"partner"}, {"op":"choose", "key":"share_why_here"}, {"op":"slice_leave"},
                 {"op":"advance", "ticks":2880}, {"op":"slice_begin", "with":"partner","quiet_request":true}, {"op":"choose","key":"personal_hard"}, {"op":"slice_leave"}]},

@@ -109,7 +109,7 @@ func open(npc: String, initiator: String, motive := "", privacy := "open") -> bo
         elif met == "unmet":
             say("greet_unmet", {}, "greet")
         else:
-            say("open_check_in" if initiator == "npc" else "greet_known", {}, "greet")
+            say("open_check_in" if initiator == "npc" and not ConversationSliceLines.variants("open_check_in", npc_style()).is_empty() else "greet_known", {}, "greet")
     line_origin="reply"
     return true
 
@@ -310,9 +310,72 @@ func objective_boundary(npc: String) -> Dictionary:
     if sim.roster[row.recipient].controller == "ai": npc_exchange(npc, str(row.recipient), row)
     return {}
 
-## NPC-to-NPC exchange (M4.2).
+## Host-side truth record (sincere/withheld/false). Never in memory,
+## selection, evidence or Play Mode; used only for verification.
+func host_truth(row: Dictionary) -> void:
+    if not state.has("host"): state["host"] = []
+    var rec := row.duplicate()
+    rec["tick"] = sim.tick
+    state.host.append(rec)
+
+func npc_least_trusted() -> String:
+    var npc: String = state.live.npc
+    var worst := ""
+    var low := 451
+    for id: String in sim.roster:
+        if id == npc or id == state.live.player or sim.roster[id].tribe != sim.roster[npc].tribe or sim.roster[id].status != "active": continue
+        var t := int(sim.social_state.owners[npc].edges[id].scores[1])
+        if t < low or t == low and id < worst:
+            worst = id
+            low = t
+    return worst
+
+## Autonomous NPC-to-NPC exchange (M4.2): only between available NPCs in
+## sight of each other (no teleport, no background omniscience). The speaker
+## shares an owned firsthand observation (or withholds it by stance); both
+## owners remember it with provenance, the engine records the attributed
+## claim, one receipt-guarded edge applies, and the listener re-evaluates.
+var npc_log: Array = []
 func npc_exchange(a: String, b: String, row: Dictionary) -> Dictionary:
-    return {}
+    if not SocialInitiative.available(sim, a) or not SocialInitiative.available(sim, b) or not SocialInitiative.sees(sim, a, b, true): return {"ok":false, "reason":"not_together"}
+    var key := "npc:%s:%s:%d" % [a, b, int(row.get("id", 0))]
+    if state.receipts.has(key): return state.receipts[key]
+    ConversationMemory.ensure(state.memory)
+    var ev: Array = row.get("evidence", [])
+    var seen: Dictionary = state.memory._index.get(a, {}).get("rows", {}).get(int(ev[0]) if not ev.is_empty() else 0, {})
+    var result := {"ok":true, "shared":0}
+    state.seq = int(state.seq) + 1
+    var exchange := int(state.seq)
+    var place := str(seen.get("place", "")) if not str(seen.get("place", "")).is_empty() else "camp"
+    var p := ConversationObjectives.profile(sim, a)
+    if seen.is_empty() or int(p.guard) >= 6 and int(p.candor) < 0:
+        _npc_line(a, "npc_withhold_seen", {}, exchange)
+        host_truth({"speaker":a, "listener":b, "pred":"seen_together", "about":str(seen.get("subject", "")), "stance":"withheld"})
+    else:
+        var x := str(seen.counterparty)
+        var y := str(seen.subject)
+        _npc_line(a, "npc_share_seen", {"subject":name_of(x), "other":name_of(y), "place":place}, exchange)
+        _npc_line(b, "npc_receive", {}, exchange)
+        ConversationMemory.remember(state.memory, a, {"kind":"opinion", "class":"observation", "channel":"own_statement", "counterparty":b, "subject":y, "day":sim.day(), "tick":sim.tick,
+            "place":place, "sig":3, "text_ref":"n%d" % exchange, "prop":{"pred":"told_seen_together", "args":[x, y, b], "source_record":int(seen.id)}})
+        var trust := int(sim.social_state.owners[b].edges[a].scores[1])
+        var heard := ConversationMemory.remember(state.memory, b, {"kind":"observation", "class":"observation", "channel":"told", "source":a, "chain":[a], "counterparty":x, "subject":y,
+            "witnesses":[x, y], "day":sim.day(), "tick":sim.tick, "place":place, "sig":3, "confidence":clampi(trust, 100, 900), "text_ref":"n%d" % exchange, "prop":{"pred":"seen_together", "args":[x, y]}})
+        if x != b: sim._claim(b, a, x, "seen_talking", "npc:%d" % exchange, 0, y if y != b else "", clampi(trust, 0, 1000))
+        sim._remember(b, a, 5, sim._talk_key("slice-npc:%d" % exchange), sim.tick, sim.day(), sim.roster[b].location, "participant", 0, "", 0, "share_observation", 0, [1, 0, 0, 3])
+        host_truth({"speaker":a, "listener":b, "pred":"seen_together", "about":y, "stance":"sincere"})
+        result.shared = heard
+    ConversationObjectives.set_status(state, sim, row, "resolved", "npc_exchange")
+    ConversationObjectives.evaluate(state, sim, b)
+    state.receipts[key] = result
+    return result
+
+func _npc_line(speaker: String, family: String, slots: Dictionary, exchange: int) -> void:
+    var options := ConversationSliceLines.variants(family, SocialExchange.style(sim.roster[speaker].attributes))
+    var text := ConversationSliceLines.render(str(options[SocialExchange.roll(str(sim.rng.seed), family + speaker + str(exchange)) % options.size()]), slots)
+    var line := {"speaker":speaker, "name":name_of(speaker), "text":text, "move":family, "act":"npc", "origin":"npc_exchange", "exchange":exchange, "tick":sim.tick}
+    line_log.append(line)
+    npc_log.append(line)
 
 func npc_view_of(subject: String) -> String:
     var live: Dictionary = state.live
@@ -377,10 +440,25 @@ func _effects(move: String, subject: String, option: Dictionary) -> void:
     var n: String = live.npc
     match move:
         "answer_trust":
-            remember(n, "opinion", p, 3, {"pred":"says_trusts", "args":[p, subject], "degree":"medium"}, "told", subject)
+            var said := remember(n, "opinion", p, 3, {"pred":"says_trusts", "args":[p, subject], "degree":"medium"}, "told", subject)
             remember(p, "opinion", n, 2, {"pred":"said_trusts", "args":[p, subject]}, "own_statement", subject)
+            ConversationObjectives.interpret(state.memory, n, said, sim.day())
             sim._claim(n, p, subject, "trust_read", "slice:%d:%s" % [int(live.id), move], 1, "", 400)
             edge(n, p, [3, 2, 0, 6])
+        "bluff_trust":
+            # Said, not believed: the listener stores the claim; the falsity is
+            # host-side only and never a player belief or a listener fact.
+            var claim := remember(n, "opinion", p, 3, {"pred":"says_trusts", "args":[p, subject], "degree":"medium"}, "told", subject)
+            remember(p, "opinion", n, 2, {"pred":"said_trusts", "args":[p, subject]}, "own_statement", subject)
+            host_truth({"speaker":p, "listener":n, "pred":"says_trusts", "about":subject, "stance":"false"})
+            ConversationObjectives.interpret(state.memory, n, claim, sim.day())
+            edge(n, p, [3, 2, 0, 6])
+        "answer_distrust", "like_not_trust", "trust_changing":
+            var pred: String = {"answer_distrust":"says_distrusts", "like_not_trust":"says_likes_not_trusts", "trust_changing":"says_trust_falling"}[move]
+            var claim := remember(n, "opinion", p, 3, {"pred":pred, "args":[p, subject]}, "told", subject)
+            remember(p, "opinion", n, 2, {"pred":"said_" + pred.trim_prefix("says_"), "args":[p, subject]}, "own_statement", subject)
+            ConversationObjectives.interpret(state.memory, n, claim, sim.day())
+            edge(n, p, [2, 1, 0, 6])
         "trust_listener", "trust_you":
             remember(n, "opinion", p, 4, {"pred":"says_trusts", "args":[p, n]}, "told", n)
             edge(n, p, [4, 3, 0, 6])

@@ -7,6 +7,12 @@ extends RefCounted
 ## Slots: {player} {npc} {subject} {other} {evidence} {when} {place}.
 
 const LINES := {
+    "react_distrust": {"any":["You don't trust {subject}? That's worth knowing. I'll keep my eyes open.","Huh. I hadn't heard anyone say that about {subject} yet."]},
+    "react_like_not_trust": {"any":["Liking someone and trusting them aren't the same thing out here. Fair.","That's a careful line to draw with {subject}. I get it."]},
+    "react_trust_changing": {"any":["Something change with {subject}? You don't have to say what.","Less now. Okay. I'll remember that."]},
+    "npc_share_seen": {"any":["Just so you know, I saw {subject} and {other} off together at the {place}.","Keep this between us: {subject} and {other} had a long talk at the {place}."]},
+    "npc_withhold_seen": {"any":["Nothing worth mentioning today.","Quiet day. Nothing to report."]},
+    "npc_receive": {"any":["Huh. Good to know.","Interesting. Thanks for telling me."]},
     "cite_seen_you": {"any":["I saw you and {other} at the {place} {when}. What was that about?","You and {other} looked deep in it at the {place} {when}. Anything I should know?"]},
     "cite_seen_pair": {"any":["I saw {subject} and {other} together at the {place} {when}. What do you make of that?","{subject} and {other} keep ending up together. I noticed it at the {place} {when}. What's your read?"]},
     "cite_told_you": {"any":["{source} mentioned seeing you with {other} at the {place}. What was that about?","I heard from {source} that you and {other} were talking at the {place}. Should I be worried?"]},

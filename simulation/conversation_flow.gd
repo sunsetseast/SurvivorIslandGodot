@@ -56,7 +56,14 @@ static func npc_turn(slice: ConversationSlice, move: String, subject: String, op
         "agree_request", "decline_request", "defer_request":
             var outcome: String=live.get("practical_outcome",{}).get("outcome","")
             slice.say("practical_agreed" if outcome=="agreed" else "react_decline" if outcome in ["declined","deferred"] else "practical_unable",{},"react")
-        "answer_trust":
+        "answer_distrust", "like_not_trust", "trust_changing":
+            # Distinct intentions: distrust, liking without strategic trust, and
+            # changing confidence each get their own reaction and memory.
+            live.topic["subject"] = subject
+            slice.say({"answer_distrust":"react_distrust", "like_not_trust":"react_like_not_trust", "trust_changing":"react_trust_changing"}[move], {"subject":slice.name_of(subject)}, "react")
+            mark(live, "ask_reason")
+        "answer_trust", "bluff_trust":
+            # A bluff sounds exactly like a sincere answer to the listener.
             live.topic["subject"] = subject
             # One reaction beat, from the NPC's own state (same in every branch).
             var view := slice.npc_view_of(subject)
@@ -214,6 +221,13 @@ static func _run_agenda_move(slice: ConversationSlice) -> void:
             var e: Array = slice.sim.social_state.owners[live.npc].edges[live.player].scores
             var close: bool = int(e[0]) >= 600 and int(e[1]) >= 600 and int(e[3]) >= ConversationTuning.ACQUAINTED_FAMILIARITY
             var family := "reciprocate_early" if live.used.has("refused") else "reciprocate" if not other.is_empty() else "reciprocate_you" if close else "reciprocate_early"
+            # M4 disclosure stance from the NPC's own profile and knowledge.
+            var stance := npc_stance(slice.sim, str(live.npc), other) if family == "reciprocate" else "sincere"
+            if stance == "withheld": family = "trust_cautious"
+            elif stance == "false":
+                other = slice.npc_least_trusted()
+                if other.is_empty(): family = "trust_cautious"
+            slice.host_truth({"speaker":live.npc, "listener":live.player, "pred":"says_trusts", "about":other, "stance":stance if family == "reciprocate" else "withheld"})
             slice.say(family, {"other":slice.name_of(other)}, "share")
             if family == "reciprocate": slice.remember(live.player, "disclosure_strategic", live.npc, 4, {"pred":"npc_trust_opinion", "args":[live.npc,other]}, "told")
         "cite_evidence":
@@ -320,3 +334,14 @@ static func _cite_evidence(slice: ConversationSlice) -> bool:
     slice.say(family, {"subject":slice.name_of(a), "other":slice.name_of(other), "when":ConversationSliceLines.when_phrase(int(row.day), slice.sim.day()), "place":str(row.place) if not str(row.place).is_empty() else "camp", "source":slice.name_of(str(row.source))}, "ask")
     slice.remember(live.npc, "callback_used", live.player, 2, {"pred":"cited_evidence", "args":[int(row.id)]}, "own_statement")
     return true
+
+## Disclosure stance (contract §4): candid owners say what they believe;
+## guarded owners withhold; a deceptive, guarded owner protecting its game may
+## misrepresent. Deterministic from attributes + style, never random.
+static func npc_stance(sim: SeasonSimulation, npc: String, other: String) -> String:
+    if other.is_empty(): return "withheld"
+    var p := ConversationObjectives.profile(sim, npc)
+    var deception := int(sim.roster[npc].attributes.get("deception", 5))
+    if int(p.candor) >= 0: return "sincere"
+    if deception >= 7 and int(p.guard) >= 4: return "false"
+    return "withheld" if int(p.guard) >= 2 else "sincere"

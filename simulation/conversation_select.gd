@@ -47,7 +47,7 @@ static func build(slice: ConversationSlice) -> Dictionary:
     var candidates: Array = []
     if not expectation.is_empty():
         for row: Dictionary in ConversationMoves.RESPONSES.get(str(expectation.kind), []):
-            if not slice.private_enough() and row.key in ["answer_trust","trust_listener","give_reason","strategy_preference"]: continue
+            if not slice.private_enough() and row.key in ["answer_trust","trust_listener","give_reason","strategy_preference","answer_distrust","like_not_trust","trust_changing","bluff_trust"]: continue
             if ConversationMemory.asked(slice.state.memory, player, npc, "resp:" + str(row.key)) and row.act == "ask": continue
             candidates.append_array(_expand(slice, row, str(row.key), "", expectation))
     for key: String in ConversationMoves.ROWS:
@@ -87,6 +87,12 @@ static func build(slice: ConversationSlice) -> Dictionary:
         var total := 0
         for g: Dictionary in list: total += int(g.count)
         categories.append({"id":cat.id, "label":cat.label, "count":total, "groups":list})
+    # M4 semantic coverage: every legitimate answer stays reachable. Answers
+    # beyond the 3-5 primary slots are grouped under one "Other answers" entry.
+    var extra: Array = candidates.filter(func(o: Dictionary) -> bool: return o.response and not primary.has(o))
+    if not extra.is_empty():
+        categories.push_front({"id":"answers", "label":"Other answers", "count":extra.size(),
+            "groups":extra.map(func(o: Dictionary) -> Dictionary: return {"id":o.move, "label":str(o.get("group_label", o.label)), "count":1, "options":[_public(o)]})})
     var free: Array = []
     for row: Dictionary in ConversationMoves.FREE:
         free.append({"key":row.key, "label":str(row.labels[0]), "move":row.key, "subject":"", "category":"free", "why":["free"]})

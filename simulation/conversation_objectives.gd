@@ -13,9 +13,9 @@ const TYPES := {
     "learn_unfamiliar":{"motive":"get_acquainted", "agenda":"get_acquainted", "base":300},
     "form_relationship":{"motive":"bond", "agenda":"check_in", "base":280},
     "learn_trust":{"motive":"bond", "agenda":"probe_trust_map", "base":300},
-    "investigate":{"motive":"bond", "agenda":"verify_observation", "base":360},
+    "investigate":{"motive":"bond", "agenda":"verify_observation", "base":380},
     "verify_claims":{"motive":"bond", "agenda":"verify_observation", "base":380},
-    "share_information":{"motive":"share_news", "agenda":"check_in", "base":320},
+    "share_information":{"motive":"share_news", "agenda":"check_in", "base":380},
 }
 ## Verbatim catalog style strings (directive §4); tendencies, not scripts.
 const STYLE_BIAS := {"Power Player":{"info":3, "risk":3}, "Social Genius":{"social":4}, "Shadow Strategist":{"info":4, "guard":3},
@@ -78,7 +78,7 @@ static func candidates(state: Dictionary, sim: SeasonSimulation, owner: String) 
         for row: Dictionary in ConversationMemory.recall(memory, owner, {"partner":other, "kinds":["observation"]}, today):
             if today - int(row.day) > 5: continue
             if row.counterparty == other or row.subject == other:
-                result.append(_cand("investigate", owner, other, int(p.info) * 12 + int(row.sig) * 10, [int(row.id)]))
+                result.append(_cand("investigate", owner, other, int(p.info) * 12 + int(row.sig) * 10 + 30, [int(row.id)]))
                 break
         if int(e[1]) >= 560:
             for row: Dictionary in ConversationMemory.recall(memory, owner, {"kinds":["observation"]}, today):

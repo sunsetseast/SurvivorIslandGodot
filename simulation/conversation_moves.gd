@@ -62,6 +62,10 @@ const RESPONSES := {
         {"key":"unsure", "act":"answer", "subject_kind":"none", "tone":"guarded", "labels":["I'm not sure yet. It's early."], "status":"answered"},
         {"key":"ask_why", "act":"ask", "subject_kind":"none", "tone":"guarded", "labels":["Why do you ask?"], "status":"superseded"},
         {"key":"decline", "act":"answer", "subject_kind":"none", "tone":"guarded", "labels":["I'd rather not say."], "status":"declined"},
+        {"key":"answer_distrust", "act":"answer", "subject_kind":"third", "tone":"guarded", "labels":["Honestly? I don't trust {subject}."], "status":"answered", "stance":"sincere"},
+        {"key":"like_not_trust", "act":"answer", "subject_kind":"third", "tone":"direct", "labels":["I like {subject}, but I wouldn't trust them with my game."], "status":"answered", "stance":"sincere"},
+        {"key":"trust_changing", "act":"answer", "subject_kind":"third", "tone":"serious", "labels":["I trusted {subject} more at the start. Less now."], "status":"answered", "stance":"sincere"},
+        {"key":"bluff_trust", "act":"answer", "subject_kind":"third", "tone":"direct", "labels":["Bluff: say you trust {subject}"], "status":"answered", "stance":"false"},
     ],
     "trust_reason": [
         {"key":"give_reason", "act":"answer", "subject_kind":"memory", "tone":"direct", "labels":["{subject} {evidence}."], "status":"answered"},
