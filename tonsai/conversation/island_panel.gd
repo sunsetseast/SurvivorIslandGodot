@@ -11,6 +11,9 @@ var portrait := TextureRect.new()
 var _cast:=SurvivorContestantCatalog.new()
 var _poll := 0.0
 var _signature := ""
+var css_safe := Rect2()
+var _safe_insets := Vector4(10,10,10,10)
+var _safe_size := Vector2.ZERO
 
 func _ready() -> void:
     session=ConversationIslandSession.new(camp.local_host,camp)
@@ -101,12 +104,31 @@ func _layout() -> void:
     root.size=css
     var safe: Rect2=camp.hud.touch.safe
     safe=Rect2(safe.position/root.scale,safe.size/root.scale).grow(-10)
+    if OS.has_feature("web"):
+        if css!=_safe_size:
+            _safe_size=css
+            var values: Variant=JSON.parse_string(str(JavaScriptBridge.eval("(()=>{let e=document.createElement('div');e.style.cssText='position:fixed;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';document.body.append(e);let s=getComputedStyle(e),r=[s.paddingLeft,s.paddingTop,s.paddingRight,s.paddingBottom].map(parseFloat);e.remove();return JSON.stringify(r)})()")))
+            if values is Array and values.size()==4:_safe_insets=Vector4(maxf(10,values[0]),maxf(10,values[1]),maxf(10,values[2]),maxf(10,values[3]))
+        safe=Rect2(Vector2.ZERO,css)
+        var visual: JavaScriptObject=JavaScriptBridge.get_interface("window").visualViewport
+        if visual!=null:safe=safe.intersection(Rect2(float(visual.offsetLeft),float(visual.offsetTop),float(visual.width),float(visual.height)))
+    var inset_rect:=Rect2(Vector2(_safe_insets.x,_safe_insets.y),css-Vector2(_safe_insets.x+_safe_insets.z,_safe_insets.y+_safe_insets.w))
+    safe=safe.intersection(inset_rect)
+    css_safe=safe
+    if OS.has_feature("web"):
+        var physical:=Rect2(safe.position*root.scale,safe.size*root.scale)
+        if camp.hud.touch.safe!=physical:
+            camp.hud.touch.cancel()
+            camp.hud.touch.safe=physical
+            camp.hud.touch.stick_center=camp.hud.touch.home()
+            camp.hud.touch.queue_redraw()
+            camp.hud._layout()
     var width:=minf(safe.size.x, maxf(560,safe.size.x*.66))
     if page.kind=="history":width=safe.size.x
     column.position=Vector2(safe.end.x-width,maxf(safe.position.y+70,80))
     # Leave an uncovered lower strip where the camera thumb can acquire its
     # gesture while the conversation stays readable and the movement thumb lives.
-    column.size=Vector2(width,maxf(225,safe.end.y-column.position.y-55))
+    column.size=Vector2(width,maxf(column.get_combined_minimum_size().y,safe.end.y-column.position.y-55))
     var background: ColorRect=root.get_child(0)
     background.set_anchors_preset(Control.PRESET_TOP_LEFT)
     background.position=column.position-Vector2(6,0)

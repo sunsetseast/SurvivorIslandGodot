@@ -16,6 +16,9 @@ var at_activity := false
 var travel_distance := 0.0
 var _no_progress := 0.0
 var _approach := Vector3.INF
+var _island_seek_to := ""
+var _island_seek_point := Vector3.INF
+var _island_social_route := false
 
 func _ready() -> void:
     collision_layer = 8 if remote == null else 0
@@ -70,7 +73,16 @@ func _process(_delta: float) -> void:
     presentation.match_speed(motion_clip, frame.speed)
 
 func _physics_process(delta: float) -> void:
-    if local_host!=null and local_host.island_slice!=null and _island_social_motion(delta):return
+    if local_host!=null and local_host.island_slice!=null:
+        if _island_social_motion(delta):
+            _island_social_route=true
+            return
+        if _island_social_route:
+            _island_social_route=false
+            _island_seek_to=""
+            # Rebuild the physical route from the still-authoritative activity.
+            target_activity=&""
+            at_activity=false
     if is_instance_valid(talking_to):
         walk_direction(Vector3.ZERO, false, delta, false)
         face_point(talking_to.global_position, delta)
@@ -223,7 +235,12 @@ func _island_social_motion(delta: float) -> bool:
         walk_direction(Vector3.ZERO,false,delta,false)
         face_point(target.global_position,delta)
     else:
-        agent.target_position=target.global_position
+        # Same moving-goal tolerance as ordinary gathering navigation. Replacing
+        # a goal every frame repeatedly restarts A* and loses route progress.
+        if _island_seek_to!=str(intention.to) or _island_seek_point.distance_to(target.global_position)>.16:
+            _island_seek_to=str(intention.to)
+            _island_seek_point=target.global_position
+            agent.target_position=_island_seek_point
         agent.target_desired_distance=1.5
         var toward:=agent.get_next_path_position()-global_position
         toward.y=0

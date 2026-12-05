@@ -71,3 +71,14 @@ Development Web testing completed permanent marooning into Day 1 and cold-loaded
 its actual checkpoint. A driver transition-query error is retained in development
 evidence. Real manual-save completion was observed with the established low-raster
 software-WebGL QA setting; this is not iPhone performance acceptance.
+
+### Mobile and navigation refinement
+
+Loaded camp checks now pass 25 assertions, including declared landscape notch
+and home-indicator insets. The island dock uses CSS safe areas and the visible
+browser viewport; menu targets remain 44 CSS pixels. Social seeking caches
+moving goals with the existing gathering tolerance rather than restarting the
+navigation query every frame, and restores the authoritative activity route
+when the conversation opportunity ends. The live-report harness now records
+whole loaded-camp frame costs alongside simulation/objective costs. Final
+measurements and exported verification are pending; no device-FPS claim.

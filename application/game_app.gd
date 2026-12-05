@@ -755,7 +755,12 @@ func _position_panel(panel: PanelContainer, bottom: bool) -> void:
             maxf(12, (height - displayed_size.y) * .5))
         return
     if bottom and _island_v10 and locations.camp!=null and locations.camp.island_panel!=null and locations.camp.island_panel.is_open():
-        panel.position=Vector2(viewport.x-displayed_size.x-14,12)
+        var safe: Rect2=locations.camp.island_panel.css_safe
+        var css:=locations.camp.island_panel.root.size
+        if safe.has_area() and css.x>0 and css.y>0:
+            var scale:=viewport/css
+            panel.position=Vector2(safe.end.x*scale.x-displayed_size.x,safe.position.y*scale.y)
+        else:panel.position=Vector2(viewport.x-displayed_size.x-14,12)
         return
     var y := height - displayed_size.y - 18.0 if bottom else maxf(inset.y, (height - displayed_size.y + inset.y) * .5)
     panel.position = Vector2(_safe_menu_x((viewport.x - displayed_size.x) * .5, displayed_size.x), y)
@@ -1249,7 +1254,7 @@ func _style_island_session() -> void:
     var panel:=_stack.get_parent() as PanelContainer
     if panel!=null:panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
     _stack.add_theme_constant_override("separation",roundi(4*factor))
-    for key: String in ["save","supplies","backup","menu"]:
+    for key: String in ["save","supplies","backup","menu","discard","stay"]:
         if not _actions.has(key):continue
         var control: Button=_actions[key]
         M2ConversationStyle.style_button(control,"pill",roundi(16*factor))

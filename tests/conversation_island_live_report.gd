@@ -23,6 +23,8 @@ func run() -> void:
         root.add_child(camp)
         # Only the human's initial testing venue differs from shore spawn.
         camp.player.position=camp.site.ground(-7,-26)+Vector3.UP*.14
+        var frame_times: Array=[]
+        var frame_start:=Time.get_ticks_usec()
         var steps: Array=[]
         var invitations: Array=[]
         var movements: Dictionary={}
@@ -30,6 +32,8 @@ func run() -> void:
         var last_invite:=""
         for frame in ticks*15:
             await physics_frame
+            frame_times.append(Time.get_ticks_usec()-frame_start)
+            frame_start=Time.get_ticks_usec()
             for npc: TonsaiNpc in camp.inhabitants:
                 movements[npc.contestant]=float(movements.get(npc.contestant,0))+npc.global_position.distance_to(peer_poses.get(npc.contestant,npc.global_position))
                 peer_poses[npc.contestant]=npc.global_position
@@ -44,8 +48,13 @@ func run() -> void:
                 # A natural invitation is observed before any fixture response.
                 camp.answer_invitation(card.token,"later")
         steps.sort()
+        frame_times.sort()
         var sample: Dictionary={"mode":mode,"seed":42,"roster":sim.roster.size(),"loaded_npcs":camp.inhabitants.size(),"ticks":sim.tick,"physical_frames":ticks*15,"step_mean_usec":steps.reduce(func(sum: float,x: Variant)->float:return sum+float(x),0.0)/maxi(1,steps.size()),"step_p95_usec":steps[int(steps.size()*.95)] if not steps.is_empty() else 0,"natural_invitations":invitations,"npc_travel_m":movements,"method":"fixed 60-fps headless loaded camp; only human initial venue set; actual catalog, scheduler, movement, availability, audience and conditions"}
+        sample["source"]=ProjectSettings.get_setting("marooning_build/implementation_sha","")
+        sample["frame_mean_usec"]=frame_times.reduce(func(sum: float,x: Variant)->float:return sum+float(x),0.0)/maxi(1,frame_times.size())
+        sample["frame_p95_usec"]=frame_times[int(frame_times.size()*.95)]
         if mode=="v10":
+            sample["memory"]=host.island_slice.to_dict().memory
             sample["costs"]=host.island_metrics.duplicate(true)
             sample["npc_exchanges"]=host.island_slice.npc_log.duplicate(true)
             sample["objective_rows"]=host.island_slice.state.objectives.duplicate(true)
