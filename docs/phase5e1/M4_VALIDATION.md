@@ -79,9 +79,36 @@ these challenge runs; normal v8/v9 snapshots including RNG matched at all 60
 checkpoints. Together with the previously reported intermittent M3 jam, evidence
 supports an intermittent physics/test-order problem rather than demonstrated M4
 RNG or tick contamination. The precise physical scheduling cause is unresolved.
-No challenge mechanics, assertions, 8-second bound or deadlines were altered.
+No challenge mechanics, assertions, 8-second bound or deadlines were altered
+for that deck comparison. The later independent arrival correction is below.
 No CI retry was used to conceal the failure. Final-candidate CI is a separate
 required release check and will be recorded in PR #32.
+
+## Independent concurrent-arrival blocker
+
+Exact-head run 47479902961 passed deck traffic but failed concurrent full arrival
+for two tribes at the unchanged 360-second deadline. Two underway rafts blocked
+one another's crossing shore courses after spending their dock recovery budgets.
+The recorded nonpenetrating hull geometry (1 cm outward correction for rounded
+log coordinates) stalls deterministically in both M3 and original M4 with identical
+results. The real-scene probe also stalls without any static-world collision:
+this is an existing vessel-to-vessel traffic defect, not a conversation/RNG or
+font failure. MarooningRace was byte-identical at both comparison checkpoints.
+
+The correction assigns deterministic right of way. The later-configured hull
+backwaters once per blocking underway peer and follows a seaward passing leg;
+the other holds clearance during that backwater. All travel still uses accepted
+strokes and the existing hull/world collision checks. Static/dock retry caps stay
+at three each; total manoeuvre diagnostics include the separate traffic yield.
+No test deadline, jam bound, arrival condition, cargo or reward rule changed.
+
+`raft_yield_test.gd` adds 39 checks: light/heavy crews, zero-input immobility,
+nonpenetrating accepted poses, real arrival distance, once-only yielding and
+permanently denied world clearance. Existing race authority and stalled-approach
+checks pass. The unchanged natural concurrent physical test completes both tribe
+formats at 142.10 / 161.68 seconds, within its existing 360-second observation.
+The original published game remains untouched; this correction is only on the
+unmerged candidate branch and its separate preview.
 
 ## Release verification
 
