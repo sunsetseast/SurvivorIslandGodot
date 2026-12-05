@@ -51,6 +51,8 @@ var _receipts: Dictionary = {}
 # Explicit M2 adapter; absent in ordinary v8/v9 seasons and never serialized.
 var slice_command := Callable()
 var slice_view := Callable()
+## v10 only (M4): objective self-evaluation at the initiative boundary.
+var slice_objectives := Callable()
 var slice_positions_known := false
 
 func _init(owner_id: String, season: String, seed_value: int, owners: Dictionary = {}) -> void:
@@ -1492,6 +1494,7 @@ func _initiative_boundary(npc: String) -> void:
             else: _intention_try(npc)
         return
     var chosen := SocialInitiative.evaluate(self,npc)
+    if chosen.is_empty() and slice_objectives.is_valid(): chosen=slice_objectives.call(npc)
     if chosen.is_empty(): return
     social_exchange.intentions[npc]=chosen
     _intention_try(npc)

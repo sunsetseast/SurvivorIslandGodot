@@ -30,6 +30,8 @@ func _init(sim_value: SeasonSimulation, saved: Dictionary = {}) -> void:
     ConversationMemory.ensure(state.memory)
     sim.slice_command = command
     sim.slice_view = selection
+    sim.slice_objectives = objective_boundary
+    ConversationObjectives.ensure(state)
 
 func private_enough() -> bool:
     return sim._audience(str(state.live.player),str(state.live.npc)).is_empty()
@@ -68,8 +70,13 @@ func open(npc: String, initiator: String, motive := "", privacy := "open") -> bo
     # The agenda is the NPC's: its own met-state with the player decides it.
     var npc_met := ConversationMemory.met_state(state.memory, sim, npc, me)
     var agenda := ConversationFlow.agenda_for(motive, npc_met, not ConversationSelect.eligible_subjects(self, me, npc).is_empty())
+    # M4: an NPC pursuing its own objective brings that objective's agenda.
+    var objective := ConversationObjectives.pursuing_for(state, npc, me) if initiator == "npc" else {}
+    if not objective.is_empty():
+        agenda = str(objective.agenda)
+        ConversationObjectives.set_status(state, sim, objective, "pursuing")
     state.live = {"id":int(state.seq), "player":me, "npc":npc, "initiator":initiator, "motive":motive, "privacy":privacy, "met_at_open":met,
-        "agenda":{"id":agenda, "goals":ConversationFlow.AGENDAS[agenda].map(func(g: String) -> Dictionary: return {"id":g, "done":false}), "started_tick":sim.tick},
+        "objective":int(objective.get("id", 0)), "evidence":objective.get("evidence", []).duplicate(), "agenda":{"id":agenda, "goals":ConversationFlow.AGENDAS[agenda].map(func(g: String) -> Dictionary: return {"id":g, "done":false}), "started_tick":sim.tick},
         "expectations":[], "topic":{}, "history":[], "beats":0, "npc_ask_run":0, "player_ask_run":0, "discomfort":0, "new_info":0, "closing":false,
         "used":{}, "shown_keys":{}, "opened_tick":sim.tick, "opened_day":sim.day()}
     pending = {"need":null}
@@ -81,6 +88,8 @@ func open(npc: String, initiator: String, motive := "", privacy := "open") -> bo
     if motive=="practical" and not str(sim._live[me].get("request","")).is_empty():
         say("open_practical",{"need":str(sim._live[me].request)},"ask")
         expect("practical_request","")
+    elif agenda == "verify_observation" and ConversationFlow._cite_evidence(self):
+        ConversationFlow.mark(live, "cite_evidence")
     elif agenda == "probe_trust_map" and private_enough():
         say("open_trust", {}, "ask_trust")
         expect("trust_who", "")
@@ -290,6 +299,21 @@ func own_record(kind: String, channel := "") -> Dictionary:
 
 ## The NPC's own view of a tribemate: "trusts" (same trust band as
 ## npc_trusted_other), "seen" (owned evidence) or "unknown".
+## M4 boundary hook: the NPC re-evaluates its objectives; a recipient who is
+## the player becomes an ordinary seek intention, an NPC recipient a real
+## NPC-to-NPC exchange when both are available and in sight.
+func objective_boundary(npc: String) -> Dictionary:
+    if active() and npc in [str(state.live.get("npc", "")), str(state.live.get("player", ""))]: return {}
+    var row := ConversationObjectives.evaluate(state, sim, npc)
+    if row.is_empty(): return {}
+    if str(row.recipient) == player(): return ConversationObjectives.intention(state, sim, row)
+    if sim.roster[row.recipient].controller == "ai": npc_exchange(npc, str(row.recipient), row)
+    return {}
+
+## NPC-to-NPC exchange (M4.2).
+func npc_exchange(a: String, b: String, row: Dictionary) -> Dictionary:
+    return {}
+
 func npc_view_of(subject: String) -> String:
     var live: Dictionary = state.live
     if sim.roster.has(subject) and subject != live.npc and int(sim.social_state.owners[live.npc].edges[subject].scores[1]) > 550: return "trusts"
@@ -389,6 +413,8 @@ func _gap(reason: String) -> void:
 ## the caller (departure) or here (natural). Ambiguous separation: no penalty.
 func _finish_close(reason: String, detail: String) -> Dictionary:
     var live: Dictionary = state.live
+    if int(live.get("objective", 0)) > 0:
+        ConversationObjectives.after_close(state, sim, live.npc, int(live.objective), ConversationFlow.next_goal(live) in ["", "preclose"])
     if live.history.size() > 1 and not introduced(live.player, live.npc) and live.met_at_open == "unmet": introduce()
     var pair: String = live.player + "|" + live.npc
     var shown: Array = state.shown.get(pair, [])

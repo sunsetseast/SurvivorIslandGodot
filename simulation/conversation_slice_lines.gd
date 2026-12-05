@@ -7,6 +7,10 @@ extends RefCounted
 ## Slots: {player} {npc} {subject} {other} {evidence} {when} {place}.
 
 const LINES := {
+    "cite_seen_you": {"any":["I saw you and {other} at the {place} {when}. What was that about?","You and {other} looked deep in it at the {place} {when}. Anything I should know?"]},
+    "cite_seen_pair": {"any":["I saw {subject} and {other} together at the {place} {when}. What do you make of that?","{subject} and {other} keep ending up together. I noticed it at the {place} {when}. What's your read?"]},
+    "cite_told_you": {"any":["{source} mentioned seeing you with {other} at the {place}. What was that about?","I heard from {source} that you and {other} were talking at the {place}. Should I be worried?"]},
+    "cite_told_pair": {"any":["{source} says {subject} and {other} were off together at the {place}. Have you noticed that?","I heard {subject} and {other} were talking quietly at the {place}. Does that match what you've seen?"]},
     "reciprocate_you": {"warm":["For what it's worth, I trust you more than most people here.","Since you were honest with me: you're one of the people I feel good about."],
         "any":["For what it's worth, you're one of the people I feel good about here.","I'll say it plainly: I trust you more than most."]},
     "reciprocate_early": {"any":["I'd like to get to know you better.","I don't have a list yet. I'd like to get to know you better, though."]},
@@ -623,7 +627,7 @@ const LINES := {
     }
 }
 const RHETORICAL := ["greet_known","reply_strategy_direct","react_trust_you","reciprocate","answer_settling"]
-const QUESTIONS := {"ask_reason_agree":"trust_reason","ask_reason_unknown":"trust_reason","open_practical":"practical_request","reply_observation_unseen":"confirm_observation","open_trust": "trust_who", "ask_reason": "trust_reason", "react_ask_why": "guarded_motive", "guarded_view_question": "guarded_motive", "reply_intro": "how_settling", "reply_settling_q": "how_settling", "recall_prior_meeting": "how_settling", "callback_disclosure": "personal_check", "reply_check_in": "how_settling", "reply_recall_disclosure": "personal_check", "reply_strategy_warm": "strategy_target"}
+const QUESTIONS := {"cite_seen_you":"confirm_observation","cite_seen_pair":"confirm_observation","cite_told_you":"confirm_observation","cite_told_pair":"confirm_observation","ask_reason_agree":"trust_reason","ask_reason_unknown":"trust_reason","open_practical":"practical_request","reply_observation_unseen":"confirm_observation","open_trust": "trust_who", "ask_reason": "trust_reason", "react_ask_why": "guarded_motive", "guarded_view_question": "guarded_motive", "reply_intro": "how_settling", "reply_settling_q": "how_settling", "recall_prior_meeting": "how_settling", "callback_disclosure": "personal_check", "reply_check_in": "how_settling", "reply_recall_disclosure": "personal_check", "reply_strategy_warm": "strategy_target"}
 
 ## When phrases from the day/tick of a stored record (no host truth).
 static func when_phrase(record_day: int, today: int) -> String:
@@ -644,7 +648,7 @@ static func render(text: String, slots: Dictionary) -> String:
 ## variant resolves its slots from the declared set, no intent ids leak.
 static func errors() -> Array:
     var problems: Array = []
-    var allowed := ["player", "npc", "subject", "other", "evidence", "when", "place", "story", "need"]
+    var allowed := ["player", "npc", "subject", "other", "evidence", "when", "place", "story", "need", "source"]
     for key: String in LINES:
         var variants: Dictionary={}
         for family: Array in LINES[key].values():

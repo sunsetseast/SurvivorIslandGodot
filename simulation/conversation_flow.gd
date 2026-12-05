@@ -9,6 +9,7 @@ const AGENDAS := {
     "probe_trust_map": ["ask_trust", "ask_reason", "reciprocate", "preclose"],
     "get_acquainted": ["intro", "ask_settling", "share_self", "preclose"],
     "check_in": ["callback", "share_self", "preclose"],
+    "verify_observation": ["cite_evidence", "ask_reason", "preclose"],
 }
 const CONTINUE_THRESHOLD := 2
 const WARY_PARANOIA := 7
@@ -215,6 +216,9 @@ static func _run_agenda_move(slice: ConversationSlice) -> void:
             var family := "reciprocate_early" if live.used.has("refused") else "reciprocate" if not other.is_empty() else "reciprocate_you" if close else "reciprocate_early"
             slice.say(family, {"other":slice.name_of(other)}, "share")
             if family == "reciprocate": slice.remember(live.player, "disclosure_strategic", live.npc, 4, {"pred":"npc_trust_opinion", "args":[live.npc,other]}, "told")
+        "cite_evidence":
+            mark(live, goal)
+            if not _cite_evidence(slice): _agenda_move(slice)
         "share_self":
             mark(live, goal)
             _share_self(slice)
@@ -298,3 +302,21 @@ static func _remember_target_fishing(slice: ConversationSlice) -> void:
         "day":slice.sim.day(), "tick":slice.sim.tick, "place":str(slice.sim.roster[live.npc].location), "sig":clampi(2 + (wary - 8) / 3, 2, 5), "text_ref":"x%d" % int(live.id),
         "prop":{"pred":"fished_for_targets", "args":[live.player]}})
     if id > 0: ConversationMemory.believe(slice.state.memory, live.npc, {"subject":live.player, "prov":"suspicion", "support":[id], "confidence":clampi(wary * 50, 100, 900), "day":slice.sim.day(), "prop":{"pred":"strategic_early", "args":[live.player]}})
+
+## M4 verify/investigate: the NPC cites its own evidence (an owned memory id
+## carried by the objective, re-read through the owner's index) and asks.
+static func _cite_evidence(slice: ConversationSlice) -> bool:
+    var live: Dictionary = slice.state.live
+    var ids: Array = live.get("evidence", [])
+    if ids.is_empty() or not slice.private_enough(): return false
+    ConversationMemory.ensure(slice.state.memory)
+    var row: Dictionary = slice.state.memory._index.get(live.npc, {}).get("rows", {}).get(int(ids[0]), {})
+    if row.is_empty() or row.prop.get("pred", "") != "seen_together": return false
+    var a := str(row.counterparty)
+    var b := str(row.subject)
+    var other := b if a == live.player else a
+    var family := "cite_seen_you" if live.player in [a, b] else "cite_seen_pair"
+    if row.channel == "told": family = "cite_told_you" if live.player in [a, b] else "cite_told_pair"
+    slice.say(family, {"subject":slice.name_of(a), "other":slice.name_of(other), "when":ConversationSliceLines.when_phrase(int(row.day), slice.sim.day()), "place":str(row.place) if not str(row.place).is_empty() else "camp", "source":slice.name_of(str(row.source))}, "ask")
+    slice.remember(live.npc, "callback_used", live.player, 2, {"pred":"cited_evidence", "args":[int(row.id)]}, "own_statement")
+    return true
