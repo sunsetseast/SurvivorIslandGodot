@@ -405,7 +405,7 @@ func npc_exchange(a: String, b: String, row: Dictionary) -> Dictionary:
             ConversationObjectives.set_status(state,sim,row,"reconsidered","audience_present")
         else:
             _npc_line(a,"npc_trust_question",{},exchange)
-            var stance:=ConversationFlow.npc_stance(sim,b,target) if not target.is_empty() else "withheld"
+            var stance:=ConversationFlow.npc_stance(sim,b,target,a) if not target.is_empty() else "withheld"
             if stance!="sincere" or target.is_empty():
                 _npc_line(b,"npc_trust_guarded",{},exchange)
                 ConversationObjectives.set_status(state,sim,row,"reconsidered","answer_withheld")

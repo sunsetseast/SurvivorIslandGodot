@@ -375,16 +375,22 @@ static func _cite_evidence(slice: ConversationSlice) -> bool:
 ## Disclosure stance (contract §4): candid owners say what they believe;
 ## guarded owners withhold; a deceptive, guarded owner protecting its game may
 ## misrepresent. Deterministic from attributes + style, never random.
-static func npc_stance(sim: SeasonSimulation, npc: String, other: String) -> String:
+static func npc_stance(sim: SeasonSimulation, npc: String, other: String, listener := "") -> String:
     if other.is_empty(): return "withheld"
     var p := ConversationObjectives.profile(sim, npc)
     var deception := int(sim.roster[npc].attributes.get("deception", 5))
     if int(p.candor) >= 0: return "sincere"
     # Concealment is cheaper than lying. False covers require a real protected
-    # relationship and a risky, guarded competitor, with a context-keyed budget.
+    # relationship and a risky, guarded competitor. Concealment is the default
+    # unless protecting that relationship outweighs the cost of a false cover.
     var trust:=int(sim.social_state.owners[npc].edges[other].scores[1]) if sim.social_state.owners[npc].edges.has(other) else 500
+    var recipient:=listener if not listener.is_empty() else sim.contestant_for(sim.player_id)
+    var listener_trust:=int(sim.social_state.owners[npc].edges[recipient].scores[1]) if sim.social_state.owners[npc].edges.has(recipient) else 500
+    var honesty:=int(sim.roster[npc].attributes.get("honesty",5))
     var incentive:=trust>=600 and int(p.risk)>=0
-    var opportunity:=SocialExchange.roll(str(sim.rng.seed),"cover:"+npc+other+str(sim.day()))%100
-    var budget:=15 if sim.day()==1 else 35
-    if deception>=7 and int(p.guard)>=4 and incentive and opportunity<budget:return "false"
+    var protection_value:=maxi(0,trust-listener_trust)+int(p.guard)*15+int(p.risk)*12+deception*10-honesty*15
+    # Early uncertainty makes a lie costly, but strong tactical reasons can
+    # outweigh it on Day 1. No day, identity, archetype or seed unlocks lying.
+    var cover_cost:=350+maxi(0,4-sim.day())*35
+    if deception>=7 and int(p.guard)>=4 and incentive and protection_value>cover_cost:return "false"
     return "withheld" if int(p.guard) >= 2 else "sincere"

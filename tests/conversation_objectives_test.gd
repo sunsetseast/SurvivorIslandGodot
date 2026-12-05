@@ -142,11 +142,13 @@ func _semantic_and_deception() -> void:
     e.start("B5")
     e.lab.sim.roster[e.lab.roles.partner].attributes.risk=8
     e.lab.sim.roster[e.lab.roles.partner].attributes.bigmove=8
-    var lies:=0
-    for day in 30:
-        e.lab.sim.rng.seed=day+1
-        if ConversationFlow.npc_stance(e.lab.sim,e.lab.roles.partner,e.lab.roles.third)=="false":lies+=1
-    check(lies>0 and lies<15,"I7 motivated early deception remains possible but not a default (%d/30 contexts)"%lies)
+    var schemer: String=e.lab.roles.partner
+    check(ConversationFlow.npc_stance(e.lab.sim,schemer,e.lab.roles.third)=="withheld","I7 moderate early incentive leads to concealment, not an automatic lie")
+    e.lab.sim.social_state.owners[schemer].edges[e.lab.player()].scores[1]=200
+    check(ConversationFlow.npc_stance(e.lab.sim,schemer,e.lab.roles.third)=="false","I7 a real protected relationship and distrusted listener can motivate a Day-1 cover")
+    var stance:=ConversationFlow.npc_stance(e.lab.sim,schemer,e.lab.roles.third)
+    e.lab.sim.rng.seed=117
+    check(ConversationFlow.npc_stance(e.lab.sim,schemer,e.lab.roles.third)==stance,"I7 seed alone cannot create or remove a motive to deceive")
     e.close()
     print("TRANSCRIPT B5: ", JSON.stringify(r.transcript.map(func(l: Dictionary) -> String: return "%s: %s" % [l.name, l.text])))
 

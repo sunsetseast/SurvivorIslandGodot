@@ -5,9 +5,9 @@
   "samples": [
     {
       "boundary_including_exchange": {
-        "max_usec": 4691,
-        "mean_usec": 352.270571827057,
-        "p95_usec": 928,
+        "max_usec": 2207,
+        "mean_usec": 348.962343096234,
+        "p95_usec": 968,
         "samples": 717
       },
       "cast": 18,
@@ -39,15 +39,15 @@
       },
       "measurement_engine_unchanged": true,
       "npc_exchange_attempts": {
-        "max_usec": 2562,
-        "mean_usec": 116.59748427673,
-        "p95_usec": 448,
+        "max_usec": 1346,
+        "mean_usec": 110.361635220126,
+        "p95_usec": 440,
         "samples": 318
       },
       "objective_evaluation_18_owner_batch": {
-        "max_usec": 15819,
-        "mean_usec": 12327.5,
-        "p95_usec": 15819,
+        "max_usec": 15921,
+        "mean_usec": 12399.1,
+        "p95_usec": 15921,
         "samples": 10
       },
       "objective_types": {
@@ -486,9 +486,9 @@
       "simulated_ticks": 8640,
       "slice_memories": 211,
       "successful_exchange_cost": {
-        "max_usec": 2562,
-        "mean_usec": 348.357142857143,
-        "p95_usec": 639,
+        "max_usec": 1346,
+        "mean_usec": 341.47619047619,
+        "p95_usec": 662,
         "samples": 84
       },
       "successful_exchange_initiators": {
@@ -528,13 +528,13 @@
         "9": 4
       },
       "told_memories": 3,
-      "wall_seconds": 12.485483
+      "wall_seconds": 12.620985
     },
     {
       "boundary_including_exchange": {
-        "max_usec": 2875,
-        "mean_usec": 365.981944444444,
-        "p95_usec": 972,
+        "max_usec": 2038,
+        "mean_usec": 326.218055555556,
+        "p95_usec": 822,
         "samples": 720
       },
       "cast": 18,
@@ -564,15 +564,15 @@
       },
       "measurement_engine_unchanged": true,
       "npc_exchange_attempts": {
-        "max_usec": 1591,
-        "mean_usec": 111.815068493151,
-        "p95_usec": 482,
+        "max_usec": 753,
+        "mean_usec": 97.8390410958904,
+        "p95_usec": 420,
         "samples": 292
       },
       "objective_evaluation_18_owner_batch": {
-        "max_usec": 14079,
-        "mean_usec": 11356.1,
-        "p95_usec": 14079,
+        "max_usec": 12831,
+        "mean_usec": 11451.2,
+        "p95_usec": 12831,
         "samples": 10
       },
       "objective_types": {
@@ -1010,9 +1010,9 @@
       "simulated_ticks": 8640,
       "slice_memories": 187,
       "successful_exchange_cost": {
-        "max_usec": 1591,
-        "mean_usec": 357.478873239437,
-        "p95_usec": 776,
+        "max_usec": 753,
+        "mean_usec": 315.197183098592,
+        "p95_usec": 593,
         "samples": 71
       },
       "successful_exchange_initiators": {
@@ -1048,13 +1048,13 @@
         "9": 6
       },
       "told_memories": 2,
-      "wall_seconds": 12.742099
+      "wall_seconds": 12.253406
     },
     {
       "boundary_including_exchange": {
-        "max_usec": 2348,
-        "mean_usec": 316.969609261939,
-        "p95_usec": 781,
+        "max_usec": 1843,
+        "mean_usec": 307.253256150507,
+        "p95_usec": 779,
         "samples": 691
       },
       "cast": 18,
@@ -1085,15 +1085,15 @@
       },
       "measurement_engine_unchanged": true,
       "npc_exchange_attempts": {
-        "max_usec": 1234,
-        "mean_usec": 99.4096385542169,
-        "p95_usec": 409,
+        "max_usec": 1072,
+        "mean_usec": 97.6465863453815,
+        "p95_usec": 406,
         "samples": 249
       },
       "objective_evaluation_18_owner_batch": {
-        "max_usec": 11077,
-        "mean_usec": 8587.6,
-        "p95_usec": 11077,
+        "max_usec": 9875,
+        "mean_usec": 8727.2,
+        "p95_usec": 9875,
         "samples": 10
       },
       "objective_types": {
@@ -1529,9 +1529,9 @@
       "simulated_ticks": 8640,
       "slice_memories": 162,
       "successful_exchange_cost": {
-        "max_usec": 1234,
-        "mean_usec": 298.848484848485,
-        "p95_usec": 520,
+        "max_usec": 1072,
+        "mean_usec": 295.318181818182,
+        "p95_usec": 507,
         "samples": 66
       },
       "successful_exchange_initiators": {
@@ -1566,7 +1566,7 @@
         "7": 4
       },
       "told_memories": 2,
-      "wall_seconds": 12.276047
+      "wall_seconds": 12.183454
     }
   ]
 }

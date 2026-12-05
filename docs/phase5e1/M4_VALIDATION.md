@@ -28,7 +28,7 @@ M4_CONTRACT.md was not included in the repository or supplied attachments.
   Confidentiality requests can be declined. Stirring conflict is an explicit
   player intention, heard as a suggestion/claim rather than a fact.
 - NPC false covers require a protected relationship, deceptive/guarded/risky
-  profile and deterministic context opportunity. Early deception remains possible;
+  profile and relationship-protection value exceeding a context-sensitive cover cost. Early deception remains possible;
   it is not the automatic answer of every guarded contestant. Intent metadata
   stays out of spoken dialogue and player-facing knowledge.
 - Trust, distrust, liking without strategic trust, uncertainty, changed views,
@@ -47,7 +47,7 @@ Godot 4.7.2 Compatibility, Linux headless; synthetic fixtures only.
 | Area | Evidence |
 | --- | --- |
 | Owner corrections | `conversation_m4_test.gd`: 66 checks; comparable style contexts, real interactive intentions, source protection, claim weighting, correction, exact continuation and isolation |
-| Original M4 coverage | `conversation_objectives_test.gd`: 36 checks; objective lifecycle, actual engine invitation, source-aware NPC exchange/relay, supported suspicions, save round trip |
+| Original M4 coverage | `conversation_objectives_test.gd`: 38 checks; objective lifecycle, actual engine invitation, source-aware NPC exchange/relay, supported suspicions, save round trip |
 | Normal v8/v9 | All 60 pinned state/RNG/tick hashes match M3, 3000 ticks per version; no slice attached |
 | M2 interaction | Slice 78; flow 888, 90 natural endings, zero missing question branches; layout 11 at 956×440 / 812×375 |
 | M1 | 186 checks, including the unchanged saved baseline and scenario replay hashes |
@@ -58,8 +58,8 @@ Godot 4.7.2 Compatibility, Linux headless; synthetic fixtures only.
 methodology and deterministic hashes. Successful NPC exchanges were 71/66/84;
 objectives using received reports were 0/3/6 for seeds 42/99/117 respectively.
 Zero in seed 42 is retained as an observed quiet result. Evaluation of all 18
-owners averaged 10.3–11.9 ms per batch on this container; successful NPC exchange
-cost averaged 0.32–0.36 ms. These are desktop measurements, not iPhone budgets.
+owners averaged 8.7–12.4 ms per batch on this container; successful NPC exchange
+cost averaged 0.30–0.34 ms. These are desktop measurements, not iPhone budgets.
 Player-initiative counts in bounded history are explicitly labelled and must not
 be treated as full-run invitation frequency.
 
