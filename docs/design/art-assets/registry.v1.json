@@ -1,0 +1,3048 @@
+{
+  "schema_version": "1.0.0",
+  "registry_version": "1.0.0",
+  "baseline_commit": "8568992c1d1d90ea0c67ddda02530bfac0bb38ef",
+  "families": [
+    {
+      "id": "ceremony.torch",
+      "name": "Contestant torches",
+      "category": "ceremony",
+      "purpose": "Contestant torch presentation at Tribal Council."
+    },
+    {
+      "id": "ceremony.snuffer",
+      "name": "Host snuffers",
+      "category": "ceremony",
+      "purpose": "Host presentation for extinguishing a contestant torch."
+    },
+    {
+      "id": "ceremony.urn",
+      "name": "Voting urns",
+      "category": "ceremony",
+      "purpose": "Hold and reveal vote parchments."
+    },
+    {
+      "id": "challenge.tribal-trophy",
+      "name": "Tribal immunity trophies",
+      "category": "challenge",
+      "purpose": "First and second immunity presentation in applicable formats."
+    },
+    {
+      "id": "challenge.immunity-necklace",
+      "name": "Individual immunity necklaces",
+      "category": "challenge",
+      "purpose": "Wearable presentation of challenge immunity."
+    },
+    {
+      "id": "advantage.hidden-idol",
+      "name": "Hidden immunity idols and packaging",
+      "category": "advantage",
+      "purpose": "Concealed prop with discovery, unwrapping and presentation states."
+    },
+    {
+      "id": "camp.shelter",
+      "name": "Shelters",
+      "category": "camp",
+      "purpose": "Cooperative construction, shelter and rest."
+    },
+    {
+      "id": "camp.water",
+      "name": "Water equipment",
+      "category": "camp",
+      "purpose": "Refill presentation and water-service props."
+    },
+    {
+      "id": "camp.supplies",
+      "name": "Camp supplies",
+      "category": "camp",
+      "purpose": "Transport, stockpile and cooking presentation."
+    },
+    {
+      "id": "environment.tonsai",
+      "name": "Tonsai visual assets",
+      "category": "environment",
+      "purpose": "Improve the existing island without changing geography or interaction."
+    },
+    {
+      "id": "tool.evaluation",
+      "name": "Asset evaluation",
+      "category": "tool",
+      "purpose": "Repeatable art and asset validation."
+    }
+  ],
+  "shared_resources": [
+    {
+      "id": "shared.torch-materials",
+      "kind": "materials",
+      "description": "Four tiled material families with embedded albedo and normal maps.",
+      "access": "private"
+    },
+    {
+      "id": "shared.idol-palette",
+      "kind": "palette",
+      "description": "Five independently mapped tribe colors.",
+      "access": "private"
+    },
+    {
+      "id": "shared.shelter-geometry",
+      "kind": "geometry",
+      "description": "Cumulative construction components.",
+      "access": "private"
+    },
+    {
+      "id": "shared.validation-toolkit",
+      "kind": "tool",
+      "description": "Local evaluation tools; not artistic approval.",
+      "access": "private"
+    }
+  ],
+  "assets": [
+    {
+      "id": "ceremony.torch.jade-naga",
+      "family": "ceremony.torch",
+      "name": "Jade Naga",
+      "lifecycle": "active",
+      "seasonal_themes": [
+        "thai-inspired"
+      ],
+      "purpose": "Contestant torch presentation at Tribal Council.",
+      "interaction_requirements": [
+        "Retain separate wrap and use carry, flame, snuff and stand references."
+      ],
+      "shared_resources": [
+        "shared.torch-materials"
+      ],
+      "variants": [
+        {
+          "id": "wrap",
+          "kind": "tribal-color",
+          "options": [
+            "runtime tint"
+          ],
+          "uses_shared": "shared.torch-materials"
+        }
+      ],
+      "states": [],
+      "dimensions_m": {
+        "height": 1.288,
+        "basis": "Conservative placement height to Flame_Origin, not a mesh bounding-box dimension."
+      },
+      "attachments": [
+        {
+          "name": "Carry_Grip",
+          "position_m": [
+            0,
+            0.697,
+            0
+          ],
+          "purpose": "Carry reference; not a validated character grip."
+        },
+        {
+          "name": "Flame_Origin",
+          "position_m": [
+            0,
+            1.288,
+            0
+          ],
+          "purpose": "Presentation FX reference; no effect included."
+        },
+        {
+          "name": "Snuff_Center",
+          "position_m": [
+            0,
+            1.283,
+            0
+          ],
+          "purpose": "Centered static snuffer alignment."
+        },
+        {
+          "name": "Stand_Contact",
+          "position_m": [
+            0,
+            0.006,
+            0
+          ],
+          "purpose": "Stand reference; physical fit untested."
+        }
+      ],
+      "artwork": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.torches.v3",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        },
+        {
+          "version": "1",
+          "state": "superseded",
+          "access": "private",
+          "key": "ceremony.torch.jade-naga.archive",
+          "notes": "Historical study, not an integration target."
+        },
+        {
+          "version": "2",
+          "state": "superseded",
+          "access": "private",
+          "key": "ceremony.torch.jade-naga.archive",
+          "notes": "Historical study, not an integration target."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.torches.v3",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Five headless Godot 4.7.2 Compatibility imports; 25 centered static pairings with V2 host snuffers across the family."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Validate grip, stand, swept snuff motion, FX and device budgets; no gameplay coupling in this registry."
+      ],
+      "runtime_specs": {
+        "triangles": 22778,
+        "material_surfaces": 10,
+        "embedded_images": 8,
+        "artifact_bytes": 1547552,
+        "external_resources": 0,
+        "engine_tested": "Godot 4.7.2 Compatibility, isolated headless import"
+      }
+    },
+    {
+      "id": "ceremony.torch.orange-lotus",
+      "family": "ceremony.torch",
+      "name": "Orange Lotus",
+      "lifecycle": "active",
+      "seasonal_themes": [
+        "thai-inspired"
+      ],
+      "purpose": "Contestant torch presentation at Tribal Council.",
+      "interaction_requirements": [
+        "Retain separate wrap and use carry, flame, snuff and stand references."
+      ],
+      "shared_resources": [
+        "shared.torch-materials"
+      ],
+      "variants": [
+        {
+          "id": "wrap",
+          "kind": "tribal-color",
+          "options": [
+            "runtime tint"
+          ],
+          "uses_shared": "shared.torch-materials"
+        }
+      ],
+      "states": [],
+      "dimensions_m": {
+        "height": 1.288,
+        "basis": "Conservative placement height to Flame_Origin, not a mesh bounding-box dimension."
+      },
+      "attachments": [
+        {
+          "name": "Carry_Grip",
+          "position_m": [
+            0,
+            0.697,
+            0
+          ],
+          "purpose": "Carry reference; not a validated character grip."
+        },
+        {
+          "name": "Flame_Origin",
+          "position_m": [
+            0,
+            1.288,
+            0
+          ],
+          "purpose": "Presentation FX reference; no effect included."
+        },
+        {
+          "name": "Snuff_Center",
+          "position_m": [
+            0,
+            1.283,
+            0
+          ],
+          "purpose": "Centered static snuffer alignment."
+        },
+        {
+          "name": "Stand_Contact",
+          "position_m": [
+            0,
+            0.006,
+            0
+          ],
+          "purpose": "Stand reference; physical fit untested."
+        }
+      ],
+      "artwork": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.torches.v3",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        },
+        {
+          "version": "1",
+          "state": "superseded",
+          "access": "private",
+          "key": "ceremony.torch.orange-lotus.archive",
+          "notes": "Historical study, not an integration target."
+        },
+        {
+          "version": "2",
+          "state": "superseded",
+          "access": "private",
+          "key": "ceremony.torch.orange-lotus.archive",
+          "notes": "Historical study, not an integration target."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.torches.v3",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Five headless Godot 4.7.2 Compatibility imports; 25 centered static pairings with V2 host snuffers across the family."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Validate grip, stand, swept snuff motion, FX and device budgets; no gameplay coupling in this registry."
+      ],
+      "runtime_specs": {
+        "triangles": 28228,
+        "material_surfaces": 9,
+        "embedded_images": 8,
+        "artifact_bytes": 1722184,
+        "external_resources": 0,
+        "engine_tested": "Godot 4.7.2 Compatibility, isolated headless import"
+      }
+    },
+    {
+      "id": "ceremony.torch.lanna-eaves",
+      "family": "ceremony.torch",
+      "name": "Lanna Eaves",
+      "lifecycle": "active",
+      "seasonal_themes": [
+        "thai-inspired"
+      ],
+      "purpose": "Contestant torch presentation at Tribal Council.",
+      "interaction_requirements": [
+        "Retain separate wrap and use carry, flame, snuff and stand references."
+      ],
+      "shared_resources": [
+        "shared.torch-materials"
+      ],
+      "variants": [
+        {
+          "id": "wrap",
+          "kind": "tribal-color",
+          "options": [
+            "runtime tint"
+          ],
+          "uses_shared": "shared.torch-materials"
+        }
+      ],
+      "states": [],
+      "dimensions_m": {
+        "height": 1.288,
+        "basis": "Conservative placement height to Flame_Origin, not a mesh bounding-box dimension."
+      },
+      "attachments": [
+        {
+          "name": "Carry_Grip",
+          "position_m": [
+            0,
+            0.697,
+            0
+          ],
+          "purpose": "Carry reference; not a validated character grip."
+        },
+        {
+          "name": "Flame_Origin",
+          "position_m": [
+            0,
+            1.288,
+            0
+          ],
+          "purpose": "Presentation FX reference; no effect included."
+        },
+        {
+          "name": "Snuff_Center",
+          "position_m": [
+            0,
+            1.283,
+            0
+          ],
+          "purpose": "Centered static snuffer alignment."
+        },
+        {
+          "name": "Stand_Contact",
+          "position_m": [
+            0,
+            0.006,
+            0
+          ],
+          "purpose": "Stand reference; physical fit untested."
+        }
+      ],
+      "artwork": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.torches.v3",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        },
+        {
+          "version": "1",
+          "state": "superseded",
+          "access": "private",
+          "key": "ceremony.torch.lanna-eaves.archive",
+          "notes": "Historical study, not an integration target."
+        },
+        {
+          "version": "2",
+          "state": "superseded",
+          "access": "private",
+          "key": "ceremony.torch.lanna-eaves.archive",
+          "notes": "Historical study, not an integration target."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.torches.v3",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Five headless Godot 4.7.2 Compatibility imports; 25 centered static pairings with V2 host snuffers across the family."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Validate grip, stand, swept snuff motion, FX and device budgets; no gameplay coupling in this registry."
+      ],
+      "runtime_specs": {
+        "triangles": 18432,
+        "material_surfaces": 9,
+        "embedded_images": 8,
+        "artifact_bytes": 1371100,
+        "external_resources": 0,
+        "engine_tested": "Godot 4.7.2 Compatibility, isolated headless import"
+      }
+    },
+    {
+      "id": "ceremony.torch.amber-hornbill",
+      "family": "ceremony.torch",
+      "name": "Amber Hornbill",
+      "lifecycle": "active",
+      "seasonal_themes": [
+        "thai-inspired"
+      ],
+      "purpose": "Contestant torch presentation at Tribal Council.",
+      "interaction_requirements": [
+        "Retain separate wrap and use carry, flame, snuff and stand references."
+      ],
+      "shared_resources": [
+        "shared.torch-materials"
+      ],
+      "variants": [
+        {
+          "id": "wrap",
+          "kind": "tribal-color",
+          "options": [
+            "runtime tint"
+          ],
+          "uses_shared": "shared.torch-materials"
+        }
+      ],
+      "states": [],
+      "dimensions_m": {
+        "height": 1.288,
+        "basis": "Conservative placement height to Flame_Origin, not a mesh bounding-box dimension."
+      },
+      "attachments": [
+        {
+          "name": "Carry_Grip",
+          "position_m": [
+            0,
+            0.697,
+            0
+          ],
+          "purpose": "Carry reference; not a validated character grip."
+        },
+        {
+          "name": "Flame_Origin",
+          "position_m": [
+            0,
+            1.288,
+            0
+          ],
+          "purpose": "Presentation FX reference; no effect included."
+        },
+        {
+          "name": "Snuff_Center",
+          "position_m": [
+            0,
+            1.283,
+            0
+          ],
+          "purpose": "Centered static snuffer alignment."
+        },
+        {
+          "name": "Stand_Contact",
+          "position_m": [
+            0,
+            0.006,
+            0
+          ],
+          "purpose": "Stand reference; physical fit untested."
+        },
+        {
+          "name": "Torch_Ornaments",
+          "position_m": [
+            0,
+            0,
+            0
+          ],
+          "purpose": "Separately hideable static ornament assembly."
+        }
+      ],
+      "artwork": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.torches.v3",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        },
+        {
+          "version": "1",
+          "state": "superseded",
+          "access": "private",
+          "key": "ceremony.torch.amber-hornbill.archive",
+          "notes": "Historical study, not an integration target."
+        },
+        {
+          "version": "2",
+          "state": "superseded",
+          "access": "private",
+          "key": "ceremony.torch.amber-hornbill.archive",
+          "notes": "Historical study, not an integration target."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.torches.v3",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Five headless Godot 4.7.2 Compatibility imports; 25 centered static pairings with V2 host snuffers across the family."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Validate grip, stand, swept snuff motion, FX and device budgets; no gameplay coupling in this registry."
+      ],
+      "runtime_specs": {
+        "triangles": 23098,
+        "material_surfaces": 15,
+        "embedded_images": 8,
+        "artifact_bytes": 1594808,
+        "external_resources": 0,
+        "engine_tested": "Godot 4.7.2 Compatibility, isolated headless import"
+      }
+    },
+    {
+      "id": "ceremony.torch.andaman-weave",
+      "family": "ceremony.torch",
+      "name": "Andaman Weave",
+      "lifecycle": "active",
+      "seasonal_themes": [
+        "thai-inspired"
+      ],
+      "purpose": "Contestant torch presentation at Tribal Council.",
+      "interaction_requirements": [
+        "Retain separate wrap and use carry, flame, snuff and stand references."
+      ],
+      "shared_resources": [
+        "shared.torch-materials"
+      ],
+      "variants": [
+        {
+          "id": "wrap",
+          "kind": "tribal-color",
+          "options": [
+            "runtime tint"
+          ],
+          "uses_shared": "shared.torch-materials"
+        }
+      ],
+      "states": [],
+      "dimensions_m": {
+        "height": 1.288,
+        "basis": "Conservative placement height to Flame_Origin, not a mesh bounding-box dimension."
+      },
+      "attachments": [
+        {
+          "name": "Carry_Grip",
+          "position_m": [
+            0,
+            0.697,
+            0
+          ],
+          "purpose": "Carry reference; not a validated character grip."
+        },
+        {
+          "name": "Flame_Origin",
+          "position_m": [
+            0,
+            1.288,
+            0
+          ],
+          "purpose": "Presentation FX reference; no effect included."
+        },
+        {
+          "name": "Snuff_Center",
+          "position_m": [
+            0,
+            1.283,
+            0
+          ],
+          "purpose": "Centered static snuffer alignment."
+        },
+        {
+          "name": "Stand_Contact",
+          "position_m": [
+            0,
+            0.006,
+            0
+          ],
+          "purpose": "Stand reference; physical fit untested."
+        },
+        {
+          "name": "Torch_Ornaments",
+          "position_m": [
+            0,
+            0,
+            0
+          ],
+          "purpose": "Separately hideable static ornament assembly."
+        }
+      ],
+      "artwork": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.torches.v3",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        },
+        {
+          "version": "1",
+          "state": "superseded",
+          "access": "private",
+          "key": "ceremony.torch.andaman-weave.archive",
+          "notes": "Historical study, not an integration target."
+        },
+        {
+          "version": "2",
+          "state": "superseded",
+          "access": "private",
+          "key": "ceremony.torch.andaman-weave.archive",
+          "notes": "Historical study, not an integration target."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.torches.v3",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Five headless Godot 4.7.2 Compatibility imports; 25 centered static pairings with V2 host snuffers across the family."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Validate grip, stand, swept snuff motion, FX and device budgets; no gameplay coupling in this registry."
+      ],
+      "runtime_specs": {
+        "triangles": 35390,
+        "material_surfaces": 18,
+        "embedded_images": 8,
+        "artifact_bytes": 2171232,
+        "external_resources": 0,
+        "engine_tested": "Godot 4.7.2 Compatibility, isolated headless import"
+      }
+    },
+    {
+      "id": "ceremony.snuffer.elephant",
+      "family": "ceremony.snuffer",
+      "name": "Elephant",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Host presentation for extinguishing a contestant torch.",
+      "interaction_requirements": [],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.snuffers.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.snuffers.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "V2 archived Godot import notes and static pairings with contestant torches; host animation untested."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Host rig grip and swept contact pending; static pairing is not an animation check."
+      ]
+    },
+    {
+      "id": "ceremony.snuffer.thai-naga",
+      "family": "ceremony.snuffer",
+      "name": "Thai Naga",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Host presentation for extinguishing a contestant torch.",
+      "interaction_requirements": [],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.snuffers.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.snuffers.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "V2 archived Godot import notes and static pairings with contestant torches; host animation untested."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Host rig grip and swept contact pending; static pairing is not an animation check."
+      ]
+    },
+    {
+      "id": "ceremony.snuffer.hornbill",
+      "family": "ceremony.snuffer",
+      "name": "Hornbill",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Host presentation for extinguishing a contestant torch.",
+      "interaction_requirements": [],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.snuffers.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.snuffers.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "V2 archived Godot import notes and static pairings with contestant torches; host animation untested."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Host rig grip and swept contact pending; static pairing is not an animation check."
+      ]
+    },
+    {
+      "id": "ceremony.snuffer.lotus",
+      "family": "ceremony.snuffer",
+      "name": "Lotus",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Host presentation for extinguishing a contestant torch.",
+      "interaction_requirements": [],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.snuffers.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.snuffers.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "V2 archived Godot import notes and static pairings with contestant torches; host animation untested."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Host rig grip and swept contact pending; static pairing is not an animation check."
+      ]
+    },
+    {
+      "id": "ceremony.snuffer.hearth",
+      "family": "ceremony.snuffer",
+      "name": "Hearth",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Host presentation for extinguishing a contestant torch.",
+      "interaction_requirements": [],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.snuffers.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.snuffers.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "V2 archived Godot import notes and static pairings with contestant torches; host animation untested."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Host rig grip and swept contact pending; static pairing is not an animation check."
+      ]
+    },
+    {
+      "id": "ceremony.urn.jade-pagoda",
+      "family": "ceremony.urn",
+      "name": "Jade Pagoda",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Hold and reveal vote parchments.",
+      "interaction_requirements": [
+        "Body and lid independently movable; no ballot slot."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [
+        {
+          "id": "closed",
+          "name": "Solid lid seated"
+        },
+        {
+          "id": "open",
+          "name": "Lid removed; cavity visible"
+        }
+      ],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.urns.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.urns.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "V2 headless Godot tests covered solid lid, hollow opening and separate movement."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Optimize review meshes and verify ballot handling, grasp and reveal staging."
+      ]
+    },
+    {
+      "id": "ceremony.urn.indigo-naga",
+      "family": "ceremony.urn",
+      "name": "Indigo Naga",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Hold and reveal vote parchments.",
+      "interaction_requirements": [
+        "Body and lid independently movable; no ballot slot."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [
+        {
+          "id": "closed",
+          "name": "Solid lid seated"
+        },
+        {
+          "id": "open",
+          "name": "Lid removed; cavity visible"
+        }
+      ],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.urns.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.urns.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "V2 headless Godot tests covered solid lid, hollow opening and separate movement."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Optimize review meshes and verify ballot handling, grasp and reveal staging."
+      ]
+    },
+    {
+      "id": "ceremony.urn.crimson-lotus",
+      "family": "ceremony.urn",
+      "name": "Crimson Lotus",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Hold and reveal vote parchments.",
+      "interaction_requirements": [
+        "Body and lid independently movable; no ballot slot."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [
+        {
+          "id": "closed",
+          "name": "Solid lid seated"
+        },
+        {
+          "id": "open",
+          "name": "Lid removed; cavity visible"
+        }
+      ],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.urns.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.urns.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "V2 headless Godot tests covered solid lid, hollow opening and separate movement."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Optimize review meshes and verify ballot handling, grasp and reveal staging."
+      ]
+    },
+    {
+      "id": "ceremony.urn.royal-peacock",
+      "family": "ceremony.urn",
+      "name": "Royal Peacock",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Hold and reveal vote parchments.",
+      "interaction_requirements": [
+        "Body and lid independently movable; no ballot slot."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [
+        {
+          "id": "closed",
+          "name": "Solid lid seated"
+        },
+        {
+          "id": "open",
+          "name": "Lid removed; cavity visible"
+        }
+      ],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.urns.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.urns.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "V2 headless Godot tests covered solid lid, hollow opening and separate movement."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Optimize review meshes and verify ballot handling, grasp and reveal staging."
+      ]
+    },
+    {
+      "id": "ceremony.urn.amber-tiger",
+      "family": "ceremony.urn",
+      "name": "Amber Tiger",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Hold and reveal vote parchments.",
+      "interaction_requirements": [
+        "Body and lid independently movable; no ballot slot."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [
+        {
+          "id": "closed",
+          "name": "Solid lid seated"
+        },
+        {
+          "id": "open",
+          "name": "Lid removed; cavity visible"
+        }
+      ],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.urns.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.ceremony.urns.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "V2 headless Godot tests covered solid lid, hollow opening and separate movement."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Optimize review meshes and verify ballot handling, grasp and reveal staging."
+      ]
+    },
+    {
+      "id": "challenge.tribal-trophy.thai-pagoda",
+      "family": "challenge.tribal-trophy",
+      "name": "Thai Pagoda",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "First and second immunity presentation in applicable formats.",
+      "interaction_requirements": [
+        "Secondary is a smaller separate award; do not infer ownership or award rules from visuals."
+      ],
+      "shared_resources": [],
+      "variants": [
+        {
+          "id": "award-size",
+          "kind": "size",
+          "options": [
+            "primary",
+            "secondary"
+          ]
+        }
+      ],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [
+        {
+          "name": "Plinth_Seat",
+          "position_m": null,
+          "purpose": "Plinth alignment; resolve transform from approved runtime asset."
+        }
+      ],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.challenge.trophy-pairs.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.challenge.trophy-pairs.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Six headless Godot imports; primary and smaller secondary checked."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": []
+    },
+    {
+      "id": "challenge.tribal-trophy.elephant",
+      "family": "challenge.tribal-trophy",
+      "name": "Elephant",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "First and second immunity presentation in applicable formats.",
+      "interaction_requirements": [
+        "Secondary is a smaller separate award; do not infer ownership or award rules from visuals."
+      ],
+      "shared_resources": [],
+      "variants": [
+        {
+          "id": "award-size",
+          "kind": "size",
+          "options": [
+            "primary",
+            "secondary"
+          ]
+        }
+      ],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [
+        {
+          "name": "Plinth_Seat",
+          "position_m": null,
+          "purpose": "Plinth alignment; resolve transform from approved runtime asset."
+        }
+      ],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.challenge.trophy-pairs.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.challenge.trophy-pairs.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Six headless Godot imports; primary and smaller secondary checked."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": []
+    },
+    {
+      "id": "challenge.tribal-trophy.monkey",
+      "family": "challenge.tribal-trophy",
+      "name": "Monkey",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "First and second immunity presentation in applicable formats.",
+      "interaction_requirements": [
+        "Secondary is a smaller separate award; do not infer ownership or award rules from visuals."
+      ],
+      "shared_resources": [],
+      "variants": [
+        {
+          "id": "award-size",
+          "kind": "size",
+          "options": [
+            "primary",
+            "secondary"
+          ]
+        }
+      ],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [
+        {
+          "name": "Plinth_Seat",
+          "position_m": null,
+          "purpose": "Plinth alignment; resolve transform from approved runtime asset."
+        }
+      ],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.challenge.trophy-pairs.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.challenge.trophy-pairs.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Six headless Godot imports; primary and smaller secondary checked."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": []
+    },
+    {
+      "id": "challenge.immunity-necklace.woven-tide-collar",
+      "family": "challenge.immunity-necklace",
+      "name": "Woven Tide Collar",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Wearable presentation of challenge immunity.",
+      "interaction_requirements": [
+        "Wear on contestant without modifying rig or immunity authority."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.challenge.necklaces.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.challenge.necklaces.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Validate fit with full animation and current rigs."
+      ]
+    },
+    {
+      "id": "challenge.immunity-necklace.black-lacquer-and-gold",
+      "family": "challenge.immunity-necklace",
+      "name": "Black Lacquer and Gold",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Wearable presentation of challenge immunity.",
+      "interaction_requirements": [
+        "Wear on contestant without modifying rig or immunity authority."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.challenge.necklaces.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.challenge.necklaces.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Validate fit with full animation and current rigs."
+      ]
+    },
+    {
+      "id": "challenge.immunity-necklace.bronze-current",
+      "family": "challenge.immunity-necklace",
+      "name": "Bronze Current",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Wearable presentation of challenge immunity.",
+      "interaction_requirements": [
+        "Wear on contestant without modifying rig or immunity authority."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.challenge.necklaces.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "2",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.challenge.necklaces.v2",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Validate fit with full animation and current rigs."
+      ]
+    },
+    {
+      "id": "advantage.hidden-idol.monkey",
+      "family": "advantage.hidden-idol",
+      "name": "Monkey",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Concealed prop with discovery, unwrapping and presentation states.",
+      "interaction_requirements": [
+        "The hidden parcel must not reveal idol type or tribe through the wrapper.",
+        "Art never grants knowledge or immunity."
+      ],
+      "shared_resources": [
+        "shared.idol-palette"
+      ],
+      "variants": [
+        {
+          "id": "tribe",
+          "kind": "tribal-color",
+          "options": [
+            "red",
+            "orange",
+            "blue",
+            "green",
+            "purple"
+          ],
+          "uses_shared": "shared.idol-palette"
+        }
+      ],
+      "states": [
+        {
+          "id": "wrapped",
+          "name": "Opaque burlap parcel"
+        },
+        {
+          "id": "revealed",
+          "name": "Unwrapped idol"
+        },
+        {
+          "id": "worn",
+          "name": "Wearable necklace"
+        }
+      ],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.advantage.idols",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "4",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.advantage.idols",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Twenty headless shape/color combination checks in a private laboratory; no gameplay."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Vivid palette overrides the earlier swatches; authorize separate discovery and visibility behavior before hookup."
+      ]
+    },
+    {
+      "id": "advantage.hidden-idol.elephant",
+      "family": "advantage.hidden-idol",
+      "name": "Elephant",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Concealed prop with discovery, unwrapping and presentation states.",
+      "interaction_requirements": [
+        "The hidden parcel must not reveal idol type or tribe through the wrapper.",
+        "Art never grants knowledge or immunity."
+      ],
+      "shared_resources": [
+        "shared.idol-palette"
+      ],
+      "variants": [
+        {
+          "id": "tribe",
+          "kind": "tribal-color",
+          "options": [
+            "red",
+            "orange",
+            "blue",
+            "green",
+            "purple"
+          ],
+          "uses_shared": "shared.idol-palette"
+        }
+      ],
+      "states": [
+        {
+          "id": "wrapped",
+          "name": "Opaque burlap parcel"
+        },
+        {
+          "id": "revealed",
+          "name": "Unwrapped idol"
+        },
+        {
+          "id": "worn",
+          "name": "Wearable necklace"
+        }
+      ],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.advantage.idols",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "4",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.advantage.idols",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Twenty headless shape/color combination checks in a private laboratory; no gameplay."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Vivid palette overrides the earlier swatches; authorize separate discovery and visibility behavior before hookup."
+      ]
+    },
+    {
+      "id": "advantage.hidden-idol.naga",
+      "family": "advantage.hidden-idol",
+      "name": "Naga",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Concealed prop with discovery, unwrapping and presentation states.",
+      "interaction_requirements": [
+        "The hidden parcel must not reveal idol type or tribe through the wrapper.",
+        "Art never grants knowledge or immunity."
+      ],
+      "shared_resources": [
+        "shared.idol-palette"
+      ],
+      "variants": [
+        {
+          "id": "tribe",
+          "kind": "tribal-color",
+          "options": [
+            "red",
+            "orange",
+            "blue",
+            "green",
+            "purple"
+          ],
+          "uses_shared": "shared.idol-palette"
+        }
+      ],
+      "states": [
+        {
+          "id": "wrapped",
+          "name": "Opaque burlap parcel"
+        },
+        {
+          "id": "revealed",
+          "name": "Unwrapped idol"
+        },
+        {
+          "id": "worn",
+          "name": "Wearable necklace"
+        }
+      ],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.advantage.idols",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "4",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.advantage.idols",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Twenty headless shape/color combination checks in a private laboratory; no gameplay."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Vivid palette overrides the earlier swatches; authorize separate discovery and visibility behavior before hookup."
+      ]
+    },
+    {
+      "id": "advantage.hidden-idol.crown-guardian",
+      "family": "advantage.hidden-idol",
+      "name": "Crown Guardian",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Concealed prop with discovery, unwrapping and presentation states.",
+      "interaction_requirements": [
+        "The hidden parcel must not reveal idol type or tribe through the wrapper.",
+        "Art never grants knowledge or immunity."
+      ],
+      "shared_resources": [
+        "shared.idol-palette"
+      ],
+      "variants": [
+        {
+          "id": "tribe",
+          "kind": "tribal-color",
+          "options": [
+            "red",
+            "orange",
+            "blue",
+            "green",
+            "purple"
+          ],
+          "uses_shared": "shared.idol-palette"
+        }
+      ],
+      "states": [
+        {
+          "id": "wrapped",
+          "name": "Opaque burlap parcel"
+        },
+        {
+          "id": "revealed",
+          "name": "Unwrapped idol"
+        },
+        {
+          "id": "worn",
+          "name": "Wearable necklace"
+        }
+      ],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.advantage.idols",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "4",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.advantage.idols",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Twenty headless shape/color combination checks in a private laboratory; no gameplay."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Vivid palette overrides the earlier swatches; authorize separate discovery and visibility behavior before hookup."
+      ]
+    },
+    {
+      "id": "advantage.hidden-idol.package-and-rules",
+      "family": "advantage.hidden-idol",
+      "name": "Parcel, liner and rules scroll",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Concealed prop with discovery, unwrapping and presentation states.",
+      "interaction_requirements": [],
+      "shared_resources": [],
+      "variants": [],
+      "states": [
+        {
+          "id": "closed",
+          "name": "Tied parcel"
+        },
+        {
+          "id": "empty",
+          "name": "Opened empty wrap and liner"
+        },
+        {
+          "id": "scroll",
+          "name": "Rolled or open note"
+        }
+      ],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "studio-preferred",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.advantage.parcel-scroll",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "studio-preferred",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.advantage.parcel-scroll",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "provisional",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Treat rules text as configurable, not authoritative; restricted font stays private."
+      ]
+    },
+    {
+      "id": "camp.shelter.concept-a",
+      "family": "camp.shelter",
+      "name": "Ramp-free communal shelter",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Cooperative construction, shelter and rest.",
+      "interaction_requirements": [
+        "Nine sleeping positions, two access bays, direct climb, edge sitting and crawl anchors. No ramp, stairs or tarp."
+      ],
+      "shared_resources": [
+        "shared.shelter-geometry"
+      ],
+      "variants": [],
+      "states": [
+        {
+          "id": "level-0",
+          "name": "Empty",
+          "phase_index": 0
+        },
+        {
+          "id": "level-1",
+          "name": "Structural framework",
+          "phase_index": 1
+        },
+        {
+          "id": "level-2",
+          "name": "Raised platform and roof framework",
+          "phase_index": 2,
+          "includes": [
+            "level-1"
+          ]
+        },
+        {
+          "id": "level-3",
+          "name": "Functional palm roof",
+          "phase_index": 3,
+          "includes": [
+            "level-2"
+          ]
+        },
+        {
+          "id": "level-4",
+          "name": "Reinforced shelter",
+          "phase_index": 4,
+          "includes": [
+            "level-3"
+          ]
+        }
+      ],
+      "dimensions_m": {
+        "width": 7.6,
+        "depth": 3.4,
+        "basis": "Approved footprint; platform top 0.53 m. Roof height not recorded here."
+      },
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "approved-freeze",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.shelter.freeze",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "approved-freeze",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.shelter.freeze",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Keep current in-game fallback until navigation, stage collision, occupancy and animations are implemented and validated."
+      ]
+    },
+    {
+      "id": "camp.water.timber-well",
+      "family": "camp.water",
+      "name": "Timber water well",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Refill presentation and water-service props.",
+      "interaction_requirements": [
+        "Separate lid, ladle and bottle-rest; retain existing infinite refill and interaction origin."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.well.v3",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "3",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.well.v3",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "approved",
+        "optimization": "candidate",
+        "imports": "passed",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "V3 asset import and texture checks; not a live refill test."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Verify refill animation and bottle/hand clearance; no live refill validation in this package."
+      ]
+    },
+    {
+      "id": "camp.supplies.basket",
+      "family": "camp.supplies",
+      "name": "Woven basket",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Transport, stockpile and cooking presentation.",
+      "interaction_requirements": [
+        "Preserve stock transfer, collision and gameplay anchors wherever applicable."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "pilot-preferred",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.basket",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "pilot-preferred",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.basket",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "provisional",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Match existing builder, scale and animation before replacing visuals."
+      ]
+    },
+    {
+      "id": "camp.supplies.pot",
+      "family": "camp.supplies",
+      "name": "Weathered cooking pot",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Transport, stockpile and cooking presentation.",
+      "interaction_requirements": [
+        "Preserve stock transfer, collision and gameplay anchors wherever applicable."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "pilot-preferred",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.pot",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "pilot-preferred",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.pot",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "provisional",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Match existing builder, scale and animation before replacing visuals."
+      ]
+    },
+    {
+      "id": "camp.supplies.stone-ring",
+      "family": "camp.supplies",
+      "name": "Stone fire ring",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Transport, stockpile and cooking presentation.",
+      "interaction_requirements": [
+        "Preserve stock transfer, collision and gameplay anchors wherever applicable."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "pilot-preferred",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.stone-ring",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "pilot-preferred",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.stone-ring",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "provisional",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Match existing builder, scale and animation before replacing visuals."
+      ]
+    },
+    {
+      "id": "camp.supplies.firewood",
+      "family": "camp.supplies",
+      "name": "Firewood and charred logs",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Transport, stockpile and cooking presentation.",
+      "interaction_requirements": [
+        "Preserve stock transfer, collision and gameplay anchors wherever applicable."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "pilot-preferred",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.firewood",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "pilot-preferred",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.firewood",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "provisional",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Match existing builder, scale and animation before replacing visuals."
+      ]
+    },
+    {
+      "id": "camp.supplies.hearth",
+      "family": "camp.supplies",
+      "name": "Irregular hearth",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Transport, stockpile and cooking presentation.",
+      "interaction_requirements": [
+        "Preserve stock transfer, collision and gameplay anchors wherever applicable."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "pilot-preferred",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.hearth",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "pilot-preferred",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.hearth",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "provisional",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Match existing builder, scale and animation before replacing visuals."
+      ]
+    },
+    {
+      "id": "camp.supplies.cooking-spit",
+      "family": "camp.supplies",
+      "name": "Compact forked spit",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Transport, stockpile and cooking presentation.",
+      "interaction_requirements": [
+        "Retain compact over-hearth design; no cooking mechanic is implemented by the art."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "compact",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.cooking-spit",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "compact",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.camp.cooking-spit",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "provisional",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Resolve blocker footprint and pot or cooking fit in separate engineering scope."
+      ]
+    },
+    {
+      "id": "camp.supplies.drying-rack",
+      "family": "camp.supplies",
+      "name": "Drying rack",
+      "lifecycle": "archived",
+      "seasonal_themes": [],
+      "purpose": "Transport, stockpile and cooking presentation.",
+      "interaction_requirements": [
+        "Exclude from future gameplay and registry-driven staging."
+      ],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "pilot-preferred",
+          "state": "archived",
+          "access": "private",
+          "key": "package.camp.drying-rack",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "pilot-preferred",
+          "state": "archived",
+          "access": "private",
+          "key": "package.camp.drying-rack",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "archived",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Archive only; any removal from existing game is a separate future change."
+      ]
+    },
+    {
+      "id": "environment.tonsai.palms",
+      "family": "environment.tonsai",
+      "name": "Coconut palms",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Improve the existing island without changing geography or interaction.",
+      "interaction_requirements": [],
+      "shared_resources": [],
+      "variants": [
+        {
+          "id": "render-profile",
+          "kind": "material",
+          "options": [
+            "Full",
+            "Economy"
+          ]
+        }
+      ],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "pilot-05b-direction",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.environment.tonsai.pilot-06",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "pilot-06-private",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.environment.tonsai.pilot-06",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "provisional",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "isolated",
+        "device": "isolated",
+        "integration": "private-audition",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Private complete-map audition; iPhone Full observation is build-level only, not per-asset production evidence."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Preserve playable geography, paths, harvestability, collision, cave access and water traversal. Measure the next exact integration on device."
+      ]
+    },
+    {
+      "id": "environment.tonsai.coastal-trees",
+      "family": "environment.tonsai",
+      "name": "Tropical coastal trees",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Improve the existing island without changing geography or interaction.",
+      "interaction_requirements": [],
+      "shared_resources": [],
+      "variants": [
+        {
+          "id": "render-profile",
+          "kind": "material",
+          "options": [
+            "Full",
+            "Economy"
+          ]
+        }
+      ],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "pilot-05b-direction",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.environment.tonsai.pilot-06",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "pilot-06-private",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.environment.tonsai.pilot-06",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "provisional",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "isolated",
+        "device": "isolated",
+        "integration": "private-audition",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Private complete-map audition; iPhone Full observation is build-level only, not per-asset production evidence."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Preserve playable geography, paths, harvestability, collision, cave access and water traversal. Measure the next exact integration on device."
+      ]
+    },
+    {
+      "id": "environment.tonsai.jungle-floor",
+      "family": "environment.tonsai",
+      "name": "Ground cover and ground materials",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Improve the existing island without changing geography or interaction.",
+      "interaction_requirements": [],
+      "shared_resources": [],
+      "variants": [
+        {
+          "id": "render-profile",
+          "kind": "material",
+          "options": [
+            "Full",
+            "Economy"
+          ]
+        }
+      ],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "pilot-05b-direction",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.environment.tonsai.pilot-06",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "pilot-06-private",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.environment.tonsai.pilot-06",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "provisional",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "isolated",
+        "device": "isolated",
+        "integration": "private-audition",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Private complete-map audition; iPhone Full observation is build-level only, not per-asset production evidence."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Preserve playable geography, paths, harvestability, collision, cave access and water traversal. Measure the next exact integration on device."
+      ]
+    },
+    {
+      "id": "environment.tonsai.cliffs",
+      "family": "environment.tonsai",
+      "name": "Limestone and cave materials",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Improve the existing island without changing geography or interaction.",
+      "interaction_requirements": [],
+      "shared_resources": [],
+      "variants": [
+        {
+          "id": "render-profile",
+          "kind": "material",
+          "options": [
+            "Full",
+            "Economy"
+          ]
+        }
+      ],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "pilot-05b-direction",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.environment.tonsai.pilot-06",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "pilot-06-private",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.environment.tonsai.pilot-06",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "provisional",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "isolated",
+        "device": "isolated",
+        "integration": "private-audition",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Private complete-map audition; iPhone Full observation is build-level only, not per-asset production evidence."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Preserve playable geography, paths, harvestability, collision, cave access and water traversal. Measure the next exact integration on device."
+      ]
+    },
+    {
+      "id": "environment.tonsai.shoreline",
+      "family": "environment.tonsai",
+      "name": "Ocean and shoreline",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Improve the existing island without changing geography or interaction.",
+      "interaction_requirements": [],
+      "shared_resources": [],
+      "variants": [
+        {
+          "id": "render-profile",
+          "kind": "material",
+          "options": [
+            "Full",
+            "Economy"
+          ]
+        }
+      ],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "pilot-05b-direction",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.environment.tonsai.pilot-06",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "pilot-06-private",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.environment.tonsai.pilot-06",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "provisional",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "isolated",
+        "device": "isolated",
+        "integration": "private-audition",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Private complete-map audition; iPhone Full observation is build-level only, not per-asset production evidence."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Preserve playable geography, paths, harvestability, collision, cave access and water traversal. Measure the next exact integration on device."
+      ]
+    },
+    {
+      "id": "environment.tonsai.atmosphere",
+      "family": "environment.tonsai",
+      "name": "Lighting, sky and atmosphere",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Improve the existing island without changing geography or interaction.",
+      "interaction_requirements": [],
+      "shared_resources": [],
+      "variants": [
+        {
+          "id": "render-profile",
+          "kind": "material",
+          "options": [
+            "Full",
+            "Economy"
+          ]
+        }
+      ],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "pilot-05b-direction",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.environment.tonsai.pilot-06",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [
+        {
+          "version": "pilot-06-private",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.environment.tonsai.pilot-06",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "status": {
+        "art": "provisional",
+        "optimization": "candidate",
+        "imports": "not-tested",
+        "gameplay": "isolated",
+        "device": "isolated",
+        "integration": "private-audition",
+        "production": "not-approved"
+      },
+      "evidence": [
+        "Private complete-map audition; iPhone Full observation is build-level only, not per-asset production evidence."
+      ],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Preserve playable geography, paths, harvestability, collision, cave access and water traversal. Measure the next exact integration on device."
+      ]
+    },
+    {
+      "id": "tool.evaluation.toolkit",
+      "family": "tool.evaluation",
+      "name": "Asset Evaluation Toolkit",
+      "lifecycle": "active",
+      "seasonal_themes": [],
+      "purpose": "Fixed-view comparison, geometry and import diagnostics; keep artistic approval independent.",
+      "interaction_requirements": [],
+      "shared_resources": [
+        "shared.validation-toolkit"
+      ],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [
+        {
+          "version": "1",
+          "state": "preferred",
+          "access": "private",
+          "key": "package.tool.asset-evaluation.v1",
+          "notes": "Private package; resolve in the owner-maintained lookup."
+        }
+      ],
+      "runtime": [],
+      "status": {
+        "art": "approved",
+        "optimization": "not-assessed",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Original studio artwork or modifications; source evidence retained with private package.",
+        "distribution": "private-only",
+        "rights_review": "Not cleared for public redistribution. Verify third-party material, reference, branding and franchise rights separately."
+      },
+      "engineering": [
+        "Use local reproducible fixtures. No private sources in public CI."
+      ]
+    },
+    {
+      "id": "challenge.tribal-trophy.future-season-set",
+      "family": "challenge.tribal-trophy",
+      "name": "Future seasonal trophy set",
+      "lifecycle": "planned",
+      "seasonal_themes": [
+        "to-be-selected"
+      ],
+      "purpose": "First and second immunity presentation in applicable formats.",
+      "interaction_requirements": [],
+      "shared_resources": [],
+      "variants": [],
+      "states": [],
+      "dimensions_m": null,
+      "attachments": [],
+      "artwork": [],
+      "runtime": [],
+      "status": {
+        "art": "not-started",
+        "optimization": "not-assessed",
+        "imports": "not-tested",
+        "gameplay": "not-tested",
+        "device": "not-tested",
+        "integration": "not-integrated",
+        "production": "not-approved"
+      },
+      "evidence": [],
+      "provenance": {
+        "origin": "Not designed.",
+        "distribution": "pending",
+        "rights_review": "Select and clear references before redistribution."
+      },
+      "engineering": [
+        "Placeholder demonstrates registry expansion; not development authorization."
+      ]
+    }
+  ]
+}
