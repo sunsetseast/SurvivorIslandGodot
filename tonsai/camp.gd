@@ -460,7 +460,8 @@ func _process(delta: float) -> void:
     var primitives := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
     var day: int = local_host.current_day() if local_host != null else int(session.view(LOCATION).get("day", 1))
     var projection := session.view(LOCATION)
-    hud.stats.text = "%s · %s · Day %d · %d FPS" % [projection.cast[projection.controlled].name, projection.get("tribe_name", "Tonsai"), day, fps]
+    hud.stats.text = "%s · %s · Day %d" % [projection.cast[projection.controlled].name, projection.get("tribe_name", "Tonsai"), day]
+    if local_host==null or local_host.island_slice==null or _review: hud.stats.text += " · %d FPS" % fps
     for npc in inhabitants:
         # Distant actors keep their physical schedules. Only skeletal
         # evaluation sleeps when nobody can read the pose.

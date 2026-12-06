@@ -149,3 +149,20 @@ and IndexedDB completion bridge are unchanged. Private adapter/save assertions
 pass 70/70, including a second corruption and invalid-parent rejection. Existing
 M3 persistence 28/28 and Day-39 memory 20/20 pass. Final corrected-candidate CI
 and exported recovery/host verification must complete before publication.
+
+### Final ordinary-view refinement
+
+`182cc26` passed all three exact-head workflows (Web 47554835766, Character
+47554835650, Tonsai 47554835724) and the complete private build, including M5
+27/11 checks and all eight deck cases (maximum jam 3 seconds). Its exported
+recovery verified the retained fallback directly in IndexedDB and imported a
+complete backup; cold-process continuation and rejected-flush reporting passed.
+Unflagged/zero-flag entry could neither continue nor alter five existing M5
+persisted files. The original Site's 88 files and archive matched; 192 anonymous
+GET/Range probes were denied.
+
+An ordinary-view screenshot revealed one remaining legacy FPS suffix in the
+identity label. M5 now shows that suffix only in explicit verification mode;
+name, tribe and day remain visible. Normal v8/v9 presentation is unchanged.
+The existing loaded-camp 27 checks pass. Final release status and exact-head CI
+are recorded in draft PR #33; physical iPhone acceptance remains outstanding.

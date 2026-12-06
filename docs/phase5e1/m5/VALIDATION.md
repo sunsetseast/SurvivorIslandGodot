@@ -65,5 +65,7 @@ Physical M4 and M5 iPhone Safari acceptance remains the owner's responsibility.
 Explicit recovery now retains its selected verified parent rather than the
 corrupted head. Regression coverage verifies that another damaged active
 generation still offers that valid fallback. The M3 generation format and
-ordinary save behavior remain unchanged. The exported recovery driver also checks the retained parent directly from
-IndexedDB after UI completion; its corrected-candidate run is pending.
+ordinary save behavior remain unchanged. The `182cc26` exported recovery run verified the retained parent directly in
+IndexedDB after UI completion and completed backup import. Ordinary M5 identity
+labels omit the legacy FPS suffix; explicit verification mode retains it. Final
+release status and the exact-head workflow links are recorded in draft PR #33.
