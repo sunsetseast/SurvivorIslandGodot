@@ -41,6 +41,9 @@ func run() -> void:
         var tools: Array=camp.gathering.projection.tools.keys()
         tools.sort()
         interaction._select(tools[0])
+        interaction._inspected=tools[0]
+        interaction._signature=""
+        interaction._inspect()
     for i in 60:
         await process_frame
         await RenderingServer.frame_post_draw

@@ -13,6 +13,7 @@ var _poll := 0.0
 var _owner := ""
 var _focus := ""
 var _signature := ""
+var _inspected := ""
 var _locator: Dictionary = {}
 var _locator_until := 0
 var queries := 0
@@ -234,13 +235,30 @@ func _select(id: String) -> void:
     if registry.select(_owner,id):
         camp.gathering.release_press()
         _signature=""
+        _inspected=""
         _inspect()
 
 func _inspect() -> void:
-    if not camp.gathering._held_press.is_empty(): return
+    if not camp.gathering._held_press.is_empty():
+        var held_id: String=camp.gathering._held_press.target
+        var source: Dictionary=camp.gathering.target(held_id)
+        if not source.is_empty():details.text=str(registry.describe(_owner,held_id,true).get("name","Harvest"))+"\nHold · %d/%d contacts" % [source.get("contacts",0),CampHarvesting.CONTACTS.get(source.get("type",""),1)]
+        return
     var id := registry.selected
     var row := registry.describe(_owner,id,true)
     if row.is_empty(): return
+    if _inspected!=id:
+        var selection_signature: String="selection:"+id
+        if _signature==selection_signature:return
+        _signature=selection_signature
+        details.text=str(row.name)
+        for child in actions.get_children():
+            if child!=details:actions.remove_child(child);child.queue_free()
+        actions.add_child(camp.hud._button("Inspect",func() -> void:
+            _inspected=id;_signature="";_inspect()))
+        actions.add_child(camp.hud._button("Clear selection",func() -> void:
+            registry.selected="";panel.hide()))
+        return
     var descriptors := options(id)
     var text := str(row.name)+"\n"+str(registry._entries[id].get("availability","Observed available"))
     var seen:=registry.locate(_owner,id)
@@ -258,6 +276,8 @@ func _inspect() -> void:
     var source: Dictionary = camp.gathering.projection.get("sources",{}).get(id,{})
     if not source.is_empty(): text += "\n"+("Ready to harvest" if source.active else "Depleted · regrows at dawn")
     if row.name=="Unfamiliar object": text="Unfamiliar object\nMove closer and deliberately examine it."
+    var task: Dictionary=camp.gathering.projection.get("actions",{}).get(_owner,{})
+    if not task.is_empty() and task.target==id:text+="\nWorking · %ds" % ceili(maxf(0,float(task.deadline)-camp.local_host.current_tick())/4)
     if row.category=="items": text += "\nLoose resource · carry to stockpile"
     if id=="spring": text += "\nUnlimited fresh water · timed refill"
     if id=="fire": text += "\nFire building is not available"

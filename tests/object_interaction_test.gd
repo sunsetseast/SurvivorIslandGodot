@@ -51,6 +51,10 @@ func run() -> void:
     var before:=JSON.stringify(sim.gathering_state)
     check(interaction.registry.select(player,id),"specific tool selected")
     interaction._inspect()
+    check(interaction._inspected!=id and interaction.details.text=="Machete","selection remains separate from inspection")
+    interaction._inspected=id
+    interaction._signature=""
+    interaction._inspect()
     check(JSON.stringify(sim.gathering_state)==before,"inspection does not mutate canonical ledger")
     check(interaction.registry.selected==id,"inspection retains target")
     var pickup: Dictionary={}
