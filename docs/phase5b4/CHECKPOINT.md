@@ -33,7 +33,7 @@ M5 now saves a validated optional physical-observation extension in its existing
 experimental envelope. Old envelopes migrate to empty observations; v8/v9 engine
 saves remain unchanged. Focused extension checks: 14 pass, including exact restore,
 unknown secret rejection, forged/invalid records, corruption and explicit recovery.
-Loaded camp checks expanded to 27 passing assertions including physical bounds
+Loaded camp checks expanded to 28 passing assertions including physical bounds
 picking, occlusion and paired hiding-place adapter projections. Registry: 23 pass.
 See FRAMEWORK.md for registration, authority, secret policy and legacy adaptation.
 

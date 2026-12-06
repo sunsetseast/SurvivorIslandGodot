@@ -99,6 +99,10 @@ func run() -> void:
     touch(82,Vector2(580,245),true)
     touch(82,Vector2(580,245),false,true)
     check(taps.is_empty(),"canceled touch not tap")
+    var tap_count:=taps.size()
+    touch(83,Vector2(420,165),true)
+    touch(83,Vector2(420,165),false)
+    check(taps.size()==tap_count+1,"unclaimed upper-left world tap selects without joystick ownership")
     for size: Vector2i in [Vector2i(956,440),Vector2i(812,375)]:
         root.size=size
         root.content_scale_size=size

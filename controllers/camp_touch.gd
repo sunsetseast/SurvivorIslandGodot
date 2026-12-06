@@ -4,6 +4,9 @@ extends Control
 const TouchTrace := preload("res://controllers/touch_trace.gd")
 
 signal world_tapped(position: Vector2)
+var _tap_finger := -1
+var _tap_time := 0
+var _tap_travel := 0.0
 var _look_start := Vector2.ZERO
 var _look_time := 0
 var _look_travel := 0.0
@@ -63,6 +66,11 @@ func _input(event: InputEvent) -> void:
             return
         trace.touch("cancel" if event.canceled else "release", id, event.position, _owner(id))
         _positions.erase(id)
+        if id == _tap_finger:
+            _tap_finger = -1
+            if not event.canceled and _tap_travel < 8 and Time.get_ticks_msec()-_tap_time < 350 and move_finger < 0 and look_finger < 0:
+                world_tapped.emit(event.position)
+            get_viewport().set_input_as_handled()
         if id == move_finger:
             move_finger = -1
             stick_offset = Vector2.ZERO
@@ -87,6 +95,7 @@ func _input(event: InputEvent) -> void:
         var displacement: Vector2 = event.position - _positions[id]
         _positions[id] = event.position
         trace.drag(event, id, _owner(id), displacement, true)
+        if id == _tap_finger: _tap_travel += displacement.length()
         if motor.locked:
             return
         if id == move_finger:
@@ -120,10 +129,16 @@ func _unhandled_input(event: InputEvent) -> void:
             _look_travel = 0
             trace.touch("claim", id, event.position, "look")
             get_viewport().set_input_as_handled()
+        elif event.position.x < size.x * .47 and event.position.y <= size.y * .39 and _tap_finger < 0:
+            _tap_finger=id
+            _tap_time=Time.get_ticks_msec()
+            _tap_travel=0
+            get_viewport().set_input_as_handled()
 
 func cancel() -> void:
     trace.touch("clear", -1, Vector2.ZERO, "")
     _positions.clear()
+    _tap_finger = -1
     move_finger = -1
     look_finger = -1
     stick_offset = Vector2.ZERO
