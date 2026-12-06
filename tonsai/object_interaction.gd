@@ -120,7 +120,7 @@ func _process(delta: float) -> void:
         label.visible = i < _visible.size() and not blocked()
         if not label.visible: continue
         var id: String = _visible[i]
-        label.text = ("◇ " if id == registry.selected or id == _focus else "") + str(registry.describe(_owner,id,true).name)
+        label.text = ("> " if id == registry.selected or id == _focus else "") + str(registry.describe(_owner,id,true).name)
         var p := camera.unproject_position(anchor(id))/_ui.scale
         label.position = Vector2(clampf(p.x-label.size.x*.5,safe.position.x,safe.end.x-label.size.x),clampf(p.y-24,safe.position.y,safe.end.y-24))
         var rect := Rect2(label.position,label.size)
