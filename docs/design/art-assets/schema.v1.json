@@ -1,0 +1,561 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:survivor-island:art-asset-registry:1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "registry_version": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "baseline_commit": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "families": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/family"
+      }
+    },
+    "shared_resources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/resource"
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "registry_version",
+    "baseline_commit",
+    "families",
+    "shared_resources",
+    "assets"
+  ],
+  "$defs": {
+    "family": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "camp",
+            "environment",
+            "advantage",
+            "ceremony",
+            "challenge",
+            "reward",
+            "character",
+            "tool"
+          ]
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "purpose"
+      ]
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "geometry",
+            "materials",
+            "palette",
+            "rig",
+            "tool"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "access": {
+          "type": "string",
+          "enum": [
+            "repo",
+            "private",
+            "unassigned"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "description",
+        "access"
+      ]
+    },
+    "revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,39}$"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "candidate",
+            "preferred",
+            "archived",
+            "superseded"
+          ]
+        },
+        "access": {
+          "type": "string",
+          "enum": [
+            "private",
+            "repo"
+          ]
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "version",
+        "state",
+        "access",
+        "key",
+        "notes"
+      ]
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "includes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "tribal-color",
+            "seasonal-theme",
+            "material",
+            "size"
+          ]
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "uses_shared": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "options"
+      ]
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$"
+        },
+        "family": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lifecycle": {
+          "type": "string",
+          "enum": [
+            "planned",
+            "active",
+            "archived",
+            "paused"
+          ]
+        },
+        "seasonal_themes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        },
+        "interaction_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "shared_resources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$"
+          }
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/variant"
+          }
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/state"
+          }
+        },
+        "dimensions_m": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "width": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "depth": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "height": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "basis": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "basis"
+              ]
+            }
+          ]
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "position_m": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                ]
+              },
+              "purpose": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "name",
+              "position_m",
+              "purpose"
+            ]
+          }
+        },
+        "artwork": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/revision"
+          }
+        },
+        "runtime": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/revision"
+          }
+        },
+        "status": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "art": {
+              "type": "string",
+              "enum": [
+                "not-started",
+                "provisional",
+                "approved",
+                "archived"
+              ]
+            },
+            "optimization": {
+              "type": "string",
+              "enum": [
+                "not-assessed",
+                "candidate",
+                "verified"
+              ]
+            },
+            "imports": {
+              "type": "string",
+              "enum": [
+                "not-tested",
+                "partial",
+                "passed"
+              ]
+            },
+            "gameplay": {
+              "type": "string",
+              "enum": [
+                "not-tested",
+                "isolated",
+                "passed"
+              ]
+            },
+            "device": {
+              "type": "string",
+              "enum": [
+                "not-tested",
+                "isolated",
+                "passed"
+              ]
+            },
+            "integration": {
+              "type": "string",
+              "enum": [
+                "not-integrated",
+                "private-audition",
+                "integrated"
+              ]
+            },
+            "production": {
+              "type": "string",
+              "enum": [
+                "not-approved",
+                "approved"
+              ]
+            }
+          },
+          "required": [
+            "art",
+            "optimization",
+            "imports",
+            "gameplay",
+            "device",
+            "integration",
+            "production"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "origin": {
+              "type": "string",
+              "minLength": 1
+            },
+            "distribution": {
+              "type": "string",
+              "enum": [
+                "private-only",
+                "pending",
+                "public-cleared"
+              ]
+            },
+            "rights_review": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "origin",
+            "distribution",
+            "rights_review"
+          ]
+        },
+        "engineering": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "supersedes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$"
+          }
+        },
+        "runtime_specs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "triangles": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "material_surfaces": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "embedded_images": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "artifact_bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "external_resources": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "engine_tested": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "triangles",
+            "material_surfaces",
+            "embedded_images",
+            "artifact_bytes",
+            "external_resources",
+            "engine_tested"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "family",
+        "name",
+        "lifecycle",
+        "seasonal_themes",
+        "purpose",
+        "interaction_requirements",
+        "shared_resources",
+        "variants",
+        "states",
+        "dimensions_m",
+        "attachments",
+        "artwork",
+        "runtime",
+        "status",
+        "evidence",
+        "provenance",
+        "engineering"
+      ]
+    }
+  }
+}

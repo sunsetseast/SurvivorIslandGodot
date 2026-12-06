@@ -18,3 +18,12 @@ Specific reverified candidate pages, direct GLB links, animation sources and fal
 
 ## Current provenance navigation
 Merged 5B.2 gathering and 5B.3 harvesting source are not merely candidate research. See [gathering provenance](../../tonsai/assets/gathering/PROVENANCE.md), [5B.3 asset notes](../phase5b3/ASSETS.md) and [marooning provenance](../../marooning/assets/supplies/PROVENANCE.md) for actual source/usage. Do not equate candidate listing or automated import with visual/device approval. UI asset direction is in [UI_UX.md](UI_UX.md); no private assets or URLs in public registry.
+
+## Studio artwork and private integration handoff (v1.0)
+
+Start with the [engineering handoff and registration guide](art-assets/README.md), then the
+[machine-readable registry](art-assets/registry.v1.json), [schema](art-assets/schema.v1.json)
+and [integration backlog](art-assets/BACKLOG.md). The candidate research above is preserved.
+The registry describes preferred art and runtime revisions separately; its private package keys
+are aliases, not URLs or permissions. The owner retains all media, private manifests and artwork
+in the private asset library. This registry does not enable or ship any assets.
