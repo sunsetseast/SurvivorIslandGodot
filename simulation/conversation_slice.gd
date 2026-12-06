@@ -19,6 +19,7 @@ var gaps: Array = []
 var line_log: Array = []
 ## Read-only capture provenance; never participates in NPC utility or selection.
 var line_origin := "reply"
+var island_mode := false
 
 func _init(sim_value: SeasonSimulation, saved: Dictionary = {}) -> void:
     sim = sim_value
@@ -325,7 +326,9 @@ func objective_boundary(npc: String) -> Dictionary:
     var row := ConversationObjectives.evaluate(state, sim, npc)
     if row.is_empty() or SocialInitiative.suppressed(sim,npc,str(row.recipient),str(row.motive),"obj:%d"%int(row.id)): return {}
     if str(row.recipient) == player(): return ConversationObjectives.intention(state, sim, row)
-    if sim.roster[row.recipient].controller == "ai": npc_exchange(npc, str(row.recipient), row)
+    if sim.roster[row.recipient].controller == "ai":
+        if island_mode:return ConversationObjectives.intention(state,sim,row)
+        npc_exchange(npc, str(row.recipient), row)
     return {}
 
 ## Import only this owner's actual visibility-validated engine sightings.

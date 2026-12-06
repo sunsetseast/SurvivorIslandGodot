@@ -36,6 +36,10 @@ var _slot_sync_labels: Dictionary = {}
 var _slot_mode := false
 ## Phase 5E owner test pathway only (never set in normal play): admits v9 saves.
 var _v9_test_pathway := false
+var _island_v10 := false
+var _island_saving := false
+var _island_ui_factor := -1.0
+var _island_restore: LocalGameSession
 var _confirm_slot := 0
 var _exit_confirmation := false
 var _location_ms := 0
@@ -80,7 +84,8 @@ func _ready() -> void:
     profile = PlayerProfile.new(identity.guest_store)
     _v9_test_pathway = SeasonSimulation.test_pathway_enabled(bool(ProjectSettings.get_setting(SeasonSimulation.TEST_PATHWAY_SETTING, false)),
             OS.has_feature("web"), str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('v9test')??''")) if OS.has_feature("web") else "")
-    saves = LocalSaveProvider.new(_pathway_store(identity.guest_store))
+    _island_v10=ConversationIslandSave.enabled(bool(ProjectSettings.get_setting(ConversationIslandSave.SETTING,false)),OS.has_feature("web"),str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('v10test')??''")) if OS.has_feature("web") else "")
+    saves = _make_save_provider(_pathway_store(identity.guest_store))
     var transport := SurvivorSupabaseTransport.new()
     add_child(transport)
     auth = SurvivorAuthService.new(transport)
@@ -113,12 +118,16 @@ func _ready() -> void:
         if window.visualViewport != null:
             _visual_resize = JavaScriptBridge.create_callback(_visual_viewport_changed)
             window.visualViewport.addEventListener("resize", _visual_resize)
-    auth.restore_session.call_deferred()
+    if not _island_v10:auth.restore_session.call_deferred()
     _main("Local storage is unavailable. Progress may be lost." if not profile.available \
-            else "Phase 5E v9 test build: saves are kept apart from normal play and stay on this device." if _v9_test_pathway else "")
+            else "Experimental v10 island: local saves are isolated; cloud and multiplayer are disabled." if _island_v10 else "Phase 5E v9 test build: saves are kept apart from normal play and stay on this device." if _v9_test_pathway else "")
 
 ## The test pathway keeps its own namespace; normal play is returned unchanged.
+func _make_save_provider(store: LocalDataStore) -> LocalSaveProvider:
+    return ConversationIslandSave.new(store,contestant_catalog) if _island_v10 else LocalSaveProvider.new(store)
+
 func _pathway_store(store: LocalDataStore) -> LocalDataStore:
+    if _island_v10:return LocalDataStore.new(store.storage_prefix+"-island-v10")
     return LocalDataStore.new(SeasonSimulation.test_pathway_prefix(store.storage_prefix, true)) if _v9_test_pathway else store
 
 func _exit_tree() -> void:
@@ -180,6 +189,7 @@ func _suspend(value: bool) -> void:
     locations.camp.process_mode = Node.PROCESS_MODE_DISABLED if value else Node.PROCESS_MODE_INHERIT
 
 func _physics_process(delta: float) -> void:
+    if _island_saving:return
     if session == null or suspended:
         return
     if session is LocalGameSession:
@@ -192,6 +202,9 @@ func _physics_process(delta: float) -> void:
         _save(false)
 
 func _process(delta: float) -> void:
+    if _island_v10 and screen==Screen.SESSION:
+        for child: Node in _ui.get_children():
+            if child is PanelContainer:_position_panel(child,true)
     if remote != null:
         remote.poll()
     if _review == null:
@@ -201,10 +214,15 @@ func _process(delta: float) -> void:
         return
     _review_elapsed = 0.0
     var actions := {}
+    var action_rects: Dictionary={}
     var size := get_viewport().get_visible_rect().size
     for key: String in _actions:
         var center: Vector2 = _actions[key].get_global_rect().get_center() / size
         actions[key] = [center.x, center.y]
+        if _island_v10:
+            var css:=Vector2(float(_review.innerWidth),float(_review.innerHeight))
+            var rect: Rect2=_actions[key].get_global_rect()
+            action_rects[key]=[rect.position.x*css.x/size.x,rect.position.y*css.y/size.y,rect.size.x*css.x/size.x,rect.size.y*css.y/size.y]
     if screen == Screen.SELECTION and is_instance_valid(_selection):
         _review.survivorApp = JSON.stringify({"screen":"SELECTION", "actions":actions,
             "selection":_selection.review_state(), "season":"", "ui_font":_ui.theme.default_font.get_font_name()})
@@ -226,6 +244,7 @@ func _process(delta: float) -> void:
         "preferences": profile.preferences, "season": view.get("season_id", ""),
         "tick": view.get("tick", 0), "knowledge": view.get("knowledge", []).size(),
         "location_ms": _location_ms, "unload_ms": _unload_ms, "save_usec": _save_usec,
+        "action_rects":action_rects,"island_v10":_island_v10,"save_busy":_island_saving,"save_namespace":saves.store.storage_prefix,
         "step_usec": session.last_step_usec if session != null else 0,
         "title_elapsed": _title_environment.elapsed if is_instance_valid(_title_environment) else 0.0,
         "title_camera": var_to_str(_title_environment.camera.position) if is_instance_valid(_title_environment) else "",
@@ -250,8 +269,9 @@ func _main(message := "") -> void:
     _button("new", "New Game", _new_game)
     _button("load", "Load Game", _slots.bind(false))
     _button("settings", "Settings", _settings)
-    _button("account", "Account", _accounts.open)
-    _button("multiplayer", "Multiplayer Test", _open_multiplayer)
+    if not _island_v10:
+        _button("account", "Account", _accounts.open)
+        _button("multiplayer", "Multiplayer Test", _open_multiplayer)
     _button("credits", "Credits", _credits)
     _status.visible = not _status.text.is_empty()
     _build_brand()
@@ -318,6 +338,9 @@ func _layout_brand() -> void:
     _brand_panel.visible = _ui.size.x / factor > 800
 
 func _open_multiplayer() -> void:
+    if _island_v10:
+        _status.text="Experimental island seasons stay local and single-player."
+        return
     if auth.account.is_empty() or auth.recovery_pending():
         _accounts.open()
         _status.text = "Sign in to create or join a private session."
@@ -417,7 +440,8 @@ func _slots(creating: bool) -> void:
 
 func _draw_slots(message := "") -> void:
     _menu(Screen.SLOTS, "New Game" if _slot_mode else "Load Game", message)
-    if not _slot_mode:
+    if _island_v10 and not _slot_mode:_button("import_backup","Import private island backup",_import_island_backup)
+    if not _slot_mode and not _island_v10:
         var cloud_button := _button("load_cloud",
             "Cloud Saves" if cloud.store != null else "Sign In for Cloud Saves", _accounts.open_from_load)
         cloud_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -432,7 +456,7 @@ func _draw_slots(message := "") -> void:
                 info += " · recovered"
         elif entry.status == "valid":
             info = "Different guest"
-        var can_start: bool = entry.status == "empty" if _slot_mode else _owned(entry)
+        var can_start: bool = entry.status == "empty" if _slot_mode else _owned(entry) or (_island_v10 and entry.status=="corrupt")
         var action := _new.bind(index) if _slot_mode else _load.bind(index)
         var column := VBoxContainer.new()
         column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -518,6 +542,9 @@ func _new(index: int) -> void:
         _save(false)
 
 func _load(index: int) -> void:
+    if _island_v10:
+        _load_island(index)
+        return
     var entry := saves.inspect(index)
     if not _owned(entry):
         _status.text = "This save is unavailable."
@@ -532,7 +559,11 @@ func _load(index: int) -> void:
 
 func _enter(sim: SeasonSimulation, index: int, revision: int) -> bool:
     _release_title()
-    session = LocalGameSession.new(sim, sim.player_id)
+    session = _island_restore if _island_restore!=null else LocalGameSession.new(sim, sim.player_id)
+    _island_restore=null
+    if _island_v10:
+        if session.island_slice==null:session.enable_island_conversations()
+        (saves as ConversationIslandSave).live_session=session
     slot = index
     save_revision = revision
     _last_save_tick = sim.tick
@@ -550,7 +581,7 @@ func _enter(sim: SeasonSimulation, index: int, revision: int) -> bool:
     return true
 
 func _record_action(result: Dictionary) -> void:
-    if result.ok and result.event.type == "conversation_reply":
+    if result.ok and result.event.get("type","") == "conversation_reply":
         _dirty = true
         _save(false)
 
@@ -567,9 +598,16 @@ func _session_menu() -> void:
         _button("save", "Save", _save.bind(true), row)
         if session.view("tonsai").get("marooning_season", false):
             _button("supplies", "Tribal Supplies", _show_supplies, row)
+        if _island_v10:_button("backup", "Backup", _island_backup, row)
         _button("menu", "Main Menu", _exit_session, row)
+    if _island_v10:
+        _island_ui_factor=-1
+        _style_island_session()
 
 func _save(manual: bool) -> bool:
+    if _island_v10:
+        _save_island(manual)
+        return false
     if session == null or not profile.available:
         if is_instance_valid(_status):
             _status.text = "Local storage is unavailable."
@@ -600,6 +638,11 @@ func _save(manual: bool) -> bool:
     return true
 
 func _exit_session() -> void:
+    if _island_saving:return
+    if _island_v10:
+        if await _save_island(true):_leave()
+        else:_ask_exit()
+        return
     if _save(true):
         _leave()
     else:
@@ -616,6 +659,9 @@ func _cancel_exit() -> void:
 func _leave() -> void:
     var started := Time.get_ticks_msec()
     locations.leave()
+    if _island_v10 and session!=null:
+        session.close_island_conversations()
+        (saves as ConversationIslandSave).live_session=null
     _unload_ms = Time.get_ticks_msec() - started
     session = null
     slot = 0
@@ -708,6 +754,14 @@ func _position_panel(panel: PanelContainer, bottom: bool) -> void:
         panel.position = Vector2(_safe_menu_x(viewport.x - displayed_size.x - 32 * _menu_scale() if viewport.x / _menu_scale() > 800 else (viewport.x - displayed_size.x) * .5, displayed_size.x),
             maxf(12, (height - displayed_size.y) * .5))
         return
+    if bottom and _island_v10 and locations.camp!=null and locations.camp.island_panel!=null and locations.camp.island_panel.is_open():
+        var safe: Rect2=locations.camp.island_panel.css_safe
+        var css:=locations.camp.island_panel.root.size
+        if safe.has_area() and css.x>0 and css.y>0:
+            var scale:=viewport/css
+            panel.position=Vector2(safe.end.x*scale.x-displayed_size.x,safe.position.y*scale.y)
+        else:panel.position=Vector2(viewport.x-displayed_size.x-14,12)
+        return
     var y := height - displayed_size.y - 18.0 if bottom else maxf(inset.y, (height - displayed_size.y + inset.y) * .5)
     panel.position = Vector2(_safe_menu_x((viewport.x - displayed_size.x) * .5, displayed_size.x), y)
 
@@ -761,6 +815,9 @@ func _button(key: String, label: String, action: Callable, parent: Control = nul
     return button
 
 func _identity_changed() -> void:
+    if _island_v10:
+        cloud.bind(null,null)
+        return
     var previous := saves
     var signed_in := not auth.account.is_empty() and not auth.recovery_pending()
     if remote != null and not signed_in:
@@ -772,8 +829,8 @@ func _identity_changed() -> void:
         locations.leave()
         session = null
         slot = 0
-    saves = LocalSaveProvider.new(active_store)
-    cloud.bind(active_store if signed_in and not _v9_test_pathway else null, saves if signed_in and not _v9_test_pathway else null)
+    saves = _make_save_provider(active_store)
+    cloud.bind(active_store if signed_in and not _v9_test_pathway and not _island_v10 else null, saves if signed_in and not _v9_test_pathway and not _island_v10 else null)
     if changed_namespace and not _opening_ticket.is_empty():
         _cancel_opening()
         _main("Account ownership changed. Start a new marooning in the intended namespace.")
@@ -807,6 +864,7 @@ func _menu_scale() -> float:
     return maxf(.6, _ui.size.y / 540.0)
 
 func _layout_menus() -> void:
+    if _island_v10 and screen==Screen.SESSION:_style_island_session()
     _update_account_layout()
     _layout_brand()
     for child: Node in _ui.get_children():
@@ -1035,7 +1093,7 @@ func _begin_day1() -> void:
         var config: Dictionary = _opening_ticket.configuration
         _opening_sim = SeasonSimulation.new(_opening_ticket.principal, _opening_ticket.season, int(config.seed))
         _opening_sim.configure(config, contestant_catalog)
-        if not _opening_sim.initialize_opening(_completed_opening,SeasonSimulation.pathway_ruleset(_v9_test_pathway)) or not SaveCodec._valid_state(_opening_sim.snapshot()):
+        if not _opening_sim.initialize_opening(_completed_opening,(9 if _island_v10 else SeasonSimulation.pathway_ruleset(_v9_test_pathway))) or not SaveCodec._valid_state(_opening_sim.snapshot()):
             _opening_sim = null
             _opening_busy = false
             _arrival_summary("The opening could not be validated.")
@@ -1051,6 +1109,10 @@ func _begin_day1() -> void:
     if previous.status != "valid" or previous.state != state:
         _opening_busy = false
         _arrival_summary("Initial checkpoint unavailable or slot changed. Keep this session open and retry; no replay is needed.")
+        return
+    if _island_v10 and not await _flush_island():
+        _opening_busy=false
+        _arrival_summary("The initial checkpoint could not reach durable storage. Keep this page open and retry.")
         return
     var sim := _opening_sim
     var initial_revision := int(previous.save_revision)
@@ -1085,3 +1147,119 @@ func _close_supplies() -> void:
         locations.camp.hud.touch.cancel()
         locations.camp.player.locked = locations.camp.dialogue_holds()
     _session_menu()
+
+
+func _flush_island() -> bool:
+    if not OS.has_feature("web"):return true
+    JavaScriptBridge.eval("window.islandFlushResult='pending';Promise.resolve().then(()=>{if(!window.survivorM3Flush)throw Error('Durable save bridge unavailable');return window.survivorM3Flush()}).then(()=>window.islandFlushResult='ok').catch(()=>window.islandFlushResult='failed')")
+    while str(JavaScriptBridge.eval("window.islandFlushResult"))=="pending":await get_tree().process_frame
+    return str(JavaScriptBridge.eval("window.islandFlushResult"))=="ok"
+
+func _save_island(_manual: bool) -> bool:
+    if _island_saving or session==null or not profile.available:return false
+    if locations.camp==null or not locations.camp.checkpoint_player():return false
+    _island_saving=true
+    var venue:=locations.camp
+    var previous_mode:=venue.process_mode
+    venue.hud.touch.cancel()
+    venue.process_mode=Node.PROCESS_MODE_DISABLED
+    _status.text="Saving island and conversation…"
+    var active_session:=session
+    var active_provider:=saves as ConversationIslandSave
+    var result:=active_provider.write(slot,session.checkpoint(),save_revision)
+    var ok: bool=result.status=="valid"
+    if ok:
+        save_revision=int(result.save_revision)
+        ok=await _flush_island()
+    _island_saving=false
+    if is_instance_valid(venue):venue.process_mode=Node.PROCESS_MODE_DISABLED if suspended else previous_mode
+    if session==active_session:
+        _last_checkpoint_tick=session.current_tick()
+        _last_save_tick=session.current_tick()
+        _status.text="Island and conversation saved on this device." if ok else "Save could not reach durable storage. Keep this page open and retry."
+    return ok
+
+func _load_island(index: int, generation := 0) -> void:
+    var provider:=saves as ConversationIslandSave
+    var entry:=provider.inspect(index)
+    var loaded: Dictionary
+    if generation>0:loaded=provider.recover_slot(index,generation)
+    elif _owned(entry):loaded=provider.restore(entry.raw)
+    else:
+        _status.text="This island checkpoint is damaged or unavailable. Nothing was overwritten."
+        for candidate: Dictionary in entry.get("recovery",[]):
+            if candidate.state!="damaged":_button("recover","Recover previous island checkpoint",_load_island.bind(index,int(candidate.gen)))
+        return
+    if not loaded.ok:
+        _status.text="The island checkpoint could not be validated."
+        return
+    if loaded.session._simulation.player_id!=profile.guest_id:
+        _status.text="This checkpoint belongs to another player."
+        return
+    _island_restore=loaded.session
+    # Explicit recovery does not silently rewrite the manifest; the next save
+    # will activate a new generation only after full validation.
+    if generation>0:
+        var raw:=ConversationIslandSave.encode(loaded.session._simulation,loaded.session.island_slice,loaded.session.island_poses)
+        var written:=ConversationSeasonStore.write(raw,provider.root_for(index),generation)
+        if not written.ok or not await _flush_island():
+            _island_restore=null
+            _status.text="Recovery could not be stored durably."
+            return
+        entry=provider.inspect(index)
+    _enter(loaded.session._simulation,index,int(entry.get("save_revision",0)))
+
+func _island_backup() -> void:
+    if not await _save_island(true):return
+    var entry: Dictionary=saves.inspect(slot)
+    if entry.status!="valid":return
+    var text:=ConversationSeasonStore.export_text(entry.raw)
+    if OS.has_feature("web"):
+        JavaScriptBridge.eval("(()=>{let blob=new Blob(["+JSON.stringify(text)+"],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='survivor-island-v10-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)})()")
+        _status.text="Complete island backup exported. Keep it private."
+    else:
+        var file:=FileAccess.open(ConversationIslandSave.ROOT+"/backup.json",FileAccess.WRITE)
+        if file!=null:file.store_string(text)
+
+func _import_island_backup() -> void:
+    var index:=0
+    for candidate in range(1,LocalSaveProvider.SLOTS+1):
+        if saves.inspect(candidate).status=="empty":index=candidate;break
+    if index==0:
+        _status.text="Choose an empty experimental island slot before importing. Existing saves stay untouched."
+        return
+    if not OS.has_feature("web"):
+        _status.text="Browser backup import is available in the private Web preview."
+        return
+    _status.text="Choose your private island backup."
+    JavaScriptBridge.eval("(()=>{window.islandImportText='pending';let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.oncancel=()=>window.islandImportText='';f.onchange=()=>{if(!f.files.length){window.islandImportText='';return}f.files[0].text().then(t=>window.islandImportText=t).catch(()=>window.islandImportText='')};f.click()})()")
+    while str(JavaScriptBridge.eval("window.islandImportText"))=="pending":await get_tree().process_frame
+    var text:=str(JavaScriptBridge.eval("window.islandImportText"))
+    JavaScriptBridge.eval("window.islandImportText=null")
+    if text.is_empty():
+        _status.text="Import cancelled."
+        return
+    var result: Dictionary=(saves as ConversationIslandSave).import_archive(text,index,profile.guest_id)
+    if result.ok:result.ok=await _flush_island()
+    _draw_slots("Complete island backup imported into slot %d."%index if result.ok else "Backup could not be imported. Existing seasons were not replaced.")
+
+
+func _style_island_session() -> void:
+    if _stack==null or not is_instance_valid(_stack) or screen!=Screen.SESSION:return
+    var factor:=1.0
+    if OS.has_feature("web"):
+        factor=_ui.size.y/maxf(1,float(JavaScriptBridge.get_interface("window").innerHeight))
+    if absf(factor-_island_ui_factor)<.001:return
+    _island_ui_factor=factor
+    var panel:=_stack.get_parent() as PanelContainer
+    if panel!=null:panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+    _stack.add_theme_constant_override("separation",roundi(4*factor))
+    for key: String in ["save","supplies","backup","menu","discard","stay"]:
+        if not _actions.has(key):continue
+        var control: Button=_actions[key]
+        M2ConversationStyle.style_button(control,"pill",roundi(16*factor))
+        control.add_theme_font_override("font",M2ConversationStyle.body_font())
+        control.custom_minimum_size=Vector2(80,44)*factor
+        if key=="supplies":control.text="Supplies"
+    _status.add_theme_font_override("font",M2ConversationStyle.body_font())
+    _status.add_theme_font_size_override("font_size",roundi(13*factor))

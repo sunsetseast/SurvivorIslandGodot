@@ -11,6 +11,12 @@ var last: Dictionary = {}
 var transcript: Array = []
 var catalog: SurvivorContestantCatalog
 
+func simulation() -> SeasonSimulation:
+    return lab.sim
+
+func role_ids() -> Dictionary:
+    return lab.roles
+
 func start(which := "A", seed_value := -1) -> void:
     close()
     demo = which

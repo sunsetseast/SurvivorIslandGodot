@@ -2,6 +2,10 @@ class_name LocalGameSession
 extends GameSession
 
 const MAX_STEPS := 4
+var island_poses: Dictionary = {}
+var island_npc_talk: Dictionary = {}
+var island_metrics := {"objective_calls":0,"objective_usec":0,"exchange_calls":0,"exchange_usec":0}
+var island_slice: ConversationSlice
 var _simulation: SeasonSimulation
 var _principal: String
 var _physical_location := ""
@@ -21,11 +25,23 @@ func _init(simulation: SeasonSimulation, principal: String) -> void:
     _principal = principal
 
 func submit(request: Dictionary) -> Dictionary:
+    if island_slice!=null and request.get("kind")=="talk.begin" and request.get("actor")==_simulation.contestant_for(_principal) and not _simulation._receipts.has(str(request.get("actor",""))+":"+str(request.get("id",""))):
+        if _simulation.unavailable.has(str(request.actor)) or not SocialInitiative.available(_simulation,str(request.get("target",""))):return {"id":str(request.get("id","")),"ok":false,"reason":"busy","event":{}}
     if paused and (str(request.get("kind", "")).begins_with("camp.") or str(request.get("kind", "")).begins_with("gather.")): return {"ok":false, "reason":"paused"}
     if paused and not practical_dialogue and request.get("kind")=="talk.practical": return {"ok":false,"reason":"paused"}
+    var motive := str(_simulation.social_exchange.get("invitations",{}).get(_simulation.contestant_for(_principal),{}).get("m","")) if island_slice != null else ""
     var before := _simulation.revision
     var result := _simulation.command(_principal, request, _talk_observation)
     _talk_observation = {}
+    if island_slice != null and result.get("ok",false):
+        if result.event.get("type","")=="conversation_opened" and not island_slice.active():
+            island_slice.open(str(result.event.with),"npc" if request.get("kind")=="talk.answer" else "player",motive)
+        if request.get("kind")=="talk.choose":
+            result.event.merge({"type":"conversation_beat","with":request.target,"ended":result.event.has("closed")})
+        if _simulation.revision!=before and request.get("kind") in ["talk.begin","talk.answer","talk.choose"] and island_slice.active():
+            var me:=_simulation.contestant_for(_principal)
+            _simulation._bystanders(me,str(island_slice.state.live.npc),_simulation._live[me])
+        sync_island_conversation()
     # Held charges only a fresh, accepted beat: a replayed receipt leaves the
     # revision unchanged and an invalid or stale command is not ok.
     var fresh: bool = result.get("ok", false) and _simulation.revision != before
@@ -33,14 +49,14 @@ func submit(request: Dictionary) -> Dictionary:
         # A practical-request answer is one conversational beat (consistent with talk.act).
         for i in int(ConversationTuning.CLOCK_MODES.held.charge):
             _simulation.advance(_physical_location)
-    if fresh and request.get("kind") == "talk.act" and _simulation.ruleset_version >= 9 and _clock_mode == "held":
+    if fresh and (request.get("kind")=="talk.act" or island_slice!=null and request.get("kind")=="talk.choose") and _simulation.ruleset_version >= 9 and _clock_mode == "held":
         # Held (OD1): world time moves only by acts. A beat charges a fixed slice;
         # an accepted spend_time span runs to completion at once.
         var ticks: int = int(ConversationTuning.CLOCK_MODES.held.charge)
         if result.event.get("intent") == "spend_time" and result.event.get("response") == "engage": ticks = maxi(ticks, ConversationTuning.SPEND_TIME_SPAN_TICKS)
         for i in ticks:
             _simulation.advance(_physical_location)
-    resolved.emit(result.duplicate(true))
+    if island_slice==null or fresh or not result.get("ok",false):resolved.emit(result.duplicate(true))
     return result
 
 func view(location: String) -> Dictionary:
@@ -63,6 +79,7 @@ func step(elapsed: float) -> void:
     while _accumulator >= interval:
         if gathering_guard.is_valid(): gathering_guard.call()
         _simulation.advance(_physical_location)
+        sync_island_conversation()
         _accumulator -= interval
     last_step_usec = Time.get_ticks_usec() - started
 
@@ -79,12 +96,12 @@ func bind_physical_location(location: String) -> void:
             if person.stage == "occupied" and _simulation.roster[id].controller == "human" and _simulation.ruleset_version >= 4:
                 person["remaining"] = maxi(1, int(person.deadline) - _simulation.tick)
                 person["needs_presence"] = true
-            if _simulation.roster[id].controller == "ai" and person.stage == "occupied":
+            if _simulation.roster[id].controller == "ai" and person.stage == "occupied" and island_slice==null:
                 person["remaining"] = maxi(1, int(person.deadline) - _simulation.tick)
                 person.stage = "travel"
                 person.deadline = _simulation.tick + 24
 
-    if _simulation.ruleset_version >= 5:
+    if _simulation.ruleset_version >= 5 and island_slice==null:
         for actor: String in _simulation.gathering_state.actions.keys():
             if _simulation.roster[actor].location == location:
                 _simulation.gathering_state.actions.erase(actor)
@@ -156,7 +173,7 @@ func current_day() -> int:
 func set_paused(value: bool, allow_practical_dialogue := false) -> void:
     practical_dialogue=value and allow_practical_dialogue
     if paused == value: return
-    if value and _simulation.ruleset_version >= 5:
+    if value and _simulation.ruleset_version >= 5 and island_slice==null:
         _simulation.gathering_state.actions.clear()
         _simulation.gathering_state.routes.clear()
     _simulation.clear_encounters()
@@ -242,3 +259,78 @@ func controls_actor(actor: String) -> bool:
 func bind_dynamics_observer(observer: Callable) -> void:
     _simulation.dynamics_observer=observer
     _simulation.clear_encounters()
+
+## M5 attaches the existing engine to this session's sole season authority.
+func enable_island_conversations(saved: Dictionary = {}) -> void:
+    island_slice = ConversationSlice.new(_simulation,saved)
+    island_slice.island_mode=true
+    _simulation.slice_objectives=func(npc: String)->Dictionary:
+        var started:=Time.get_ticks_usec()
+        var result:=island_slice.objective_boundary(npc)
+        island_metrics.objective_calls+=1
+        island_metrics.objective_usec+=Time.get_ticks_usec()-started
+        return result
+    _simulation.slice_npc_record=_island_record_npc_exchange
+    _simulation.slice_npc_exchange=func(a: String,b: String,intention: Dictionary) -> Dictionary:
+        var row:=ConversationObjectives.pursuing_for(island_slice.state,a,b)
+        if not _simulation._direct_presence(a,b):return {"ok":false}
+        var started:=Time.get_ticks_usec()
+        var result: Dictionary
+        if row.is_empty():
+            # Preserve legitimate existing motives when M4 has no objective.
+            # The existing resolver remains the authority; capture only actual
+            # emitted words, not invented semantic interpretations.
+            var beats:=_simulation._npc_exchange(a,b,intention)
+            result={"ok":beats>0}
+            if beats>0:SocialInitiative.note(_simulation,a,b,str(intention.m),"exchange",str(intention.ev))
+        else:result=island_slice.npc_exchange(a,b,row)
+        island_metrics.exchange_calls+=1
+        island_metrics.exchange_usec+=Time.get_ticks_usec()-started
+        if result.ok:
+            if _simulation.roster[a].location==_physical_location:island_npc_talk={"a":a,"b":b,"until":_simulation.tick+8}
+            island_slice.observe_owned_sightings(_simulation.contestant_for(_principal))
+        return result
+
+func sync_island_conversation(physical := false) -> void:
+    if island_slice==null:return
+    var me:=_simulation.contestant_for(_principal)
+    if physical and _simulation.social_exchange.invitations.has(me):
+        var card: Dictionary=_simulation.social_exchange.invitations[me]
+        if _simulation.unavailable.has(me) or not _simulation._direct_presence(me,str(card.from)):
+            _simulation._answer_invitation(me,"lapse","separated",_simulation._separation_by(me,str(card.from),false))
+            _simulation.revision+=1
+    if not island_slice.active(): return
+    var live: Dictionary=island_slice.state.live
+    var venue: CampSimulation=_simulation.camps[_simulation.roster[live.player].location]
+    if physical and venue.conversations.get(live.player)==live.npc and not _simulation._direct_presence(live.player,live.npc):
+        _simulation._close_exchange(live.player,venue,"left",_simulation._separation_by(live.player,live.npc))
+        _simulation.revision+=1
+    if venue.conversations.get(live.player)!=live.npc:
+        island_slice._finish_close("departure","engine_closed")
+
+
+func close_island_conversations() -> void:
+    if island_slice==null:return
+    _simulation.slice_command=Callable()
+    _simulation.slice_view=Callable()
+    _simulation.slice_objectives=Callable()
+    _simulation.slice_npc_exchange=Callable()
+    _simulation.slice_npc_record=Callable()
+    island_slice.sim=null
+    island_slice=null
+
+
+func _island_record_npc_exchange(a: String,b: String,live: Dictionary) -> void:
+    for line: Dictionary in live.transcript:
+        var speaker: String=str(line.get("speaker",""))
+        if speaker not in [a,b]:continue
+        var intent: String=str(line.get("intent",""))
+        var response: String=str(line.get("response",""))
+        var significance:=ConversationCatalog.retention(intent,response) if ConversationCatalog.INTENTS.has(intent) else 1
+        for owner: String in [a,b]:
+            var own:=owner==speaker
+            ConversationMemory.remember(island_slice.state.memory,owner,{"kind":"shared_experience","class":"chatter","counterparty":b if owner==a else a,"channel":"own_statement" if own else "told","source":"" if own else speaker,"chain":[] if own else [speaker],"day":_simulation.day(),"tick":_simulation.tick,"place":_simulation.roster[owner].location,"sig":significance,"prop":{"pred":"heard_utterance","args":[speaker],"intent":intent,"response":response,"text":str(line.get("text",""))}})
+        var captured: Dictionary={"speaker":speaker,"name":island_slice.name_of(speaker),"text":str(line.get("text","")),"move":intent,"act":"npc","origin":"npc_exchange","exchange":"legacy:%d"%int(live.id),"tick":_simulation.tick}
+        island_slice.line_log.append(captured)
+        island_slice.npc_log.append(captured)
+    _simulation._bystanders(a,b,{"privacy":"open","seen":{}})

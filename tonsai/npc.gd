@@ -16,6 +16,9 @@ var at_activity := false
 var travel_distance := 0.0
 var _no_progress := 0.0
 var _approach := Vector3.INF
+var _island_seek_to := ""
+var _island_seek_point := Vector3.INF
+var _island_social_route := false
 
 func _ready() -> void:
     collision_layer = 8 if remote == null else 0
@@ -70,6 +73,16 @@ func _process(_delta: float) -> void:
     presentation.match_speed(motion_clip, frame.speed)
 
 func _physics_process(delta: float) -> void:
+    if local_host!=null and local_host.island_slice!=null:
+        if _island_social_motion(delta):
+            _island_social_route=true
+            return
+        if _island_social_route:
+            _island_social_route=false
+            _island_seek_to=""
+            # Rebuild the physical route from the still-authoritative activity.
+            target_activity=&""
+            at_activity=false
     if is_instance_valid(talking_to):
         walk_direction(Vector3.ZERO, false, delta, false)
         face_point(talking_to.global_position, delta)
@@ -178,3 +191,69 @@ func _activity_pose() -> void:
         return
     var pose: StringName = CampSimulation.ACTIVITIES[String(target_activity)].pose
     set_motion(&"SitDown" if pose == &"Seated" else pose)
+
+
+## M5 social travel uses the existing agent/motor and the NPC's own legitimate
+## intention. It never reports destination arrival as presence or completes work.
+func _island_social_motion(delta: float) -> bool:
+    var sim:=local_host._simulation
+    var camp:=get_parent() as TonsaiCamp
+    var shown: Dictionary=local_host.island_npc_talk
+    if int(shown.get("until",-1))>sim.tick and contestant in [shown.get("a"),shown.get("b")]:
+        var other: String=shown.b if shown.a==contestant else shown.a
+        var peer: CampPhysicalMotor=camp._social_avatar(other)
+        if peer!=null:
+            walk_direction(Vector3.ZERO,false,delta,false)
+            face_point(peer.global_position,delta)
+            set_motion(&"Talk")
+            return true
+    # An available recipient can hear a nearby approach even from behind;
+    # orient before the engine's mutual-presence check. Busy/swimming people
+    # remain unavailable and no agreement or disclosure is forced here.
+    if SocialInitiative.available(sim,contestant):
+        for speaker: String in sim.social_exchange.intentions:
+            var incoming: Dictionary=sim.social_exchange.intentions[speaker]
+            if incoming.to!=contestant or incoming.st!="seek" or not SocialInitiative.available(sim,speaker):continue
+            if camp._dynamics_witness(contestant,speaker,TonsaiCamp.LOCATION,"hearing"):
+                var approaching: CampPhysicalMotor=camp._social_avatar(speaker)
+                if approaching!=null:
+                    walk_direction(Vector3.ZERO,false,delta,false)
+                    face_point(approaching.global_position,delta)
+                    set_motion(&"Idle")
+                    return true
+    var intention: Dictionary=sim.social_exchange.intentions.get(contestant,{})
+    if intention.is_empty() or sim.unavailable.has(str(intention.to)):return false
+    var target: CampPhysicalMotor=camp._social_avatar(str(intention.to))
+    if target==null or target.swimming():return false
+    if intention.st=="invited":
+        walk_direction(Vector3.ZERO,false,delta,false)
+        face_point(target.global_position,delta)
+        set_motion(&"Idle")
+        return true
+    if intention.st!="seek" or not SocialInitiative.available(sim,contestant) or not SocialInitiative.available(sim,str(intention.to)) or not SocialInitiative.sees(sim,contestant,str(intention.to)):return false
+    if global_position.distance_to(target.global_position)<=1.8:
+        walk_direction(Vector3.ZERO,false,delta,false)
+        face_point(target.global_position,delta)
+    else:
+        # Same moving-goal tolerance as ordinary gathering navigation. Replacing
+        # a goal every frame repeatedly restarts A* and loses route progress.
+        if _island_seek_to!=str(intention.to) or _island_seek_point.distance_to(target.global_position)>.16:
+            _island_seek_to=str(intention.to)
+            _island_seek_point=target.global_position
+            agent.target_position=_island_seek_point
+        agent.target_desired_distance=1.5
+        var toward:=agent.get_next_path_position()-global_position
+        toward.y=0
+        var before:=global_position
+        walk_direction(toward.normalized(),false,delta)
+        var moved:=Vector2(global_position.x-before.x,global_position.z-before.z).length()
+        travel_distance+=moved
+        _no_progress=maxf(0,_no_progress-delta*2) if moved>.007 else _no_progress+delta
+        if _no_progress>=4.0:
+            var objective:=ConversationObjectives.pursuing_for(local_host.island_slice.state,contestant,str(intention.to))
+            if not objective.is_empty():ConversationObjectives.set_status(local_host.island_slice.state,sim,objective,"reconsidered","path_blocked")
+            sim._drop_intention(contestant)
+            _no_progress=0
+            target_activity=&""
+        set_motion(&"Walk")
+    return true

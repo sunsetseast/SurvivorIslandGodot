@@ -53,6 +53,8 @@ var slice_command := Callable()
 var slice_view := Callable()
 ## v10 only (M4): objective self-evaluation at the initiative boundary.
 var slice_objectives := Callable()
+var slice_npc_record := Callable() # M5 owner-memory adapter for genuine legacy exchanges.
+var slice_npc_exchange := Callable() # M5 live adapter only; unset in normal seasons.
 var slice_positions_known := false
 ## Catalog metadata rebuilt on configure/restore; no v8/v9 snapshot change.
 var gameplay_styles: Dictionary = {}
@@ -1348,7 +1350,16 @@ func _complete_span(actor: String, live: Dictionary) -> void:
 ## Bystanders (M2): tribemates who can see the pair during an open beat record one
 ## owner-scoped sighting per exchange. Aside beats are not overheard in 5E (OD2).
 func _bystanders(actor: String, target: String, live: Dictionary) -> void:
-    for owner: String in _audience(actor,target):
+    var witnesses:=_audience(actor,target)
+    if slice_npc_exchange.is_valid() and social_physical_locations.has(roster[actor].location):
+        # M5: seeing a pair is distinct from hearing their words. Visible,
+        # unobstructed interactions can be observed without overhearing content.
+        witnesses=[]
+        if dynamics_observer.is_valid():
+            for id: String in roster:
+                if id in [actor,target] or roster[id].location!=roster[actor].location or roster[id].status!="active":continue
+                if dynamics_observer.call(id,actor,roster[actor].location,"nearby") and dynamics_observer.call(id,target,roster[actor].location,"nearby"):witnesses.append(id)
+    for owner: String in witnesses:
         # BY6: a human bystander gets exactly the rule an NPC at the same spot gets.
         if live.seen.has(owner): continue
         live.seen[owner]=true
@@ -1365,7 +1376,11 @@ func _audience(actor: String, target: String) -> Array:
     var result := []
     for owner: String in roster:
         if owner in [actor,target] or roster[owner].location!=roster[actor].location or roster[owner].tribe!=roster[actor].tribe: continue
-        if _direct_presence(owner,actor): result.append(owner)
+        if slice_npc_exchange.is_valid() and social_physical_locations.has(roster[actor].location):
+            # M5 audibility is spatial, not mutual eye contact. A nearby worker
+            # can overhear either speaker without facing them.
+            if roster[owner].status=="active" and dynamics_observer.is_valid() and (dynamics_observer.call(owner,actor,roster[actor].location,"hearing") or dynamics_observer.call(owner,target,roster[actor].location,"hearing")):result.append(owner)
+        elif _direct_presence(owner,actor): result.append(owner)
     return result
 
 ## CM10: on the first exchange of a day the partner may refer back to the
@@ -1545,6 +1560,12 @@ func _intention_try(npc: String) -> bool:
     if row.m=="practical": practical_request(npc,target,str(row.s))
     else:
         _npc_talk_at=tick
+        if slice_npc_exchange.is_valid():
+            var outcome: Dictionary=slice_npc_exchange.call(npc,target,row)
+            if not outcome.get("ok",false):return false
+            social_exchange.intentions.erase(npc)
+            revision+=1
+            return true
         _npc_exchange(npc,target,row)
     SocialInitiative.note(self,npc,target,row.m,"exchange",row.ev)
     social_exchange.intentions.erase(npc)
@@ -1587,6 +1608,7 @@ func _npc_exchange(a: String, b: String, intention: Dictionary) -> int:
         var swap := speaker
         speaker=listener
         listener=swap
+    if slice_npc_record.is_valid() and not live.transcript.is_empty():slice_npc_record.call(a,b,live)
     return int(live.beats)
 
 ## Lapse (CP1): 80 co-present ticks, separation, a new busy action, or dawn. A

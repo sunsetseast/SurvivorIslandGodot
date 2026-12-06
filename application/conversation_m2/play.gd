@@ -159,9 +159,9 @@ func _start(id: String) -> void:
 
 func _populate_people() -> void:
     person_picker.clear()
-    for role: String in session.lab.roles:
-        var actor: String = session.lab.roles[role]
-        if role=="player" or session.lab.sim.roster[actor].tribe!=session.lab.sim.roster[session.lab.player()].tribe: continue
+    for role: String in session.role_ids():
+        var actor: String = session.role_ids()[role]
+        if role=="player" or session.simulation().roster[actor].tribe!=session.simulation().roster[session.lab.player()].tribe: continue
         person_picker.add_item(session.slice.name_of(actor))
         person_picker.set_item_metadata(person_picker.item_count-1,role)
         if role==session.selected: person_picker.select(person_picker.item_count-1)
@@ -217,15 +217,15 @@ func _choose(key: String,subject := "") -> void:
     refresh()
 
 func refresh() -> void:
-    var sim := session.lab.sim
+    var sim := session.simulation()
     var active := session.slice.active()
     var selection := session.slice.selection() if active else {}
     var rows := session.history()
     var line := {}
-    var selected_id: String=str(session.slice.state.live.npc) if active else session.lab.roles[session.selected]
+    var selected_id: String=str(session.slice.state.live.npc) if active else session.role_ids().get(session.selected,session.selected)
     for row: Dictionary in rows:
         if row.npc and row.speaker==selected_id: line=row
-    speaker.text = session.slice.name_of(str(session.slice.state.live.npc)) if active else session.slice.name_of(session.lab.roles[session.selected])
+    speaker.text = session.slice.name_of(str(session.slice.state.live.npc)) if active else session.slice.name_of(session.role_ids().get(session.selected,session.selected))
     if line.is_empty() and not active: speaker.text="AT CAMP"
     var latest := str(line.get("text","Choose who you would like to talk with. Earlier conversations stay in your history when you return."))
     if active:
@@ -325,14 +325,14 @@ func _later(ticks: int) -> void:
     if busy: return
     busy = true
     refresh()
-    session.lab.sim.gathering_state.positions[session.lab.player()]=CampGathering.STOCKPILE.duplicate()
+    session.simulation().gathering_state.positions[session.lab.player()]=CampGathering.STOCKPILE.duplicate()
     for i in range(0,ticks,16):
         session.later(mini(16,ticks-i))
-        if ticks<2880*7 and not session.lab.sim.conversation_view(session.lab.sim.player_id).get("invitation",{}).is_empty(): break
+        if ticks<2880*7 and not session.simulation().conversation_view(session.simulation().player_id).get("invitation",{}).is_empty(): break
         status.text = "Time passes at camp…"
         await get_tree().process_frame
     busy = false
-    status.text="Someone wants to talk." if not session.lab.sim.conversation_view(session.lab.sim.player_id).get("invitation",{}).is_empty() else "You’re back at camp. Choose who you’d like to visit."
+    status.text="Someone wants to talk." if not session.simulation().conversation_view(session.simulation().player_id).get("invitation",{}).is_empty() else "You’re back at camp. Choose who you’d like to visit."
     refresh()
 
 ## M3: kept scenes go to the generation-safe season store (user://, which
@@ -399,7 +399,7 @@ func _process(_delta: float) -> void:
     if _review:
         var selection := session.slice.selection() if session.slice.active() else {}
         var rect := scroll.get_global_rect()
-        var data := {"build_sha":ProjectSettings.get_setting("marooning_build/implementation_sha",""),"ruleset":10,"active":session.slice.active(),"demo":session.demo,"tick":session.lab.sim.tick,"busy":busy,"save_status":status.text,"page":page.kind,"selection":selection,"roles":session.lab.roles,"controls":_controls(root),"bounds":[rect.position.x/root.scale.x,rect.position.y/root.scale.y,rect.size.x/root.scale.x,rect.size.y/root.scale.y],"history":session.history(),"dialogue":{"text":current.text,"bounds":_css_rect(current),"scroll":current.get_v_scroll_bar().value,"maximum":current.get_v_scroll_bar().max_value-current.get_v_scroll_bar().page},"history_scroll":{"value":history.get_v_scroll_bar().value,"maximum":history.get_v_scroll_bar().max_value-history.get_v_scroll_bar().page},"gaps":session.slice.gaps,"save_namespace":ConversationSliceSave.SLOT,"season_store":ConversationSeasonStore.ROOT,"cloud":false,"layout_overflow":column.get_combined_minimum_size().y>column.size.y+.5,"menu":scene_picker.menu_info() if not scene_picker.menu_info().is_empty() else person_picker.menu_info(),"state_hash":JSON.stringify(ConversationLab.canonical({"engine":session.lab.sim.snapshot(),"slice":session.slice.to_dict()}),"",true).sha256_text()}
+        var data := {"build_sha":ProjectSettings.get_setting("marooning_build/implementation_sha",""),"ruleset":10,"active":session.slice.active(),"demo":session.demo,"tick":session.simulation().tick,"busy":busy,"save_status":status.text,"page":page.kind,"selection":selection,"roles":session.role_ids(),"controls":_controls(root),"bounds":[rect.position.x/root.scale.x,rect.position.y/root.scale.y,rect.size.x/root.scale.x,rect.size.y/root.scale.y],"history":session.history(),"dialogue":{"text":current.text,"bounds":_css_rect(current),"scroll":current.get_v_scroll_bar().value,"maximum":current.get_v_scroll_bar().max_value-current.get_v_scroll_bar().page},"history_scroll":{"value":history.get_v_scroll_bar().value,"maximum":history.get_v_scroll_bar().max_value-history.get_v_scroll_bar().page},"gaps":session.slice.gaps,"save_namespace":ConversationSliceSave.SLOT,"season_store":ConversationSeasonStore.ROOT,"cloud":false,"layout_overflow":column.get_combined_minimum_size().y>column.size.y+.5,"menu":scene_picker.menu_info() if not scene_picker.menu_info().is_empty() else person_picker.menu_info(),"state_hash":JSON.stringify(ConversationLab.canonical({"engine":session.simulation().snapshot(),"slice":session.slice.to_dict()}),"",true).sha256_text()}
         JavaScriptBridge.get_interface("window").conversationM2=JSON.stringify(data)
 
 func _css_rect(control: Control) -> Array:
