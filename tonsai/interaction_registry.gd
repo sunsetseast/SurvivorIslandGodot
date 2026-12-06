@@ -71,7 +71,7 @@ func nearby(owner: String, point: Vector3, radius := IDENTIFY_METERS, deliberate
 func describe(owner: String, id: String, deliberate := false) -> Dictionary:
     if not eligible(owner, id, deliberate): return {}
     var row: Dictionary = _entries[id]
-    var identified := int(row.get("policy", Policy.PUBLIC)) == Policy.PUBLIC or discovered(owner, id) or row.get("possessor", "") == owner
+    var identified: bool = int(row.get("policy", Policy.PUBLIC)) == Policy.PUBLIC or discovered(owner, id) or row.get("possessor", "") == owner
     return {"id": id, "name": row.get("name", "Object") if identified else "Unfamiliar object", "category": row.get("category", "object") if identified else "object", "position": row.position}
 
 func select(owner: String, id: String) -> bool:

@@ -405,3 +405,37 @@ func check_presence(id: String, body: CampHumanoidMotor, carry: String, action: 
     if action.operation in ["tool.place","tool.return"]:
         accessible=accessible and clear_rest("machete",action.position if action.operation=="tool.place" else CampGathering.STOCKPILE)
     camp.local_host.gathering_presence(id,coords(body.global_position),safe(body),accessible,landing_clear(action.target) if action.operation=="harvest" else true)
+
+## Informational eligibility query on a disposable ledger; authority executes again.
+func unavailable(operation: String, id: String) -> String:
+    if operation=="cancel": return ""
+    if camp.player.locked or is_instance_valid(camp.partner): return "Finish the current interaction"
+    var view := camp.session.view("tonsai")
+    var carry := held(view.controlled)
+    var held_target := id==carry and operation in ["place","unload","tool.place","tool.return"]
+    var accessible := safe(camp.player) if held_target else reachable(camp.player,id)
+    if operation=="tool.return": accessible=accessible and reachable(camp.player,"stockpile")
+    if not accessible: return "Move within physical reach on safe ground"
+    if operation in ["tool.place","tool.return"] and not clear_rest("machete",CampGathering.STOCKPILE if operation=="tool.return" else coords(camp.player.global_position)): return "Placement area blocked"
+    if operation=="harvest":
+        if not target(id).get("active",false): return "Depleted · regrows at dawn"
+        if target(id).get("type")!="coconut" and not projection.get("tools",{}).has(carry): return "Machete required"
+        if not landing_clear(id): return "Landing area blocked"
+    var row := target(id)
+    if operation in ["pickup","tool.pickup"] and not carry.is_empty(): return "Your hands are in use"
+    if operation in ["pickup","tool.pickup"] and (row.get("carrier","")!="" or row.get("state","") in ["carried","settling"]): return "Object is in use or still moving"
+    if operation=="insert":
+        if not projection.items.has(carry): return "Carry a loose item first"
+        var type: String = projection.items[carry].type
+        if not CampGathering.COST.has(type): return "This item does not fit in a basket"
+        if basket_load(id)+int(CampGathering.COST[type])>12: return "Basket capacity exceeded"
+        if row.get("carrier","")!="": return "Basket is being carried"
+    if operation=="unload" and row.get("contents",[]).is_empty(): return "Basket is empty"
+    if operation in ["unload","deposit"] and not reachable(camp.player,"stockpile"): return "Move to the communal stockpile"
+    for action: Dictionary in projection.get("actions",{}).values():
+        if action.target==id: return "Object is reserved by an active task"
+    var sim := camp.local_host._simulation
+    if camp.local_host.controlled_activity().get("stage")!="waiting": return "Finish the current activity"
+    var observation := {"location":"tonsai","target":id,"position":coords(camp.player.global_position),"accessible":true,"safe_land":true,"landing_clear":true}
+    if not CampGathering.begin(sim.gathering_state.duplicate(true),sim.roster,str(view.controlled),operation,id,observation,sim.tick,sim.water_state.reservations): return "Unavailable · occupied, full, empty or hands in use"
+    return ""

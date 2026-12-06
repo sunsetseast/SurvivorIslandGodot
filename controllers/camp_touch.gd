@@ -3,6 +3,11 @@ extends Control
 
 const TouchTrace := preload("res://controllers/touch_trace.gd")
 
+signal world_tapped(position: Vector2)
+var _look_start := Vector2.ZERO
+var _look_time := 0
+var _look_travel := 0.0
+
 var motor: CampThirdPerson
 var move_finger := -1
 var look_finger := -1
@@ -66,6 +71,8 @@ func _input(event: InputEvent) -> void:
             queue_redraw()
             get_viewport().set_input_as_handled()
         elif id == look_finger:
+            if not event.canceled and _look_travel < 8 and Time.get_ticks_msec()-_look_time < 350 and move_finger < 0:
+                world_tapped.emit(event.position)
             look_finger = -1
             if event.canceled:
                 motor.cancel_look()
@@ -89,6 +96,7 @@ func _input(event: InputEvent) -> void:
             queue_redraw()
             get_viewport().set_input_as_handled()
         elif id == look_finger:
+            _look_travel += displacement.length()
             motor.orbit(displacement, true)
             get_viewport().set_input_as_handled()
 
@@ -107,6 +115,9 @@ func _unhandled_input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
         elif event.position.x >= size.x * .47 and look_finger < 0:
             look_finger = id
+            _look_start = event.position
+            _look_time = Time.get_ticks_msec()
+            _look_travel = 0
             trace.touch("claim", id, event.position, "look")
             get_viewport().set_input_as_handled()
 

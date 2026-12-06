@@ -1139,6 +1139,20 @@ func _show_supplies() -> void:
     locations.camp.player.locked = true
     var view := session.view("tonsai")
     _menu(Screen.SUPPLIES, "Tribal Supplies", SurvivorOpeningHandoff.summary(view.supplies))
+    var interaction: IslandObjectInteraction = locations.camp.interaction
+    if interaction != null:
+        var heading := Label.new()
+        heading.text = "Physical locations · observed this visit; forgotten on reload"
+        _stack.add_child(heading)
+        for record: Dictionary in interaction.supply_locations():
+            var label := Label.new()
+            label.text = str(record.name)+" · "+str(record.status)
+            _stack.add_child(label)
+            if record.get("known",false):
+                var object_id: String = record.id
+                _button("locate_"+object_id,"Locate last seen",func() -> void:
+                    interaction.locate(object_id)
+                    _close_supplies())
     var back := _button("back", "Back to camp", _close_supplies)
     _stack.move_child(back, 1)
 
