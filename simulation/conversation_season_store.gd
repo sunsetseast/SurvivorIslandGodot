@@ -38,6 +38,10 @@ static func census(raw: String) -> Dictionary:
         var n := 0
         for owner: String in memory.get(lane, {}): n += memory[lane][owner].size()
         counts[lane] = n
+    if parser.data.has("physical_observations"):
+        var total:=0
+        for owner: String in parser.data.physical_observations.get("owners",{}):total+=parser.data.physical_observations.owners[owner].size()
+        counts["physical_locations"]=total
     return counts
 
 static func manifest(root := ROOT) -> Dictionary:

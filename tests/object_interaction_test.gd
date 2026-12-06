@@ -41,6 +41,13 @@ func run() -> void:
     camp.player.camera.look_at(point+Vector3.UP*.15)
     interaction._owner=player
     interaction._sync()
+    var center: Vector3=adapter.props[id].global_transform*interaction._bounds[id].get_center()
+    var screen:=camp.player.camera.unproject_position(center)
+    var picked: Array=[]
+    for attempt in 8:
+        interaction.select_at(screen)
+        picked.append(interaction.registry.selected)
+    check(id in picked,"physical bounds ray can select exact clustered tool")
     var before:=JSON.stringify(sim.gathering_state)
     check(interaction.registry.select(player,id),"specific tool selected")
     interaction._inspect()
@@ -55,6 +62,19 @@ func run() -> void:
     check(sim.gathering_state.actions.get(player,{}).get("target")==id,"dispatch uses selected tool")
     check(sim.gathering_state.harvesting.tools[other].owner=="","other nearby tool untouched")
     adapter.perform({"operation":"cancel","target":""})
+    var blocker:=StaticBody3D.new()
+    blocker.collision_layer=4
+    var shape:=CollisionShape3D.new()
+    var box:=BoxShape3D.new()
+    box.size=Vector3(2,2,2)
+    shape.shape=box
+    blocker.add_child(shape)
+    camp.add_child(blocker)
+    blocker.global_position=camp.player.global_position+Vector3.UP*.8
+    await frames(2)
+    check(not interaction.visible_object(id),"physical occluder blocks observation and picking")
+    blocker.free()
+    await frames(2)
     camp.player.position+=Vector3(5,0,0)
     await frames()
     check(not adapter.unavailable("tool.pickup",id).is_empty(),"identification does not extend reach")
@@ -88,6 +108,26 @@ func run() -> void:
         interaction._process(.3)
         print("LAYOUT ",size," ",interaction.panel.position," ",interaction.panel.size," safe ",camp.hud.touch.safe)
         check(interaction.panel.position.x>=0 and interaction.panel.position.x+interaction.panel.size.x<=size.x,"inspection fits landscape "+str(size))
+    # Real adapter path: identical searchable fixtures regardless of occupancy.
+    for hiding: String in ["empty-hollow","occupied-hollow","concealed-bundle"]:
+        var node:=Node3D.new()
+        var visual:=MeshInstance3D.new()
+        visual.mesh=BoxMesh.new()
+        node.add_child(visual)
+        camp.add_child(node)
+        node.global_position=camp.player.global_position+Vector3(0,0,1)
+        var metadata: Dictionary={"name":"Tree hollow","category":"hiding","actions":[{"operation":"search","target":hiding,"label":"Search hollow"}],"guard":func(_owner: String,_id: String,_op: String)->String:return ""}
+        if hiding=="concealed-bundle":
+            metadata={"name":"Test bundle","category":"secret","policy":IslandInteractionRegistry.Policy.CONCEALED}
+            node.hide()
+        interaction.register_physical(hiding,node,metadata)
+    interaction._process(.3)
+    check(not interaction.registry.nearby(player,camp.player.global_position,8,true).has("concealed-bundle"),"scene secret absent from physical pick candidates")
+    check(not interaction._visible.has("concealed-bundle") and interaction._focus!="concealed-bundle","scene secret absent from labels/highlight/focus")
+    check(not interaction.locate("concealed-bundle"),"scene secret locator denied")
+    check(interaction.options("empty-hollow")[0].label==interaction.options("occupied-hollow")[0].label,"scene paired search prompts identical")
+    check(interaction.registry.describe(player,"empty-hollow").name==interaction.registry.describe(player,"occupied-hollow").name,"scene paired identification identical")
+    check(interaction.supply_locations().all(func(row: Dictionary)->bool:return row.id!="concealed-bundle"),"scene supply projection excludes secrets")
     interaction.registry.unregister(id)
     check(interaction.registry.selected=="","removed target invalidates selection")
     var decoded:=SaveCodec.decode(SaveCodec.encode(sim.snapshot(),1,100))

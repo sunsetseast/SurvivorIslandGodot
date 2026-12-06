@@ -334,3 +334,15 @@ The private conversation crash was a presentation resource invalidation loop: th
 The private-cast request UI failures were uncontrolled fixture state: interrupting a camp activity and teleporting a requester left its gathering route active, correctly making it unavailable. The fixture cancels only an empty-handed route before positioning its idle requester, asserting the natural busy-worker exclusion first. Existing request-answer, duplicate/stale answer, approach, memory, close and clock assertions remain intact. No authoritative gameplay rules or timeouts changed.
 
 A separate branded HUD boundary failure is addressed by wrapping full action labels within the existing compact regions; the title regression now checks height as well as width. Targeted private conversation and remaining application/opening/save/selection/title/credential checks pass. Final full build, CI and exported/hosted acceptance will be recorded after execution. Physical iPhone acceptance remains outstanding; prior v9 performance and six-generation storage limitations are not waived.
+
+## Phase 5B.4 interaction (draft, 2026-12-06)
+
+Isolated from exact M5 `d37febe3d09b7c78c3e5b9683d867a467242474e`.
+Recoverable registry/action/location checkpoints and current evidence are recorded
+in [phase checkpoint](docs/phase5b4/CHECKPOINT.md). Pinned Godot 4.7.2 focused
+checks: registry 23, loaded camp 27, experimental observation save extension 14;
+zero failures. Includes paired hiding-place policy/adapter fixtures, exact-target
+commands, physical occlusion/reach, gesture ownership, both landscape logical
+sizes, migration, exact continuation and explicit corrupted-generation recovery.
+Existing gathering physical/HUD suite also passed. Broad suites and final CI are
+pending; this entry does not claim private publication or iPhone acceptance.

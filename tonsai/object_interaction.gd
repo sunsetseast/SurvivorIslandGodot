@@ -5,6 +5,7 @@ var camp: TonsaiCamp
 var registry := IslandInteractionRegistry.new()
 var _nodes: Dictionary = {}
 var _managed: Dictionary = {}
+var _restored := false
 var _bounds: Dictionary = {}
 var _visible: Array[String] = []
 var _labels: Array[Label] = []
@@ -22,9 +23,24 @@ var details: Label
 var actions: VBoxContainer
 var assist: Button
 var locator: Button
+var _ring: MeshInstance3D
 
 func _ready() -> void:
     process_priority = 4
+    _ring=MeshInstance3D.new()
+    var mesh:=TorusMesh.new()
+    mesh.inner_radius=.25
+    mesh.outer_radius=.27
+    mesh.rings=24
+    mesh.ring_segments=4
+    _ring.mesh=mesh
+    var material:=StandardMaterial3D.new()
+    material.albedo_color=Color("c9b98b")
+    material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    _ring.material_override=material
+    _ring.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    camp.add_child(_ring)
+    _ring.hide()
     camp.hud.touch.world_tapped.connect(select_at)
     panel = PanelContainer.new()
     panel.theme = camp.hud.theme
@@ -71,6 +87,11 @@ func _process(delta: float) -> void:
     for id: String in candidates.slice(0,8):
         if not visible_object(id): continue
         registry.observe(_owner,id,camp.local_host.current_tick(),true)
+        if camp.local_host.island_slice!=null and registry._entries[id].category in ["tools","baskets","facility"]:
+            var observations: Dictionary=camp.local_host.island_object_observations.owners
+            if not observations.has(_owner):observations[_owner]={}
+            var record:=registry.locate(_owner,id)
+            observations[_owner][id]={"position":TonsaiGathering.coords(record.position),"tick":record.tick,"carrier":record.carrier,"availability":record.availability}
         _visible.append(id)
         var point := camera.unproject_position(anchor(id))
         var distance := point.distance_to(camp.get_viewport().get_visible_rect().size*.5)
@@ -78,20 +99,34 @@ func _process(delta: float) -> void:
     if not registry.selected.is_empty() and (not registry.eligible(_owner,registry.selected,true) or camp.player.global_position.distance_to(registry._entries[registry.selected].position)>8 or not visible_object(registry.selected)):
         camp.gathering.release_press()
         registry.selected=""
+    if not registry.selected.is_empty() and not _visible.has(registry.selected):_visible.push_front(registry.selected)
+    var highlighted := registry.selected if registry.selected in _visible else _focus
+    _ring.visible=not blocked() and not highlighted.is_empty()
+    if _ring.visible:_ring.global_position=registry._entries[highlighted].position+Vector3.UP*.025
     var safe := camp.hud.touch.safe.grow(-12)
+    var label_rects: Array[Rect2] = []
     for i in _labels.size():
         var label := _labels[i]
         label.visible = i < _visible.size() and not blocked()
         if not label.visible: continue
         var id: String = _visible[i]
-        label.text = ("◇ " if id == registry.selected or id == _focus else "") + str(registry.describe(_owner,id).name)
+        label.text = ("◇ " if id == registry.selected or id == _focus else "") + str(registry.describe(_owner,id,true).name)
         var p := camera.unproject_position(anchor(id))
         label.position = Vector2(clampf(p.x-label.size.x*.5,safe.position.x,safe.end.x-label.size.x),clampf(p.y-24,safe.position.y,safe.end.y-24))
+        var rect := Rect2(label.position,label.size)
+        for occupied: Rect2 in label_rects:
+            if rect.intersects(occupied.grow(3)):
+                rect.position.y=occupied.end.y+4
+        label.visible=safe.encloses(rect)
+        if label.visible:
+            label.position=rect.position
+            label_rects.append(rect)
     assist.visible = not blocked() and not _focus.is_empty() and registry.selected.is_empty()
     assist.position = Vector2(safe.end.x-170,safe.end.y-172)
-    panel.get_child(0).custom_minimum_size = Vector2(0,minf(211,safe.size.y-164))
-    panel.size = Vector2(270,minf(235,safe.size.y-140))
-    panel.position = Vector2(safe.end.x-panel.size.x,safe.position.y+64)
+    var panel_height := minf(210,safe.size.y-206)
+    panel.get_child(0).custom_minimum_size = Vector2(0,maxf(80,panel_height-24))
+    panel.size = Vector2(270,panel_height)
+    panel.position = Vector2(safe.end.x-panel.size.x,safe.position.y+122)
     panel.visible = not blocked() and not registry.selected.is_empty()
     if panel.visible: _inspect()
     locator.visible = not blocked() and not _locator.is_empty() and Time.get_ticks_msec()<_locator_until
@@ -118,12 +153,9 @@ func _sync() -> void:
             var node: Node3D = gathering.props[id]
             var type := "basket" if field=="baskets" else "machete" if field=="tools" else str(row.type)
             var possessor := str(row.get("carrier",row.get("owner","")))
-            var reserved := false
-            for action: Dictionary in gathering.projection.get("actions",{}).values():
-                if action.target==id: reserved=true
             var name: String = {"bamboo":"Bamboo", "wood":"Deadwood", "coconut":"Coconut", "palm_frond":"Palm frond", "basket":"Basket", "machete":"Machete"}.get(type,type)
             if field=="sources": name={"bamboo":"Mature bamboo","wood":"Deadwood source","coconut":"Palm","palm_frond":"Frond source"}[type]
-            registry.register(id,{"position":node.global_position,"name":name,"category":field,"possessor":possessor,"availability":"Carried by player" if possessor==_owner else "Observed in use" if not possessor.is_empty() or reserved else "Observed available"})
+            registry.register(id,{"position":node.global_position,"name":name,"category":field,"possessor":possessor,"availability":"Carried by player" if possessor==_owner else "Observed in use" if not possessor.is_empty() else "Observed available"})
             if not _nodes.has(id) or _nodes[id]!=node:
                 _nodes[id]=node
                 _bounds[id]=GatheringVisual.mesh_bounds(node,Transform3D.IDENTITY)
@@ -138,6 +170,17 @@ func _sync() -> void:
     for id: String in _managed:
         if not alive.has(id): registry.unregister(id);_nodes.erase(id);_bounds.erase(id)
     _managed=alive
+    if not _restored:
+        _restored=true
+        if camp.local_host.island_slice!=null:
+            for owner: String in camp.local_host.island_object_observations.owners:
+                registry._observations[owner]={}
+                for id: String in camp.local_host.island_object_observations.owners[owner]:
+                    if not registry.eligible(owner,id):continue
+                    var row: Dictionary=camp.local_host.island_object_observations.owners[owner][id].duplicate(true)
+                    row.id=id;row.name=registry.describe(owner,id).name
+                    row.position=Vector3(float(row.position[0]),float(row.position[1]),float(row.position[2]))
+                    registry._observations[owner][id]=row
 
 func anchor(id: String) -> Vector3:
     var point: Vector3 = registry._entries[id].position
@@ -200,6 +243,10 @@ func _inspect() -> void:
     if row.is_empty(): return
     var descriptors := options(id)
     var text := str(row.name)+"\n"+str(registry._entries[id].get("availability","Observed available"))
+    var seen:=registry.locate(_owner,id)
+    if not seen.is_empty() and not str(seen.get("carrier","")).is_empty():
+        var cast: Dictionary=camp.session.view("tonsai").cast
+        text+="\nLast observed with "+str(cast.get(seen.carrier,{}).get("name","a contestant"))
     var basket: Dictionary = camp.gathering.projection.get("baskets",{}).get(id,{})
     if not basket.is_empty():
         text += "\nCapacity %d/12 · %d items" % [camp.gathering.basket_load(id),basket.contents.size()]
@@ -255,7 +302,12 @@ func options(id: String) -> Array[Dictionary]:
             result.append({"operation":"camp.stop","target":id,"label":"Stop activity","reason":reason})
         else:
             result.append({"operation":"camp.start","target":id,"mode":"personal","label":"Fill my canteen" if id=="spring" else "Rest","reason":reason})
-            if id=="spring":result.append({"operation":"camp.start","target":id,"mode":"tribal","label":"Collect water for tribe","reason":reason})
+            if id=="spring":
+                var sim:=camp.local_host._simulation
+                if not PersonalWater.needed(sim.water_state,sim.roster,_owner,"personal") and result[0].reason.is_empty():result[0].reason="Your canteen is full"
+                var tribal_reason:=reason
+                if tribal_reason.is_empty() and not PersonalWater.needed(sim.water_state,sim.roster,_owner,"tribal"):tribal_reason="Tribal canteens are full"
+                result.append({"operation":"camp.start","target":id,"mode":"tribal","label":"Collect water for tribe","reason":tribal_reason})
         return result
     var operations: Array = []
     if projection.get("actions",{}).has(_owner): operations.append(["cancel","","Cancel activity"])

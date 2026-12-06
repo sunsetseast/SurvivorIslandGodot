@@ -26,3 +26,18 @@ Checkpoint 3 remains in progress. Known-supply assistance is currently only a
 scene-session last-observation cache, not durable strategic knowledge. Private
 staging/hosting bindings are absent from this fresh workspace; owner asked for
 the established access reference. No private publication yet.
+
+
+Checkpoint 3 implementation supersedes the session-only locator limitation above:
+M5 now saves a validated optional physical-observation extension in its existing
+experimental envelope. Old envelopes migrate to empty observations; v8/v9 engine
+saves remain unchanged. Focused extension checks: 14 pass, including exact restore,
+unknown secret rejection, forged/invalid records, corruption and explicit recovery.
+Loaded camp checks expanded to 27 passing assertions including physical bounds
+picking, occlusion and paired hiding-place adapter projections. Registry: 23 pass.
+See FRAMEWORK.md for registration, authority, secret policy and legacy adaptation.
+
+Publication is still blocked by missing private staging/hosting access in this
+fresh environment. Broad regressions, final-candidate CI and clean paired rendered
+performance evidence remain in progress. Preliminary rendering was contaminated
+by simultaneous regression processes and is not a performance comparison.

@@ -17,8 +17,9 @@ static func enabled(build: bool, web: bool, flag: String) -> bool:
 func root_for(slot: int) -> String:
     return ROOT+"/"+store.storage_prefix.sha256_text().left(24)+"/slot-"+str(slot)
 
-static func encode(sim: SeasonSimulation, slice: ConversationSlice, poses: Dictionary = {}) -> String:
+static func encode(sim: SeasonSimulation, slice: ConversationSlice, poses: Dictionary = {}, observations: Dictionary = {}) -> String:
     var payload := {"format":"survivor-island-v10","version":1,"ruleset":10,"engine":SaveCodec.encode(sim.snapshot(),maxi(1,sim.revision),maxi(1,int(Time.get_unix_time_from_system()))),"slice":slice.to_dict(),"command_receipts":sim._receipts.duplicate(true),"live":sim._live.duplicate(true),"origins":sim._talk_origin.duplicate(true),"anchors":sim._talk_anchor.duplicate(true),"poses":poses.duplicate(true)}
+    if not observations.is_empty(): payload["physical_observations"]=observations.duplicate(true)
     var text := JSON.stringify(payload,"",true)
     return JSON.stringify({"payload":text,"sha256":text.sha256_text()})
 
@@ -33,6 +34,7 @@ func decode(raw: String) -> Dictionary:
     if data.get("format")!="survivor-island-v10" or data.get("ruleset")!=10 or data.get("version")!=1:return {"ok":false,"reason":"wrong_format"}
     var engine:=SaveCodec.decode(str(data.get("engine","")),catalog)
     if engine.get("status")!="valid" or int(engine.state.ruleset_version)!=9:return {"ok":false,"reason":"engine"}
+    if data.has("physical_observations") and not PhysicalObjectObservations.valid(data.physical_observations,engine.state):return {"ok":false,"reason":"physical_observations"}
     var state: Variant=data.get("slice")
     if state is not Dictionary or state.get("ruleset")!=10 or state.get("format")!=1 or state.get("memory") is not Dictionary or state.get("archive") is not Array or state.get("live") is not Dictionary or state.get("receipts") is not Dictionary:return {"ok":false,"reason":"conversation"}
     for lane: String in ["ledger","ring"]:
@@ -63,6 +65,7 @@ func restore(raw: String) -> Dictionary:
     var host:=LocalGameSession.new(sim,sim.player_id)
     host.enable_island_conversations(data.slice)
     host.island_poses=data.poses
+    host.island_object_observations=data.get("physical_observations",{"version":1,"owners":{}}).duplicate(true)
     sim._receipts=data.get("command_receipts",{}).duplicate(true)
     sim._live=data.live.duplicate(true)
     sim._talk_origin=data.origins.duplicate(true)
@@ -97,7 +100,7 @@ func write(slot: int, state: Dictionary, expected_revision: int) -> Dictionary:
         if previous.status!="empty":return {"status":"session_required"}
         sim=SeasonSimulation.restore(state,false,9,catalog)
         slice=ConversationSlice.new(sim)
-    var raw:=encode(sim,slice,poses)
+    var raw:=encode(sim,slice,poses,live_session.island_object_observations if live_session!=null else {})
     if sim!= (live_session._simulation if live_session!=null else null):
         sim.slice_command=Callable();sim.slice_view=Callable();sim.slice_objectives=Callable();slice.sim=null
     var checked:=decode(raw)
@@ -133,7 +136,7 @@ func import_archive(text: String, slot: int, principal: String) -> Dictionary:
     host._simulation.player_id=principal
     host._simulation.roster[controlled].owner=principal
     host._principal=principal
-    var raw:=encode(host._simulation,host.island_slice,host.island_poses)
+    var raw:=encode(host._simulation,host.island_slice,host.island_poses,host.island_object_observations)
     host.close_island_conversations()
     var checked:=decode(raw)
     if not checked.ok:return checked

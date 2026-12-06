@@ -1142,7 +1142,7 @@ func _show_supplies() -> void:
     var interaction: IslandObjectInteraction = locations.camp.interaction
     if interaction != null:
         var heading := Label.new()
-        heading.text = "Physical locations · observed this visit; forgotten on reload"
+        heading.text = "Physical locations · observations, not live tracking"
         _stack.add_child(heading)
         for record: Dictionary in interaction.supply_locations():
             var label := Label.new()
@@ -1214,7 +1214,7 @@ func _load_island(index: int, generation := 0) -> void:
     # Explicit recovery does not silently rewrite the manifest; the next save
     # will activate a new generation only after full validation.
     if generation>0:
-        var raw:=ConversationIslandSave.encode(loaded.session._simulation,loaded.session.island_slice,loaded.session.island_poses)
+        var raw:=ConversationIslandSave.encode(loaded.session._simulation,loaded.session.island_slice,loaded.session.island_poses,loaded.session.island_object_observations)
         var written:=ConversationSeasonStore.write(raw,provider.root_for(index),generation)
         if not written.ok or not await _flush_island():
             _island_restore=null
