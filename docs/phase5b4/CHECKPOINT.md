@@ -33,7 +33,7 @@ M5 now saves a validated optional physical-observation extension in its existing
 experimental envelope. Old envelopes migrate to empty observations; v8/v9 engine
 saves remain unchanged. Focused extension checks: 14 pass, including exact restore,
 unknown secret rejection, forged/invalid records, corruption and explicit recovery.
-Loaded camp checks expanded to 29 passing assertions including physical bounds
+Loaded camp checks expanded to 31 passing assertions including physical bounds
 picking, occlusion and paired hiding-place adapter projections. Registry: 23 pass.
 See FRAMEWORK.md for registration, authority, secret policy and legacy adaptation.
 
@@ -45,3 +45,7 @@ by simultaneous regression processes and is not a performance comparison.
 Final interaction follow-up keeps selection separate from the explicit Inspect
 step, and reports contact progress without replacing a held harvest button.
 Unclaimed upper-left world taps are supported without borrowing joystick input.
+
+Browser scaling follow-up uses a CSS-sized interaction surface, while physical
+picking stays in viewport coordinates. Added stretched-canvas/safe-area checks;
+31 loaded-camp assertions pass. Native captures do not substitute for Web checks.

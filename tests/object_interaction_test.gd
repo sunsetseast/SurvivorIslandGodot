@@ -116,6 +116,11 @@ func run() -> void:
         interaction._process(.3)
         print("LAYOUT ",size," ",interaction.panel.position," ",interaction.panel.size," safe ",camp.hud.touch.safe)
         check(interaction.panel.position.x>=0 and interaction.panel.position.x+interaction.panel.size.x<=size.x,"inspection fits landscape "+str(size))
+    root.content_scale_size=Vector2i(1280,720)
+    await frames(2)
+    var css_safe:=interaction.layout_surface(Vector2(812,375))
+    check(interaction._ui.size==Vector2(812,375) and interaction._ui.scale.x>1,"CSS-size controls scale independently of stretched Godot canvas")
+    check(css_safe.end.x<=812 and css_safe.end.y<=375,"CSS safe area conversion")
     # Real adapter path: identical searchable fixtures regardless of occupancy.
     for hiding: String in ["empty-hollow","occupied-hollow","concealed-bundle"]:
         var node:=Node3D.new()

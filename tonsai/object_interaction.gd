@@ -19,6 +19,7 @@ var _locator_until := 0
 var queries := 0
 var processing_usec := 0
 var samples := 0
+var _ui: Control
 var panel: PanelContainer
 var details: Label
 var actions: VBoxContainer
@@ -42,10 +43,14 @@ func _ready() -> void:
     _ring.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     camp.add_child(_ring)
     _ring.hide()
+    _ui=Control.new()
+    _ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    _ui.theme=camp.hud.theme
+    camp.hud.add_child(_ui)
     camp.hud.touch.world_tapped.connect(select_at)
     panel = PanelContainer.new()
     panel.theme = camp.hud.theme
-    camp.hud.add_child(panel)
+    _ui.add_child(panel)
     var scroll := ScrollContainer.new()
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     panel.add_child(scroll)
@@ -58,13 +63,13 @@ func _ready() -> void:
     panel.hide()
     assist = camp.hud._button("Inspect focus", func() -> void:
         if not _focus.is_empty(): _select(_focus))
-    camp.hud.add_child(assist)
+    _ui.add_child(assist)
     locator = camp.hud._button("Dismiss guidance", func() -> void: _locator.clear())
-    camp.hud.add_child(locator)
+    _ui.add_child(locator)
     locator.hide()
     for i in IslandInteractionRegistry.LABEL_CAP:
         var label := camp.hud._label("", 14)
-        camp.hud.add_child(label)
+        _ui.add_child(label)
         label.hide()
         _labels.append(label)
 
@@ -82,6 +87,11 @@ func _process(delta: float) -> void:
     _focus = ""
     var focus_distance := 85.0
     var camera := camp.player.camera
+    var css:=camp.get_viewport().get_visible_rect().size
+    if OS.has_feature("web"):
+        var window:=JavaScriptBridge.get_interface("window")
+        css=Vector2(float(window.innerWidth),float(window.innerHeight))
+    var safe:=layout_surface(css)
     # At most eight nearby candidates get visibility checks per poll (up to 64 rays/s), independent
     # of total island population. Four labels are reused, never allocated here.
     var candidates := registry.nearby(_owner,camp.player.global_position)
@@ -94,8 +104,8 @@ func _process(delta: float) -> void:
             var record:=registry.locate(_owner,id)
             observations[_owner][id]={"position":TonsaiGathering.coords(record.position),"tick":record.tick,"carrier":record.carrier,"availability":record.availability}
         _visible.append(id)
-        var point := camera.unproject_position(anchor(id))
-        var distance := point.distance_to(camp.get_viewport().get_visible_rect().size*.5)
+        var point := camera.unproject_position(anchor(id))/_ui.scale
+        var distance := point.distance_to(css*.5)
         if distance < focus_distance: _focus=id;focus_distance=distance
     if not registry.selected.is_empty() and (not registry.eligible(_owner,registry.selected,true) or camp.player.global_position.distance_to(registry._entries[registry.selected].position)>8 or not visible_object(registry.selected)):
         camp.gathering.release_press()
@@ -104,7 +114,6 @@ func _process(delta: float) -> void:
     var highlighted := registry.selected if registry.selected in _visible else _focus
     _ring.visible=not blocked() and not highlighted.is_empty()
     if _ring.visible:_ring.global_position=registry._entries[highlighted].position+Vector3.UP*.025
-    var safe := camp.hud.touch.safe.grow(-12)
     var label_rects: Array[Rect2] = []
     for i in _labels.size():
         var label := _labels[i]
@@ -112,7 +121,7 @@ func _process(delta: float) -> void:
         if not label.visible: continue
         var id: String = _visible[i]
         label.text = ("◇ " if id == registry.selected or id == _focus else "") + str(registry.describe(_owner,id,true).name)
-        var p := camera.unproject_position(anchor(id))
+        var p := camera.unproject_position(anchor(id))/_ui.scale
         label.position = Vector2(clampf(p.x-label.size.x*.5,safe.position.x,safe.end.x-label.size.x),clampf(p.y-24,safe.position.y,safe.end.y-24))
         var rect := Rect2(label.position,label.size)
         for occupied: Rect2 in label_rects:
@@ -395,3 +404,11 @@ func register_physical(id: String, node: Node3D, metadata: Dictionary) -> void:
     registry.register(id,row)
     _nodes[id]=node
     _bounds[id]=GatheringVisual.mesh_bounds(node,node.transform.affine_inverse())
+
+## CSS-size controls stay readable when Godot's stretched canvas is larger than
+## the browser. World picking continues to use viewport coordinates.
+func layout_surface(css: Vector2) -> Rect2:
+    _ui.scale=camp.get_viewport().get_visible_rect().size/css
+    _ui.size=css
+    var safe:=camp.hud.touch.safe
+    return Rect2(safe.position/_ui.scale,safe.size/_ui.scale).grow(-12)
