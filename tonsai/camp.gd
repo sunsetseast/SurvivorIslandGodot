@@ -30,6 +30,7 @@ var destinations: Dictionary[StringName, Vector3] = {}
 var island_panel: IslandConversationPanel
 var partner: TonsaiNpc
 var hud: TonsaiCampHud
+var interaction: IslandObjectInteraction
 var gathering: TonsaiGathering
 var loaded := false
 var economical := false
@@ -107,6 +108,9 @@ func _ready() -> void:
         gathering = TonsaiGathering.new()
         gathering.camp = self
         add_child(gathering)
+        interaction = IslandObjectInteraction.new()
+        interaction.camp = self
+        add_child(interaction)
     loaded = true
     if local_host != null:
         local_host.bind_social_observer(_social_witness)

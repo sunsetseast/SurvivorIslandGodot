@@ -1139,6 +1139,20 @@ func _show_supplies() -> void:
     locations.camp.player.locked = true
     var view := session.view("tonsai")
     _menu(Screen.SUPPLIES, "Tribal Supplies", SurvivorOpeningHandoff.summary(view.supplies))
+    var interaction: IslandObjectInteraction = locations.camp.interaction
+    if interaction != null:
+        var heading := Label.new()
+        heading.text = "Physical locations · observations, not live tracking"
+        _stack.add_child(heading)
+        for record: Dictionary in interaction.supply_locations():
+            var label := Label.new()
+            label.text = str(record.name)+" · "+str(record.status)
+            _stack.add_child(label)
+            if record.get("known",false):
+                var object_id: String = record.id
+                _button("locate_"+object_id,"Locate last seen",func() -> void:
+                    interaction.locate(object_id)
+                    _close_supplies())
     var back := _button("back", "Back to camp", _close_supplies)
     _stack.move_child(back, 1)
 
@@ -1200,7 +1214,7 @@ func _load_island(index: int, generation := 0) -> void:
     # Explicit recovery does not silently rewrite the manifest; the next save
     # will activate a new generation only after full validation.
     if generation>0:
-        var raw:=ConversationIslandSave.encode(loaded.session._simulation,loaded.session.island_slice,loaded.session.island_poses)
+        var raw:=ConversationIslandSave.encode(loaded.session._simulation,loaded.session.island_slice,loaded.session.island_poses,loaded.session.island_object_observations)
         var written:=ConversationSeasonStore.write(raw,provider.root_for(index),generation)
         if not written.ok or not await _flush_island():
             _island_restore=null

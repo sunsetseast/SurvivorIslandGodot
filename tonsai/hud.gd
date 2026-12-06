@@ -218,8 +218,10 @@ func refresh() -> void:
     gather_button.visible = not context.is_empty() and not dialog.visible and not docked
     gather_button.text = str(context.get("label", ""))
     gather_button.disabled = context.get("operation","")==""
+    if camp.interaction != null and not camp.interaction.registry.selected.is_empty(): gather_button.hide()
     place_button.visible = not context.is_empty() and (context.get("operation") in ["insert", "deposit", "unload"] or camp.gathering.projection.get("tools",{}).has(camp.gathering.held(view.controlled))) and not dialog.visible and not docked and not camp.gathering.held(view.controlled).is_empty()
 
+    if camp.interaction != null and not camp.interaction.registry.selected.is_empty(): place_button.hide()
     condition_button.visible = living and not dialog.visible
     rest_button.visible = living and not dialog.visible and not docked and camp.player.position.distance_to(camp.destinations[&"shelter"]) <= SeasonSimulation.REACH
     drink_button.visible = living and not dialog.visible and not docked and camp.player.position.distance_to(camp.destinations[&"spring"]) <= SeasonSimulation.REACH
