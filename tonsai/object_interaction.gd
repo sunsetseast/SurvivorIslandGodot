@@ -159,9 +159,7 @@ func _sync() -> void:
             registry.register(id,{"position":node.global_position,"name":name,"category":field,"possessor":possessor,"availability":"Carried by player" if possessor==_owner else "Observed in use" if not possessor.is_empty() else "Observed available"})
             if not _nodes.has(id) or _nodes[id]!=node:
                 _nodes[id]=node
-                _bounds[id]=GatheringVisual.mesh_bounds(node,Transform3D.IDENTITY)
-                # mesh_bounds includes node.transform; convert once back to local.
-                _bounds[id]=node.transform.affine_inverse()*_bounds[id]
+                _bounds[id]=GatheringVisual.mesh_bounds(node,node.transform.affine_inverse())
             alive[id]=true
     for id: String in ["stockpile","spring","shelter","fire"]:
         var point: Vector3 = gathering.ground(CampGathering.STOCKPILE) if id=="stockpile" else camp.destinations[StringName(id)]
@@ -185,10 +183,10 @@ func _sync() -> void:
 
 func anchor(id: String) -> Vector3:
     var point: Vector3 = registry._entries[id].position
-    return point+Vector3.UP*.45
+    return registry._entries[id].get("anchor",point+Vector3.UP*.45)
 
 func visible_object(id: String) -> bool:
-    if not registry.eligible(_owner,id,true): return false
+    if not registry.eligible(_owner,id,true) or (_nodes.has(id) and not is_instance_valid(_nodes[id])): return false
     var camera := camp.player.camera
     var point := anchor(id)
     if camera.is_position_behind(point) or not camp.get_viewport().get_visible_rect().has_point(camera.unproject_position(point)): return false
@@ -208,6 +206,7 @@ func select_at(screen: Vector2) -> void:
     var direction := camera.project_ray_normal(screen)
     var hits: Array[Dictionary] = []
     for id: String in registry.nearby(_owner,camp.player.global_position,8,true):
+        if _nodes.has(id) and not is_instance_valid(_nodes[id]):continue
         var transform := Transform3D(Basis.IDENTITY,registry._entries[id].position)
         if _nodes.has(id): transform=_nodes[id].global_transform
         var inverse := transform.affine_inverse()
@@ -391,6 +390,8 @@ func supply_locations() -> Array[Dictionary]:
 func register_physical(id: String, node: Node3D, metadata: Dictionary) -> void:
     var row := metadata.duplicate()
     row.position=node.global_position
+    row.visual=node
+    row.anchor=node.to_global(row.get("anchor_offset",Vector3.UP*.45))
     registry.register(id,row)
     _nodes[id]=node
-    _bounds[id]=node.transform.affine_inverse()*GatheringVisual.mesh_bounds(node,Transform3D.IDENTITY)
+    _bounds[id]=GatheringVisual.mesh_bounds(node,node.transform.affine_inverse())
