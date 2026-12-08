@@ -13,7 +13,7 @@ Status tags used in every document: **verified** (existing implementation, cited
 | Godot social and conversation baseline (read-only) | `phase5e1-m5` @ `d37febe3d09b7c78c3e5b9683d867a467242474e` (not merged; experimental pathway) |
 | Related, untouched | M4 `phase5e1-m4` @ `632fd8c` (PR #32); PR #33 (M5); PR #35 (5B.4); art registry PR #34 |
 | Legacy reference (read-only) | `sunsetseast/SurvivorIsland2025` @ `cf894e578d77fce1e588d793dfc8d14f61ec7628` |
-| Private catalog | Not available to this work; every staged catalog is a uniform technical fixture. No private contestant data appears in this package. |
+| Private catalog | Not available to this work; every staged catalog is a uniform technical fixture. Aggregate-only figures are authorized through the established private-asset workflow and have not yet been received. No private contestant data appears in this package. |
 
 ## Files
 
@@ -47,28 +47,40 @@ Section references: `A§n` = AUDIT.md section n; `S§x` = STYLE_AND_SCENARIOS.md
 - **One additive v10 slice key, `strategy`:** per-owner agreements, vote intentions, plans, delegated tasks. v8, v9 and the snapshot are untouched.
 - **Intentions, never ballots.** A vote-context provider is empty in Play Mode; a Lab-only fixture and season driver supply votes for validation until challenge and Tribal authority exist.
 - **Privacy:** truth modes (sincere, withheld, vague, cover, false), evidence-gated lie detection, knowledge-gated breach consequences, an allowlist number-free Play payload separated from the Lab payload.
-- **Lab:** differentiated synthetic fixtures, paired counterfactuals, scenario catalog S1–S37, a natural-season batch, reason traces.
+- **Lab:** differentiated synthetic fixtures, paired counterfactuals, scenario catalog S1–S50, a natural-season batch, reason traces, controlled comparisons.
+- **Owner-directed features:** alliances form in Play Mode from arrival with hypothetical vote talk (D-OWN4); group conversations with 2–3 NPCs on the existing exchange (D-OWN2); a limited strategic time window with no conversation counter (D-OWN5); mistakes without quotas, classified and measured as diagnostics (D-OWN6); a lightweight "What I Know" journal on existing memory (D-OWN7); "Make a Move" stays primary (D-OWN8); no forced balance (D-OWN9).
 
 ## Major decisions
 
 *Status: proposed.*
-See [DECISIONS.md](DECISIONS.md). Highlights: single style layer neutral at all-5 ratings (D-F1); additive `strategy` store (D-F2); provider-based vote context with Lab-only fixture (D-F3); lie frequency driven by honesty, detection resistance by deception (D-F5); player-owned agreement rows use a separate schema (D-F20); prerequisite fixes before any 5G code (D-F13).
+See [DECISIONS.md](DECISIONS.md). Highlights: single style layer neutral at all-5 ratings (D-F1); additive `strategy` store (D-F2); provider-based vote context with Lab-only fixture (D-F3); lie frequency driven by honesty, detection resistance by deception (D-F5); player-owned agreement rows use a separate schema (D-F20); prerequisite fixes before any 5G code (D-F13); group conversations extend the existing exchange (D-F22–D-F24); the journal is a derived projection (D-F25); no slot counter (D-F26); no mistake quota (D-F27); diagnostics instead of forced balance (D-F28). Owner decisions are D-OWN1–D-OWN10.
 
-## Open owner decisions (full list in ARCHITECTURE.md §20)
+## Owner decisions
 
-*Status: open.*
-1. Should alliances, plans and commitments ship in Play Mode before a vote authority exists, using the Play-only substitutes, or stay Lab-only until challenge and Tribal phases?
-2. Scramble clock policy: a bounded window of private-conversation slots (recommended), or another policy.
-3. Mistake-frequency calibration targets.
-4. Ship a player "What I know" journal in 5G, or defer?
-5. Label for the strategic move category ("Plan" or the existing "Make a Move").
-6. The no-dominant-style longevity band and the anti-stereotype ceiling.
-7. Aggregate-only access to the real catalog for final calibration.
+*Status: owner-approved.*
+**Open owner decisions: 0.** The owner answered all seven earlier questions in a written directive on Dec 8, 2026 (records D-OWN1–D-OWN10 in DECISIONS.md; summary in ARCHITECTURE.md §20):
+1. Alliances ship in Play Mode before votes exist: yes, from arrival; vote talk stays hypothetical; real vote commitments, eligibility and deadlines wait; Lab first, then Play (D-OWN4).
+2. Scramble: a limited strategic time window, no slot or conversation counter (D-OWN5).
+3. Mistakes: no quota; classify and measure as diagnostics (D-OWN6).
+4. Journal: yes, lightweight, six sections, on existing memory (D-OWN1, D-OWN7).
+5. Terminology: keep "Make a Move"; Plan only as a contextual subcategory (D-OWN8).
+6. Balance: no forced balance; six controlled comparisons; the anti-stereotype ceiling becomes a diagnostic (D-OWN9).
+7. Catalog: aggregate-only access authorized through the established private-asset workflow; synthetic profiles until then (D-OWN10).
+Also owner-approved: group conversations are required (D-OWN2) and italic tone notes are accepted for now (D-OWN3).
+
+**Outstanding (not decisions):** real-cast calibration and the final validation on the actual 18 contestants inside the private environment; the Lab pacing study that precedes any timing system.
+
+**Next gate:** owner approval of the finalized architecture and development plan. Nothing is merged, deployed or implemented before that approval.
+
+## Milestone sequence
+
+*Status: proposed.*
+P0 (M4 residual fixes, M4 performance pass) → G1 (profile, fixtures, trace, calibration intake) → G2 (G2a group conversations, G2b alliances from arrival with Lab acceptance then a Play flag, G2c journal) → G3 (plans, Lab vote context and driver, time-window pacing study) → G4 (delegation, NPC agendas) → G5 (validation, comparisons, diagnostics) → private-environment final validation → future phases. Details and exit evidence are in [MILESTONES.md](MILESTONES.md).
 
 ## Risks and limitations
 
 *Status: proposed.*
-- The real contestant catalog was unavailable: calibration and per-contestant behavior are unverified; all validation uses synthetic fixtures.
+- The real contestant catalog was unavailable: real-cast calibration is outstanding, and per-contestant behavior is unverified until the final validation inside the private environment; all validation until then uses synthetic profiles.
 - The target systems depend on the unmerged M3–M5 stack; contracts may shift if that stack changes.
 - Performance and save-size figures are design targets, not measurements; the deferred M4 performance pass must run first. Headless and desktop timings are not iPhone evidence.
 - Several mechanics only become fully meaningful with Phase 6/7 authority (votes, immunity, Tribal); Play-only substitutes are proposed and partly speculative.
@@ -101,6 +113,6 @@ See [DECISIONS.md](DECISIONS.md). Highlights: single style layer neutral at all-
 | 19 | Performance risk assessment | ARCHITECTURE.md §15 |
 | 20 | Future gameplay integration contracts | ARCHITECTURE.md §16 |
 | 21 | Dependency-ordered implementation milestones | MILESTONES.md |
-| 22 | Open design decisions requiring owner approval | README.md, ARCHITECTURE.md §20, DECISIONS.md |
+| 22 | Owner decisions (all answered; 0 open) | README.md, ARCHITECTURE.md §20, DECISIONS.md |
 | 23 | Known risks, limitations and unresolved questions | README.md, AUDIT.md §7 and §9 |
 | 24 | Implementation handoff | MILESTONES.md (Handoff) |

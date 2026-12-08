@@ -2,6 +2,8 @@
 
 Part 1 is the authenticity specification (sections 0, A–H). Part 2 is the authenticity review of ARCHITECTURE.md (items R1–R14, all resolved in ARCHITECTURE.md §21). Deliverables 5 and 16; input to 7, 8, 9.
 
+**Owner decisions applied (Dec 8, 2026; DECISIONS.md D-OWN1–D-OWN10).** These supersede the corresponding recommendations below: the scramble slot window (§H Q3) is replaced by a limited strategic time window with no conversation counter (D-OWN5); the §E frequency guidance is reference observation, not a target or quota (D-OWN6); no longevity band or anti-stereotype ceiling is a pass condition and style comparison is diagnostic (D-OWN9); aggregate-only catalog calibration is authorized, with synthetic profiles until then (D-OWN10); alliances form in Play Mode from arrival with hypothetical vote talk (D-OWN4); group conversations are required (D-OWN2, scenarios in §F.4); "Make a Move" stays the main category (D-OWN8).
+
 Status tags: verified, owner-approved, proposed, future dependency, experimental, open (see README.md). Inline labels `[E]` verified, `[P]` proposed, `[F]` future, `[O]` opinion, `[U]` unverified/limitation, `[open]` needs an owner decision.
 
 
@@ -160,7 +162,7 @@ Every mistake is a decision made on a wrong belief or a weight that's off, with 
 | Under-playing | doesn't act when on the bottom; relies on challenges or invisibility | low `risk`, low `aggression`; CO (immunity), SS (waiting) |
 | Trusting the wrong person | projects their own honesty; the charm halo | high `honesty`; whoever is targeted by an LC with high `deception` |
 | Loyal to a sinking ship | the commitment cost outweighs the updated arithmetic | high `honesty`, `core` commitment; SG, CO |
-**Frequency guidance** (proposed Lab calibration targets, measured over seeded 18-contestant sim seasons once a vote fixture exists):
+**Reference observations** (not targets; owner decision D-OWN6: there is no universal mistake percentage, and none of these figures is enforced or used to alter a decision. They are what an authenticity review would expect to see in a measured Lab season, and a large departure is a prompt to investigate the inputs):
 - At each vote, 1–3 NPCs hold a materially wrong belief about the target.
 - 30–60% of the people voted out did not believe they were the target (modern-era blindside norm).
 - About 1 pre-merge plan leak reaches its target per 2 vote cycles.
@@ -227,6 +229,25 @@ Acceptance for every row: across a batch of ≥20 seeded natural Lab seasons (sy
 ### F.3 Authentic extras (proposed)
 S32 **Pre-immunity hypotheticals:** "if we lose" talk followed by a tribe win means every row is `moot`, and nobody reacts as if betrayed (P4). S33 **Comparing notes:** two allies of an LC talk and find the same promise was made to both, giving a "playing both sides" belief (X13). S34 **Swap recount** (FUT): original-tribe loyalty vs new numbers. S35 **Bottom of the alliance:** a member excluded from a planning talk infers they're the bottom and becomes a flip risk (B5). S36 **Clingy approaches:** spamming one NPC lowers trust and creates sightings (X1). S37 **Jury-aware restraint** (FUT): an SG declines a blindside on a friend because of a jury cost.
 
+### F.4 Group conversations, alliances from arrival, journal, time window and mistakes (owner decisions; proposed scenarios)
+Support key as above. S38–S46 need no vote fixture and are meaningful in Play. S49 and S50 are Lab analyses.
+| # | Scenario | Setup | Expected behavior | Acceptance (Lab) | Support |
+|---|---|---|---|---|---|
+| S38 | Group privacy and confidence | The player talks with A, with B and C present as participants; the player asks for confidence | Each NPC decides on confidence independently; a refusal is heard by all | A, B and C each hold a `told` row with `witnesses` = all present; a refusal by B appears in everyone's rows; no one outside the group gets content | 5G |
+| S39 | Overhearing | D stands nearby but is not a participant | If D passes the hearing check D overhears with reduced confidence; otherwise D only sees | D's row has `heard_as: overheard`, no trust credit to the speaker; a D that fails the check holds a sighting only | 5G |
+| S40 | A lie in a group, mixed knowledge | A PP or LC states something false to the group; one hearer holds contradicting evidence | That hearer interjects or privately suspects; the others do not | independent `possible_lie` beliefs only for hearers with own evidence; graded confidence; no marker shown to the player | 5G |
+| S41 | Group pitch, divergent answers | The player pitches an alliance to A and B with C silent | A agrees, B hedges, C says nothing | only A holds an accepted row; B and C are not members; no "alliance formed" notice | 5G |
+| S42 | Bounded conformity | B answers after A's public yes | B follows only when B's own evaluation is near the threshold | a B with a strong contrary threat model declines despite A's yes | 5G |
+| S43 | Turn-taking | An "everyone" move with three NPCs present | The addressee replies, at most one interjection, at most one response | ≤3 NPC beats per player move; no NPC↔NPC loop; Held charge equals the 1:1 charge; identical across seeds | 5G |
+| S44 | Joining, leaving and reload | An NPC asks to join; a participant walks off; the primary leaves; save and reload mid-group | join request shown as an approach; the next participant becomes primary | continuation is byte-identical to an unbroken run | 5G |
+| S45 | Co-hearer corroboration | Two NPCs who heard the same statement both tell a third | The third counts one source | corroboration weight equals one source (X19) | 5G |
+| S46 | 1:1 fallback equivalence | A conversation without `others` | Behaves as the baseline | existing conversation suites pass unchanged; transcripts byte-identical | 5G |
+| S47 | Alliances from arrival | Day 1–3, six strangers, no vote context, Play Mode | Pairs and bonds form; hypothetical vote talk occurs; nobody reacts as if a vote were live | no `vote_agreement` or binding commitment rows; no betrayal alerts; hypotheticals end `moot` (P4) | 5G |
+| S48 | Journal fidelity | Someone tells the player three contestants are targeting them; another denies it | The row records the statement and its source, then the contradiction | the journal row is "X told me …", never a fact; no hidden loyalty, plan or private conversation is derivable (truth-diff test); no extra store | 5G |
+| S49 | Strategic time window pacing | A Lab vote context with a deadline | Players and NPCs spend time by their own priorities; urgency rises | no counter exists; the same cost function for NPCs and the player; a pacing report; frustration proxy 0 | 5G+VF |
+| S50 | Mistake classification | A season batch with Lab truth | Mistakes are classed reasonable-with-incomplete-info, calculated risk, or poor decision | each mistake has one class; strong strategists err sometimes and weak ones occasionally decide well; no decision is degraded to create a mistake | 5G+VF |
+
+
 ## G. Challenges to engineering's audit (ranked)
 
 *Status: proposed.*
@@ -243,12 +264,12 @@ G9 **§8 "information gathering: weak input" understates a known defect.** The M
 ## H. Answers to AUDIT §9 open questions (authenticity review domain)
 
 *Status: open.*
-Q1 Private catalog access (**open, owner**). Authenticity review recommends aggregate-only calibration later. This spec doesn't need it. Directional style and attribute behavior can be validated on synthetic fixtures, and real-cast calibration is a final tuning pass only.
+Q1 Private catalog access (**resolved, owner**, D-OWN10). Aggregate-only figures are authorized through the established private-asset workflow. Synthetic profiles are used until then, real-cast calibration is outstanding, and final validation uses the actual 18 contestants inside the private environment.
 Q2 Scenario-only Lab fixtures with differentiated attributes (**proposed: yes, strongly**). Without them no style or attribute differentiation can be shown (AUDIT G9). Fixtures must be explicitly synthetic, use no contestant names (X5), and include the Lab-only `VoteContext` (G2) plus hypothetical merge and swap phase flags for A.2 phase shifts.
-Q3 Clock for the post-immunity scramble and Tribal day (**open, owner; authenticity review recommendation**). Keep Relaxed as the default for camp life. For the scramble, time must be *scarce*: the authentic tension is "who can I talk to before Tribal". Recommend a bounded window. Between immunity and Tribal, each contestant (player included) has a limited number of private conversation slots, NPCs use theirs in parallel, and each player conversation advances the window. Held mode may pause it but must not grant extra slots. An unlimited pause would let the player check every vote, which breaks C7, S11 and S12.
+Q3 Clock for the post-immunity scramble and Tribal day (**resolved, owner**, D-OWN5). The earlier recommendation of a bounded number of private-conversation slots is superseded: there is no conversation counter. A limited strategic time window is shaped by remaining time, travel, conversation duration, availability, privacy, competing objectives, willingness and urgency, with the same rules for NPCs and the player, no time charged to the player for reading or navigating, and pacing tested in the Lab first (ARCHITECTURE.md §5.6).
 Q4 Contract target (M5 stack vs `main`): integration/engineering domain. No authenticity review position.
 New owner-level questions:
-- **OQ1** Do the frequency targets in §E (for example 30–60% of those eliminated didn't believe they were targeted) match the owner's intended difficulty?
+- **OQ1** (resolved, D-OWN6) The §E reference observations are not targets; no mistake quota exists.
 - **OQ2** Is LC biasing toward withholding and vague promises rather than lying (G1/G5) consistent with the owner's approved style definition?
 
 ---

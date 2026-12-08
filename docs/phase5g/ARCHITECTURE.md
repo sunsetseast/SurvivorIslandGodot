@@ -4,6 +4,7 @@ Status tags: verified, owner-approved, proposed, future dependency, experimental
 
 
 Status: design proposal (deliverables 4, 6–11, 13–15, 17–20). No code. Baseline `phase5e1-m5` @ `d37febe`, as audited in AUDIT.md (cited as `A§n`). Other inputs: the authenticity spec (`S§x`, sections A–H), the player-experience spec (`PX§n`), and the decision register (`D-*`).
+Owner decisions D-OWN1–D-OWN10 (Dec 8, 2026; DECISIONS.md) are incorporated: alliances from arrival, group conversations, a limited strategic time window, mistakes without quotas, a lightweight journal, "Make a Move", diagnostics instead of forced balance, and aggregate-only catalog calibration. All seven earlier open questions are answered (§20).
 Labels: **[E]** a fact about current code, always with an AUDIT citation · **[P]** proposed here · **[F]** future phase · **[open]** owner decision.
 Fixed inputs (D3): style names and assignments and the 27 attribute keys and ratings stay unchanged. Tuning tables (`STYLE_BIAS`, `OBJECTIVE_BIAS`) are implementation values and may change.
 
@@ -24,6 +25,10 @@ Fixed inputs (D3): style names and assignments and the 27 attribute keys and rat
 | 15 Threat and reputation | §9 |
 | 17 Future integration | §16 |
 | 18–20 Lab, scenarios, validation | §12–§14 |
+| Owner: group conversations (D-OWN2) | §10.6 |
+| Owner: strategic time window (D-OWN5) | §5.6 |
+| Owner: journal (D-OWN1, D-OWN7) | §10.4 |
+| Owner: controlled comparisons, diagnostics (D-OWN6, D-OWN9, D-OWN10) | §2.4, §13.3, §13.4, §13.5 |
 
 ## 1. Engineering principles [P]
 
@@ -104,10 +109,13 @@ Each S§A.1 row maps to one engine hook, so every area has a hook and a test (§
 - **Uncertainty, minority, losing influence, failure, long-term:** the per-style table in §9.3 (R5).
 
 ### 2.4 Mistakes (S§E) [P]
-A mistake is a decision made on a belief or weight that is wrong. Its reason codes are stored: misread (single-source belief accepted below the accuracy threshold), overconfidence (weak commitments counted as support), paranoia (suspicion weight > accuracy), leaking (§5.5), over-playing, emotional decision (resilience low, recent betrayal row), under-playing. **No random flips** (D-O6, agreed). The S§E frequency targets are Lab calibration goals (D-O11, owner-open), not assertions.
+A mistake is a decision made on a belief or weight that is wrong. Its reason codes are stored: misread (single-source belief accepted below the accuracy threshold), overconfidence (weak commitments counted as support), paranoia (suspicion weight > accuracy), leaking (§5.5), over-playing, emotional decision (resilience low, recent betrayal row), under-playing. **No random flips and no quota (D-O6, D-OWN6).** Mistakes emerge only through the inputs of the normal decision pipeline (beliefs, weights, emotion, incomplete information); no code path may degrade, randomise or sabotage a decision to produce a mistake, a drama beat or a benefit to the player.
+- **Classification (D-OWN6, D-F27).** Each stored mistake gets one class, assigned by Lab-side analysis of the reason log joined to Lab truth: `reasonable_incomplete_info` (best or near-best given the owner's own beliefs, wrong only through missing information), `calculated_risk` (the owner's own estimate was favourable, with explicit risk reason codes, and it failed), or `poor_decision` (contradicted the owner's own evidence, or a bias term dominated). Play stores only reason codes.
+- **Measurement is diagnostic.** Frequency and severity are reported per style and attribute group. The authenticity review flags unrealistic patterns (an NPC that is mistake-free all season, mistake rates independent of attributes, mistakes clustered only on the player, strong strategists never erring, weak ones never succeeding). Flags prompt investigation of the inputs. They are never converted to targets or enforced rates. The S§E frequency guidance is reference observation only.
+- **Coverage of the owner's examples.** Trusting the wrong person (talk-trust halo), overconfidence, misreading, underestimating an opponent (threat model, §9.1), overestimating loyalty, unnecessary risk, missing a blindside (`false_safe`), leaking to the wrong person (§5.5), loyal when betrayal would pay, over-playing early, paranoia damaging a legitimate alliance, and over-caution missing an opportunity (under-playing).
 - **Added mechanisms (R11).** *Trusting the wrong person*: talk-sourced trust (capped, §7.4) with a charm halo from a speaker whose `deceit_skill` exceeds the owner's `accuracy`. *Loyal to a sinking ship*: commitment cost outweighs updated arithmetic when `honesty_cost` is high and `actual = core`.
 - **False-safe derivation.** A `false_safe` belief forms when the owner has no own-name rows, is excluded from a plan's circle (no told/seen evidence of the plan) and holds a high-trust belief about the planner. Targets of S11/O5/O6 rest on it.
-- **Lab predicate.** "Materially wrong belief" = an owner's belief about a vote-relevant fact (target, supporters, own safety) that disagrees with Lab truth (agreement `ref` join, intents). The S§E frequency targets are computed from it.
+- **Lab predicate.** "Materially wrong belief" = an owner's belief about a vote-relevant fact (target, supporters, own safety) that disagrees with Lab truth (agreement `ref` join, intents). Mistake frequency and severity reports (diagnostic only, D-OWN6) are computed from it.
 
 ## 3. Data structures and ownership [P] (D-F2)
 
@@ -145,6 +153,7 @@ Formation runs through objectives:
 - **Objective.** The new objective `propose_agreement` (motive `bond`, agenda `propose_agreement`) becomes a candidate only if familiarity ≥ `ACQUAINTED_FAMILIARITY` and trust and affinity are above thresholds. A shared threat or shared outsider belief also qualifies it (S§B2).
 - **Style.** Style shifts the timing (PP early, SS late) through the threshold weights only.
 - **Consent.** It comes from the listener's own evaluation (§4.3). There is no consent by proximity.
+- **From arrival (D-OWN4).** Contestants begin playing at camp arrival: pairs, bonds, threat reads, position-building and **hypothetical** vote talk ("if we lose, I'm thinking X") run in Play Mode from Day 1 with no vote context. Formation never waits for immunity. What waits for Phase 6/7: actual upcoming-vote commitments, binding eligibility and post-immunity deadlines (§5.4, §16). Delivery order is Lab first, then Play: the G2 behavior must pass its Lab acceptance before the Play flag is enabled (MILESTONES.md).
 
 ### 4.3 Accepting a commitment (the listener side, same function for NPC and player-target)
 `accept_value = expected_position_gain + bond(affinity, trust) + coalition − honesty_cost×(conflict with stronger existing commitments) − risk_of_exposure`
@@ -201,6 +210,28 @@ Interface: `VoteContextProvider.current(sim, tribe) -> Dictionary`, which return
 - **Decoys** are plans with a `cover` target told to suspected leakers.
 - **`protect_source` (R13)** is a circle rule, not a task: a told claim a contestant wants to pass on is relayed vague (source not named) unless the style is Wildcard/Power Player or the guard value is low (the existing M4 behavior, A§2.4); naming a source that asked for confidence damages that source's trust in the teller when they learn of it (X10).
 
+### 5.6 Strategic time window (the scramble) [P, experimental] (D-OWN5, D-F26; replaces the D-O10 slot proposal)
+*Status: experimental. Pacing is tested in the Lab before any permanent timing system is built; no timing behavior changes without owner approval.*
+- **No counter.** There is no slot, quota or per-person limit on conversations. Nothing in code may cap how many conversations a contestant has in the window (a lint and a test check this). A legitimate opportunity to speak to someone is never refused by a counter.
+- **Limits are emergent**, from the factors the owner named, using mechanisms that exist or are proposed elsewhere:
+
+| Factor | Mechanism |
+|---|---|
+| Remaining time | `deadline_tick − now` of the vote context (Lab-only until Phase 6/7; no window exists in Play) |
+| Travel | physical position and walking time in the camp (A§2.3 presence) |
+| Conversation duration | beats advance time through the fixed per-beat charge (Held: 20 ticks per fresh accepted beat) or the clock rate (Relaxed ¼, Live) (A§2.6) |
+| Availability | an NPC in another conversation, working, resting or away is not available (existing status and location) |
+| Privacy | §7.1 physical privacy and the group rules of §10.6 |
+| Competing objectives | initiative picks one objective at a time (§8) |
+| Willingness | the listener's own evaluation (§4.3) and the speaker's objective score |
+| Urgency | `urgency = g(remaining/total)`, a bounded additive term on strategic objective scores that falls on idle bonding and camp-work; it also shortens NPC small talk (fewer pleasantry beats). It never forbids an action |
+
+- **Same rules for NPCs.** NPCs and the player use one cost function; no NPC-only teleport, free conversation or hidden extra time.
+- **Fair time cost.** Meaningful actions (a pitch, a negotiation, a search, observing) consume semantic time; reading, scrolling, tapping Back and navigating the interface never cost the player time. The existing clock preferences (Relaxed default, Live, Held; Held never in shared worlds) are kept. Today Relaxed advances at ¼ rate while a conversation is open, so reading costs a little; the Lab compares two options and the owner decides from data: (A) the existing clocks only; (B) a semantic cost per accepted move (a small table by move kind), with the clock frozen while the player is reading. Both use the same function for NPCs.
+- **Increasing urgency without frustration.** The window feels tighter as Tribal approaches through NPC behavior (shorter, more pointed talks, more approaches), the ambient time-of-day cue and objective pressure; never through a hard cutoff of the player's options and never with a visible number.
+- **Lab pacing study.** Measured and reported, not enforced: the distribution of conversations per contestant per window; the share of intended contacts reached; idle time; the effect of urgency on conversation length; and a frustration proxy ("player could not do a plausible action for a reason that is not time, travel or availability" must be 0). No permanent timing change ships from 5G; the study outputs a recommendation.
+
+
 ## 6. Delegation (§11) [P]
 
 *Status: proposed.*
@@ -217,12 +248,14 @@ Interface: `VoteContextProvider.current(sim, tribe) -> Dictionary`, which return
 - **Owner-only:** `actual`, plans, the appraisal and the reason log are never in any projection. `SocialExchange.projection` stays number-free (A§2.1).
 - **Listener-visible:** spoken lines, plus memory rows created from what was heard or seen.
 - **Physical privacy:** existing audience and privacy checks (`private_enough`, `_audience`; A§2.3) gate every strategic move. A plan pitch with an audience present downgrades to hypothetical or is refused.
+- **Groups (D-F22–D-F24).** Participants of a group conversation hear everything said in it; people nearby who are not participants either only see it, or overhear when the existing hearing check passes. §10.6 defines who learns what.
 
 ### 7.2 Truth modes (answers S§G1 / D-O2; D-F5)
 - **Catalog change:** `ConversationCatalog.TRUTH_MODES` gains `false`, `cover` and `vague` additively. The catalog reserves fabricated/bluff/cover for 5G (A§2.3).
 - **Lie frequency:** `npc_stance` (A§2.4) is replaced by `StrategyProfile`-driven `stance(owner, topic, listener)`. The owner lies (`false`/`cover`) only when `incentive − honesty_cost > cover_cost`, where `cover_cost` rises early in the season and with the listener's accuracy. "Early" is a **day window** set by the season-phase hint (default: days 1–3), **not** the presence of a vote context (R7), so NPCs can lie and keep covers in Play Mode.
 - **Deception** sets only how convincing the lie is (listener detection), never how often (S§A.4, agreed).
 - **Neutral contestants are sincere** or `withheld` on sensitive topics (guard > 0).
+- **Several listeners (D-F23).** A line has one truth mode for the whole audience. The honesty cost uses the most trusting addressed listener, and the cover cost uses the sharpest listener and the number of hearers who hold contradicting evidence. Details in §10.6.3.
 - **LC** biases to `vague`/`withheld`, not `false`.
 
 **Correction to S§G1 (disagreement on the stated effect, agreement on the fix).** The claim that an all-5 contestant "lies by default" is not what the code does. At all 5s, `candor` = −4, so `npc_stance` skips the sincere early return. The `false` branch then needs `deception ≥ 7`, and `guard` = 5+5−5−5 = 0 < 2, so the function returns **`sincere`** (`conversation_flow.gd: npc_stance`, A§2.4). The real defects are:
@@ -236,6 +269,7 @@ Neutral-centring (§2.2) and the honesty-driven rule above fix all three. That i
 - **Who checks and when (R6).** Detection needs the listener's **own contradicting evidence** (a memory row, sighting or told claim that conflicts with the statement). With none, there is no detection regardless of awareness. When evidence exists, the strength is graded: `strength = evidence_weight + (accuracy − deceit_skill)×k`, capped, so high deception never guarantees a successful lie (directive §6) and high awareness never guarantees detection.
 - **Result:** a T4 suspicion belief `possible_lie` with a **confidence** (the graded strength) and support ids. There is never a truth marker (X11, S10). A keyed hash breaks near-ties only.
 - **Later evidence:** a tally or a witness raises the belief to a `contradiction` and a `betrayal` row (knowledge-gated).
+- **Several listeners (D-F23).** Each hearer runs this test independently on their own evidence; there is no shared detection result. A hearer may interject (public call-out) or keep a private suspicion; others who hear a call-out receive it as a claim, not a truth. See §10.6.3.
 
 ### 7.4 Friendship ≠ trust ≠ loyalty (§8)
 - **Separate stores.** Affinity and trust are separate edge dimensions (A§2.1). Loyalty is per agreement (§4.4).
@@ -257,7 +291,7 @@ Neutral-centring (§2.2) and the honesty-driven rule above fix all three. That i
 | report | share_news | report_task | delegate → requester |
 
 - **Motives:** existing `ConversationTuning.MOTIVES` cover the openers (A§2.3). No new motive engine.
-- **Open objectives:** `MAX_OPEN` rises from 3 to 4 only while a live vote context exists. This is bounded, because the scramble needs more parallel aims.
+- **Open objectives:** `MAX_OPEN` rises from 3 to 4 only while a live vote context exists. This is bounded, because a live window needs more parallel aims.
 - **Prerequisite fix P0** (S§G9, agreed): the Day-1/2 bonding priority (S§P12). Investigation candidates are suppressed until owned evidence exists, beyond today's −35 (`candidates`, A§2.3). This lands before any 5G type.
 - **No objective may need player input to resolve** (X12). Every type can target NPCs.
 
@@ -292,8 +326,8 @@ Style weights follow S§A.1 "threat assessment". Reputation is the aggregate of 
 
 *Status: proposed.*
 ### 10.1 Moves
-- **Where moves go.** New player moves extend `ConversationMoves.ROWS` in the **existing** categories `move` ("Make a Move"), `read`, `relationships` and `person` (A§2.3). Example moves: propose, pitch target, float split, suggest backup, invite in, ask where they stand, ask for secrecy, reassure, warn, repair, ask a favor.
-- **Disagreement with PX§1.** PX§1 proposes a new "Plan" chip. **I disagree.** The `move` category already exists and is empty of plan rows. A new chip would duplicate it, so I'd relabel `move` if the owner prefers "Plan" (D-F10).
+- **Where moves go.** New player moves extend `ConversationMoves.ROWS` in the **existing** categories `move` ("Make a Move"), `read`, `relationships` and `person` (A§2.3). Example moves (which sit in `move` unless noted): propose, pitch target, float split, suggest backup, invite in, ask where they stand, ask for secrecy, reassure, warn, repair, ask a favor.
+- **Menu terminology (D-OWN8, D-F10).** "Make a Move" (the existing `move` category) stays the primary strategic category. It covers proposing an alliance, recruiting, suggesting a target, negotiating, a backup plan, coordinating a split vote, spreading misinformation, asking for strategic help and influencing someone. "Plan" appears only as a **contextual subcategory** inside Make a Move (for example after a target or plan topic is open, with rows such as suggest a target, a backup, a split). It is a presentation grouping on the same rows (an additive `sub` field), never a new top-level chip.
 - **Catalog rows.** v9 catalog rows `pitch`, `if_we_lose` and `play_style` flip `enabled_in` additively for the v10 path only. v9 rules are unchanged (A§2.6).
 - **Deceptive twins** (false proposal, cover story) sit beside their honest twins in the same category, with no badge (agreeing with PX§1). They are generated from the same row with a `truth` field.
 - **Selection.** The 5-layer `ConversationSelect` (A§2.3) stays the selector. Strategic rows enter at "appropriate" (P1–P9) only when the owner has the needed knowledge.
@@ -301,9 +335,11 @@ Style weights follow S§A.1 "threat assessment". Reputation is the aggregate of 
 ### 10.2 Play Mode presentation payload (D-F7)
 `PlayView` is built by an allowlist serializer. Keys:
 - `speaker{name, descriptor_band}`
-- `beats[{text, tone}]`, where `tone` is short template text, as PX prefers
+- `participants[{id_token, name, descriptor_band}]` for group conversations (2–3 NPCs; absent in 1:1), and each beat carries its own `speaker` token (§10.6)
+- `targets[{token, label}]` for the current menu: an "everyone" entry plus one entry per participant; the request carries `to` as one of these opaque tokens
+- `beats[{text, tone}]`, where `tone` is a short italic tone note (accepted for now, D-OWN3) built from template text, as PX prefers
 - `suggestions[{key, label}]`
-- `chips[{id, label, nonempty}]`
+- `chips[{id, label, nonempty, sub?}]`, where `sub` holds contextual subcategories such as Plan (D-OWN8) only when relevant
 - `subjects[{id_token, label, tribe}]`, ordered by recency with no recency number
 - `threads[{token, label}]`
 - `pending{badge:bool}`
@@ -328,16 +364,63 @@ Style weights follow S§A.1 "threat assessment". Reputation is the aggregate of 
 | Unable cue | `_answer_request` sets `outcome="unable"`; lines `practical_unable`, `_request_unable` | `request.outcome="unable"` plus the line. No icon; the wording carries it. |
 | Exchange token | `event.exchange = _ref(...)` (`season_simulation.gd:293`); UI returns `exchange`+`step` (`tonsai/camp.gd`); stale requests rejected (`ConversationSlice.command`) | all strategic requests carry `exchange`+`step` and receipt ids (replay-safe, A§2.7) |
 
-### 10.4 Journal and commitment rows (PX§7 Q4)
-- **Commitments** live in `strategy.agreements[player]` (owner-scoped, §3).
-- **The journal is not stored.** `Journal.project(slice, player)` derives rows from the player's own memory (`firsthand|told|own_statement|inferred`, A§2.2) and the player's own agreement and plan rows. Each row is `{statement, how_known: saw|told|think, when_label, source_label}`.
-- **Scoping.** Player-scoping is structural: the projection reads only `owner == player` rows. Whether to ship it is an owner decision (PX§3.1).
-- **Cost.** Suggestions build from the same ≤6-person pool. Target: ≤2 ms per refresh on desktop Chromium, verified in the perf pass.
+### 10.4 Journal ("What I Know") and commitment rows (D-OWN1, D-OWN7, D-F25)
+*Status: owner-approved (lightweight, optional); design proposed.*
+- **Commitments** live in `strategy.agreements[player]`/`player_agreements` (owner-scoped, §3).
+- **No duplicate store.** The journal is a derived projection (D-F15): `Journal.project(slice, player, section, limit)` reads the player's own memory (`firsthand|told|own_statement|inferred`, plus `heard_as` from §10.6; A§2.2) through the indexed `recall`, and the player's own agreement and plan rows. Nothing is written back and nothing is saved.
+- **Six sections** (filters over the one projection): *My alliances* (agreements the player is in, as the player knows them); *Agreements and commitments* (the player's own promises and what was promised to them); *Strategic plans* (plans the player proposed or was told of); *Information and rumors* (told, overheard and inferred claims, each with source chain); *Unresolved questions* (open threads, pending NPC questions, unanswered asks, unresolved contradictions); *Important conversations* (significant T2/T3 digests, with who was present).
+- **Row shape:** `{statement, source_label, how_known: saw|told|overheard|think, when_label, context (place, who was present), contradictions[{statement_id, source_label}], status_as_known}`. A row records what a person *said*, never an alleged plan as fact: if someone tells the player that three contestants are targeting them, the row is "X told me …" with X as the source and `how_known: told`. A later conflicting claim is attached as a contradiction (the existing conflicting-claims logic, A§2.4); it never replaces the first.
+- **Never revealed:** hidden NPC loyalty, secret alliances, undiscovered plans, other people's private conversations or actual intentions. This is structural (the projection reads only `owner == player` rows), and a Lab test diffs journal text against Lab truth and fails if any row is derivable from another owner's rows, `actual`, `perceived` or an intent.
+- **Optional, compact, premium aesthetic.** One sheet, collapsed by default, sections as tabs, recency-ordered with a hard row cap per section. Presentation follows PX§3.1 and §4.
+- **Never delays the core simulation.** Built on demand when the sheet opens, off the simulation step; the simulation never waits on it. Budget target ≤5 ms per open (desktop Chromium; a target to be measured). Over budget it returns the most recent rows rather than stalling. It is feature-flagged and the last slice of G2, so it can slip without blocking alliances or G3.
+- **Milestone: G2 (step G2c).** The journal's distinctive rows (the player's promises, agreements, told plans, who heard what) only exist once the `strategy.player_agreements` store and the §10.6 `heard_as` field exist, and the owner wants a recall surface for alliances that now ship in Play Mode (D-OWN4). A G1 journal would show only existing M3 memory and be reworked; G5 would be too late for a Play-visible alliance system.
+- **Cost.** Suggestions build from the same ≤6-person pool. Target ≤2 ms per refresh on desktop Chromium, verified in the perf pass.
 
 ### 10.5 Held during host ticking (PX§7 Q3)
 - **Today [E].** `CLOCK_MODES.held.k = 0`. `LocalGameSession.step` multiplies elapsed by `k` while `in_conversation()` or `invitation_pending()`, so host ticks stop entirely. Time advances only through the fixed charge of 20 ticks per fresh accepted beat. Held is not offered in shared worlds (A§2.6/§10.3).
 - **Consequence:** NPC↔NPC strategy progresses only during those charge ticks. That is fair: holding does not freeze NPCs relative to beats spent.
-- **Scramble.** I support D-O10's bounded slot window as implementable: count private conversations per contestant between the immunity and deadline ticks of the vote context, and Held may pause but never adds slots. It stays **[open, owner]**, and Play Mode has no scramble until Phase 6 anyway.
+- **Scramble.** Superseded by D-OWN5: no slot window and no conversation counter (§5.6). Held keeps its present behavior (k=0, 20-tick charge per fresh beat), and Play Mode has no scramble until Phase 6.
+
+### 10.6 Group conversations (D-OWN2; D-F22–D-F24) [P]
+*Status: owner-approved requirement; design proposed. Extends the existing exchange; there is no second conversation system.*
+
+**10.6.1 Model.**
+- A group conversation is the **same live exchange** (`state.live`, same exchange id, step, receipts, clock and Held charge). `live.npc` stays as the **primary** addressee; an additive `live.others[]` lists 0–2 further NPCs, so 2–3 NPCs are present at most. Absent `others` means today's 1:1 path unchanged (the 1:1 fallback).
+- **Joining and leaving.** Participants arrive by invitation either way: the player picks "bring someone in" (person category), or an NPC walks over and sends a join request, shown as the existing approach card (accept, later, brush off). A participant leaves by walking beyond conversation distance or by closing; if the primary leaves, the next participant becomes primary. Join and leave append events and a short narration beat.
+- **Three tiers of presence**, using only existing observers (`dynamics_observer` modes `nearby` and `hearing`; A§2.3, `_bystanders`, `_audience`): *participant* (hears content, may speak); *sees* (today's M5 sighting, no content); *overhears* (a non-participant who passes the existing hearing check).
+- **Existing privacy flag.** `private_enough()` today means no audience around the pair. For a group it counts only non-participants, so the 1:1 meaning is unchanged.
+- **NPC↔NPC.** In G2 groups exist when the player is present. NPC pacts still form from pairwise rows (§4.2). NPC-only trios reuse the same `participants` mechanism for pitch objectives and arrive with the agendas in G4.
+
+**10.6.2 Who learns what.**
+- **Participants** each get a `told` memory row for every line they hear (addressed or not), with `witnesses` = all participants and a new additive field `heard_as ∈ {addressed, present, overheard}` (a missing value reads as `addressed`, so older saves load). They know who else heard.
+- **Overhearers** get a row with `heard_as: overheard`, confidence capped like an inference, no trust credit to the speaker (the speaker does not know), and no obligation. Observers who only see get a sighting, as today.
+- **The player** learns exactly what was said in their hearing, labelled by speaker; silence from a participant is shown as silence and is not read as agreement.
+- **Confidentiality.** A request for confidence is made to everyone present. Each NPC decides independently (existing confidential agreed/declined lines); a refusal is heard by all.
+- **Leaks and corroboration.** Any hearer can later relay it like any `told` claim. Hearers of the **same statement** (`statement_id`) are one source for a third party (extends X6); co-hearers cannot corroborate each other.
+
+**10.6.3 Truth modes and detection with several listeners.**
+- One line has **one truth mode** for the whole audience (it is one set of words). Different stories to different people arise across separate conversations (S33).
+- `stance(owner, topic, audience[])`: `honesty_cost` uses the most trusting addressed listener (lying to a friend costs most); `cover_cost` uses the sharpest hearer's `accuracy` plus the number of hearers holding contradicting evidence; sensitive topics tilt to `withheld`/`vague` when any hearer is outside the intended circle (§5.5). A pitch with a non-circle person present downgrades to hypothetical, vague or refused (§7.1).
+- **Detection is per hearer** (§7.3): each hearer checks the line against their own evidence, producing independent `possible_lie` beliefs with graded confidence. A hearer with evidence may **interject** (public call-out) or stay quiet and suspect, by style, guard and relationship. Others hearing a call-out receive it as a claim weighted by their trust in the caller, never as a truth. The player gets no marker (X11).
+
+**10.6.4 Turn-taking and initiative.**
+- The menu (PX§1.1) targets everyone (`to = all`) or one participant. Per player move: the addressed NPC (or the most relevant for "everyone") always replies; **at most one** other participant may interject (deterministic score: the topic is about them, they hold contradicting evidence, they have an open objective on it, relationship strength, and style pacing, with a keyed-hash tie-break); the addressee or target may then respond **once**. So at most three NPC beats per player move, never a loop between NPCs.
+- **Time.** The beat group counts as one fresh beat for the Held charge, so a group is neither cheaper nor dearer per player move (§5.6).
+- **Initiative.** NPCs with an objective toward someone in a group wait for privacy (`wait_privacy`, bounded retries) unless the agenda is group-safe. An NPC joins only through the join request above, never by teleporting into the conversation.
+
+**10.6.5 Group pitches and forming alliances.**
+- A pitch to the group is evaluated **by each listener separately** with §4.3, producing divergent outcomes (one agrees, one hedges, one stays silent).
+- A later responder gets a **bounded peer-signal** from an earlier public yes or no (capped like talk-trust), never enough to override their own threat model.
+- A public yes has a higher breaking cost for the speaker (witness count, §4.4), and only witnesses learn of a breach (knowledge-gated).
+- **Agreements:** a `pact` is formed only from explicit yes answers; each member's `members_believed` contains those who said yes in the room. A silent or hedging participant is not a member (hesitation is not agreement). The player's row records `heard_by[]`.
+
+**10.6.6 Effects.**
+- **Objectives.** An objective is resolved when its agenda is spoken to its recipient while that recipient is a participant. At most one objective per recipient resolves per beat, so a group beat cannot clear many objectives at once. `MAX_OPEN` is unchanged.
+- **Memory and save size.** Rows are written per participant, so a group exchange writes up to ~2× the rows of a 1:1 exchange (≤3 NPC hearers plus the player's own). Growth stays bounded by the existing T1 ring and T2/T3 compaction. The `strategy` store is unaffected. This is a design bound, to be measured in the performance pass against the 16 MiB cap.
+- **Exploits (extends §13.2).** X17: group pitching to farm acceptances (each listener evaluates alone; one pitch is one statement). X18: privacy laundering (one refusal of confidence is public). X19: co-hearer corroboration (one source). X20: interjection loops or trust farming in one beat (≤3 NPC beats, per-edge talk-trust cap and a per-exchange cap, §7.4).
+
+**10.6.7 Placement and fallback.** Milestone **G2**, step **G2a**, ahead of alliances, because group pitches and pacts depend on it and because `heard_as` is needed by the journal. **1:1 fallback:** if G2a is not ready, G2b ships with 1:1 pitches, groups remain today's see-only bystanders, and the owner is told the requirement is unmet. Group exchanges are never required for the core simulation to run.
+
 
 ## 11. Persistence and migration (v8, v9, v10 untouched) [P]
 
@@ -346,6 +429,7 @@ Style weights follow S§A.1 "threat assessment". Reputation is the aggregate of 
 - **v10 slice:** gains the `strategy` key additively. `ConversationSlice.FORMAT` stays 1, and a missing key means empty (the same pattern as M3 tiers and M4 `objectives`). Island and season-store envelopes are unchanged (`ConversationIslandSave`, `ConversationSeasonStore`, A§2.6). Older v10 saves load. A new save opened by an older v10 build keeps the unknown key untouched, because `ConversationSlice._init` duplicates the saved state and `to_dict` writes it back whole (A§2.6).
 - **Validation:** a `StrategyStore.validate(state, roster)` runs on load, the same as `ConversationMemory.validate`. On failure the load is rejected with a reason, and nothing is silently dropped.
 - **Size:** at bounds, 18 owners × (8 agreements + 4 plans + 6 tasks) live rows ≈ 18 × ~8 KB ≈ 150 KB live. Compaction (§3) keeps growth linear in significant events. This is well under the 16 MiB cap (`ConversationSliceSave.MAX_BYTES`). The Lab measures it at Day 39 on a synthetic natural season.
+- **Group conversations (§10.6)** add a `heard_as` field per memory row and `live.others[]`; both are additive and optional, so v8/v9 and older v10 saves are unaffected.
 - **Migration:** none needed from v9, because v9 has no strategy data (`conversation_v9_migration.gd` unchanged). M4 objective rows keep their ids. New types append.
 
 ## 12. Laboratory proposal (§18–20) [P] (D-F11)
@@ -356,7 +440,7 @@ Style weights follow S§A.1 "threat assessment". Reputation is the aggregate of 
    - **Paired-counterfactual mode:** clone a contestant and change exactly one attribute by ±3, or change only the style.
    - The uniform all-5 fixture stays for M1–M4 baselines (A§2.8).
 2. **LabVoteContext** (§5.4). Scenario ops: `open_vote(tribe, eligible, immunity, deadline)`, `inject_tally`, `merge_flag`, `swap_flag` (hypothetical phase flags only).
-3. **Scenarios.** S1–S37 become `ConversationLabScenarios` definitions (the existing format, L1–L16 retained). Each runs × 6 styles × {neutral, variant} × ≥3 seeds.
+3. **Scenarios.** S1–S50 become `ConversationLabScenarios` definitions (the existing format, L1–L16 retained). Each runs × 6 styles × {neutral, variant} × ≥3 seeds.
 4. **Analysis mode additions:**
    - **Reason trace:** per decision, the factors with their values.
    - **Truth vs belief:** agreements joined by `ref` against each member's `perceived` and `members_believed`.
@@ -371,9 +455,9 @@ Style weights follow S§A.1 "threat assessment". Reputation is the aggregate of 
 ### 13.1 Layers
 1. **Unit:** each module (profile, appraisal, agreements, plans, tasks, stance, journal, PlayView serializer) in headless Godot through `ci/test-simulation.sh` (A§2.9).
 2. **Contract tests:** owner-scoping (X3 provenance); no-number PlayView; Lab-gate import lint; X5 lint (no contestant id or name literals and no `SurvivorContestantCatalog.get_by_id` in `simulation/strategy_*`); determinism (same seed ⇒ byte-identical `strategy` and objectives); save/reload continuity mid-scramble (S31); v8/v9 regression (`season_compatibility_test`, `exchange_storage_test` untouched and passing).
-3. **Scenario tests:** S1–S37 assert the *direction* S§F predicts, not exact numbers (§20 "identical outcomes allowed when rational").
+3. **Scenario tests:** S1–S50 assert the *direction* the scenario catalog predicts, not exact numbers (§20 "identical outcomes allowed when rational").
 4. **Counterfactual tests:** paired fixtures. Each §17 "required test" asserts that the changed attribute moves the named behavior in the stated direction across ≥3 seeds.
-5. **Batch statistics:** §28 outcomes occur in ≥1 of 20 seasons. No style is a dominant winner (§4): longevity by style within a band set with the owner. Reason coverage is 100%.
+5. **Batch statistics (diagnostic, D-OWN9):** §28 outcomes occur in ≥1 of 20 seasons. Reason coverage is 100%. Style comparison metrics (longevity, threat, position, alliance count by style) are reported to investigate unintended systematic advantages; they are 5G behavior measurements and never win-rate analysis. Nothing is enforced, no equal outcomes are targeted and no ratings or style assignments change without owner approval.
 
 ### 13.2 Exploit placement (S§D, D-O9 agreed)
 | Exploit | Countermeasure location |
@@ -386,7 +470,7 @@ Style weights follow S§A.1 "threat assessment". Reputation is the aggregate of 
 | X6 laundering | `chain` root dedupe (§5.5) |
 | X7 promise inflation | re-evaluation at decision time |
 | X8 pre-immunity lock-in | hypothetical/moot (§5.1) |
-| X9 dominant move | listener-side evaluation + Lab success-rate cap (≤60%, measured per listener state, not averaged; R14a) |
+| X9 dominant move | listener-side evaluation + a Lab diagnostic flag when one move succeeds above 60% for a given listener state (measured per state, not averaged; R14a). A flag triggers investigation, not an enforced cap |
 | X10 source burning | knowledge-gated source damage |
 | X11 bluff loops | detection beliefs (§7.3) |
 | X12 passive player | §8.2 |
@@ -394,22 +478,47 @@ Style weights follow S§A.1 "threat assessment". Reputation is the aggregate of 
 | X14 save-scumming | no intention surfaces in the PlayView |
 | X15 remote control | §6 task evaluation |
 | X16 looking weak | contribution evidence in the threat model (§9.1) |
+| X17–X20 group exploits | §10.6.6 |
 
 ### 13.3 Style coverage test
-For each of the 20 areas (§2.3), a scenario measures the hooked behavior per style. Pass requires: (a) the predicted direction for ≥4 of 6 styles on each area **and** pairwise distinctness, with each style the outlier on ≥3 areas; (b) a blind classification of anonymised action logs above chance, with no style identified above ~85% (anti-stereotype); (c) designated cases where styles must decide the same way; (d) no style gated out of any plausible action (each action observed for every style in ≥1 seed under forcing conditions). §20 metrics added to §14: tribe compositions, passive vs active player, player-centric bias, repetition, inactivity and over-activity (R4).
+For each of the 20 areas (§2.3), a scenario measures the hooked behavior per style. Pass requires: (a) the predicted direction for ≥4 of 6 styles on each area **and** pairwise distinctness, with each style the outlier on ≥3 areas, as a measurable difference, not forced separation in every scenario; (b) designated cases where styles must decide the same way; (c) no style gated out of any plausible action (each action observed for every style in ≥1 seed under forcing conditions); (d) **anti-stereotype checks (D-OWN9)**: for each of the owner's six "should not always" statements (Power Player not always seeking control; Shadow Strategist not always avoiding leadership; Social Genius not always putting relationships above self-interest; Competitive not relying only on challenges; Wildcard not irrational for show; Lethal Charmer not manipulating everyone), a paired-circumstance scenario shows the behavior is conditional on attributes, relationships and circumstances, not global. A blind classification of anonymised logs is **reported as a diagnostic**: high accuracy flags stereotype risk for review. The former ~85% ceiling is dropped as a pass/fail quota. §20 metrics added to §14: tribe compositions, passive vs active player, player-centric bias, repetition, inactivity and over-activity (R4).
+
+### 13.4 Controlled comparisons (D-OWN9) [P]
+Each is a paired or matrix Lab run on synthetic fixtures, over ≥3 deterministic seeds, reported as effect sizes with the reasons logged. None forces separation.
+| # | Comparison | Held fixed | Varied | Reads |
+|---|---|---|---|---|
+| C1 | Identical attributes, different style | all 27 attributes, circumstances | style | style-driven differences (§13.3) |
+| C2 | Identical style, different attributes | style, circumstances | attributes (one at a time, then in sets) | attribute-driven differences (§17, S27) |
+| C3 | Identical contestant, different circumstances | contestant | tribe standing, alliance status, recent betrayal, window pressure | circumstance effects |
+| C4 | Identical circumstances, different information | circumstances | what the contestant knows (told, saw, nothing) | information effects (S11, S25) |
+| C5 | Different tribe compositions and seeds | rules | composition, seed | stability and diversity |
+| C6 | Contestants adapting outside their preferred approach | contestant | forced circumstances (S26) | adaptation, not stereotype |
+Style-advantage investigation: aggregate per-style behavior metrics from C1–C6 and the batch are reviewed for unintended systematic advantage; findings go to the owner as diagnostics. **Season win rates and placement distributions** are a later analysis once complete seasons exist (Phase 7); 5G reports must label every figure as a behavior measurement, not a winning-performance measurement.
+
+### 13.5 Catalog calibration and final validation (D-OWN10) [P]
+- **Now:** development and testing use representative **synthetic** profiles (differentiated fixtures, §12). **Real-cast calibration is outstanding** and is listed as such in every report.
+- **Aggregate-only calibration** is authorized through the established private-asset workflow: counts per style, attribute distributions (min, max, mean, median), per-style aggregates that expose no identifiable record, correlations between attributes, and concentrations or overlaps of tendencies. Individual contestant data and private catalog files are never published or committed.
+- **Final validation** exercises the actual approved 18-contestant catalog inside the authorized private environment. Aggregate statistics cannot show that each individual behaves appropriately, so per-contestant behavior review is part of that run. Lack of access blocks neither design nor initial development.
+
 
 ## 14. Acceptance criteria (for the implementation phase) [P]
 
 *Status: proposed.*
-1. All S§F.1 scenarios pass on the Lab (19 with LabVoteContext). S§F.3 passes, except S34 and S37 [F]; S32–S33 run without a vote fixture.
+1. All S§F.1 scenarios pass on the Lab (19 with LabVoteContext). S§F.3 passes, except S34 and S37 [F]; S32–S33 run without a vote fixture. S§F.4 (S38–S50: group conversations, alliances from arrival, journal, time window, mistake classification) passes.
 2. The §13.3 style coverage passes for all 20 areas, and the S27 same-style divergence holds.
 3. All 27 attributes have their §17 status, with counterfactual tests passing for every "yes" row. Unused-by-design rows are documented.
 4. Determinism, save/reload (S31), owner-scoping and PlayView no-number tests are green, and v8/v9 suites are unchanged and green.
-5. §28: each outcome O1–O13 appears in ≥1 of 20 batch seasons, with logged reasons and no scenario forcing.
+5. §28: each outcome O1–O13 appears in ≥1 of 20 batch seasons, with logged reasons and no scenario forcing. Style comparison and mistake reports (§13.4, §2.4) are produced as diagnostics; no rate, quota or equal-outcome target is a pass condition.
 6. Performance (§15) is within budget on the Web export.
 7. The authenticity review signs off on transcripts for S1, S3, S10, S11, S12, S20, S25 and S26 (qualitative).
-8. Nothing ships to Play Mode that depends on a vote context (provider is empty), and the Play-only substitutes below work without one (R7).
-9. Play/Lab matrix: each of S1–S37 is labelled meaningful-in-Play or Lab-only (R7). S32–S33 need no vote fixture, so they are not skipped (R14c). The §20 validation metrics are measured: tribe compositions, passive vs active player, player-centric bias, repetition, inactivity/over-activity (R4). Qualitative sign-off also covers S5, S8, S9, S19, S24 and two §28 narratives (R4).
+8. Alliances, relationships, hypothetical vote talk, commitments (as agreements between contestants) and group conversations work in Play Mode from arrival (D-OWN4) behind a Play flag that is enabled only after their Lab acceptance. Nothing ships to Play Mode that depends on a vote context (the provider is empty), and the Play-only substitutes below work without one. No real vote commitment, voting eligibility or post-immunity deadline exists in Play.
+9. Play/Lab matrix: each of S1–S50 is labelled meaningful-in-Play or Lab-only (R7). S32–S33 need no vote fixture, so they are not skipped (R14c). The §20 validation metrics are measured: tribe compositions, passive vs active player, player-centric bias, repetition, inactivity/over-activity (R4). Qualitative sign-off also covers S5, S8, S9, S19, S24 and two §28 narratives (R4).
+10. **Group conversations (D-OWN2):** S38–S46 pass; 1:1 exchanges are byte-identical to the baseline when no `others` exist (existing conversation suites unchanged and green); labelled speakers and an everyone/one-person menu appear in the Play payload with no numeric field; per-move NPC beats ≤3; the 1:1 fallback is documented.
+11. **Journal (D-OWN7):** six sections; every row has a source, context and contradictions; no row derivable from hidden state (Lab truth diff test); no new store (save size unchanged apart from §10.6); the journal never runs inside the simulation step, and the core simulation tests do not depend on it.
+12. **Time window (D-OWN5):** no conversation counter exists (lint); NPCs and the player use the same cost function; reading, scrolling and navigating cost the player no time; the Lab pacing report is produced and the frustration proxy is 0; no permanent timing change ships without owner approval.
+13. **Mistakes (D-OWN6):** every stored mistake carries a class; the Lab report shows frequency and severity by style and attribute group with authenticity-review flags; no code path degrades a decision to create a mistake (code review and a test that decisions are a pure function of the inputs).
+14. **Balance (D-OWN9):** C1–C6 reports exist; anti-stereotype scenarios pass; blind classification is reported, not thresholded; behavior metrics are labelled separately from season win rates; no ratings or style assignments changed.
+15. **Calibration (D-OWN10):** the report lists real-cast calibration as outstanding until aggregate figures are received through the established private-asset workflow; no individual contestant data or private file appears in the repository.
 
 **Play-only substitutes without votes (R7).** Agreement staleness and expiry (no contact for N days downgrades `open` to a doubt reason), check-in decay of trust-maintenance, leak-driven discovery (a told row names the plan), exclusion detection (§4.5), pledge evidence by observable help (§4.4), and "before first Tribal" = a day window from the season-phase hint (§7.2). Defection triggers (a), (c), (d), (f) fire from these signals; vote-based ones wait for Phase 6/7.
 
@@ -483,10 +592,10 @@ Counts after 5G: **15 strategic** (12 core: awareness, connections, likeability,
 - **B1 `coalition`:** it is a belief, not an agreement row.
 - **D X9 threshold:** I set it at ≤60% success.
 
-**Player-experience spec, agreed:** principles; no numbers; journal derived; tone text from the view; 1:1 first, groups as stretch; Lab split.
+**Player-experience spec, agreed:** principles; no numbers; journal derived; tone text from the view; Lab split; groups are required (owner decision D-OWN2, designed in §10.6).
 
 **Player-experience spec, disagreed:**
-- **New "Plan" chip:** reuse the existing `move` category (D-F10).
+- **New "Plan" chip:** resolved by the owner (D-OWN8): "Make a Move" stays primary and Plan is a contextual subcategory (§10.1, D-F10).
 - **"Public" invitation seam:** it stays test- and Lab-only.
 - **Recency on subject rows:** recency is an order, not a field.
 
@@ -496,22 +605,30 @@ Counts after 5G: **15 strategic** (12 core: awareness, connections, likeability,
 | Step | Content |
 |---|---|
 | P0 | M4 residual fixes (G9, `conflicting_claims`, stance) and the M4 perf pass |
-| M1 | StrategyProfile (neutral-centred, single layer), varied fixtures, appraisal, reason log, LabView |
-| M2 | Agreements (formation, acceptance, loyalty, knowledge-gated breach) + moves |
-| M3 | Plans, pitches, LabVoteContext, viability, leaks/decoys |
-| M4 | Delegation tasks and reports; NPC↔NPC agendas |
-| M5 | Threat/adaptation; full scenario and batch validation; PlayView contract; journal (if approved) |
+| G1 | StrategyProfile (neutral-centred, single layer), varied synthetic fixtures, appraisal, reason log with mistake reason codes, LabView, aggregate-calibration intake (when available) |
+| G2a | Group conversation core (§10.6): participants, presence tiers, `heard_as`, per-listener truth and detection, turn-taking, labelled speakers and menu targets; 1:1 fallback |
+| G2b | Agreements (formation from arrival, acceptance, loyalty, knowledge-gated breach), hypothetical vote talk, "Make a Move" rows with the Plan subcategory, truth modes, group pitches; Lab acceptance first, then the Play flag |
+| G2c | Journal (feature-flagged, last, may slip without blocking) |
+| G3 | Plans, pitches, LabVoteContext and SeasonDriver, viability, leaks and decoys; strategic time-window pacing study (§5.6) |
+| G4 | Delegation tasks and reports; NPC↔NPC agendas (including trios) |
+| G5 | Threat/adaptation; full scenario and batch validation; controlled comparisons and diagnostics; PlayView contract; final validation plan for the private environment |
 
-## 20. Owner decisions needed [open]
+## 20. Owner decisions (all answered; 0 open) [owner-approved]
 
-*Status: open.*
-1. **Alliances in Play Mode before votes exist (R7).** Should alliances, plans and commitments ship in Play Mode before a vote authority exists (with the §14 Play-only substitutes), or stay Lab-only until Phase 6/7?
-2. D-O10 scramble slot window (only matters once Phase 6 exists).
-3. D-O11 mistake-frequency targets.
-4. Journal in 5G or deferred (PX§3.1).
-5. "Plan" label vs the existing "Make a Move" label (D-F10).
-6. The no-dominant-style longevity band and the anti-stereotype ceiling (~85%) (§13.1, R4).
-7. Real-catalog aggregate calibration access (A§9 Q1).
+*Status: owner-approved. The owner answered all seven questions in a written directive on Dec 8, 2026; the records are D-OWN1–D-OWN10 in DECISIONS.md. The next gate is owner approval of the finalized architecture and development plan.*
+| # | Question | Answer | Where applied |
+|---|---|---|---|
+| 1 | Alliances in Play Mode before votes exist (R7) | Yes: from arrival; vote talk stays hypothetical; real vote commitments, eligibility and deadlines wait; Lab first, then Play (D-OWN4) | §4.2, §14.8, MILESTONES G2 |
+| 2 | Scramble slot window (D-O10) | No slots or counter; a limited strategic time window with natural limits; pacing tested in the Lab first (D-OWN5) | §5.6, §10.5 |
+| 3 | Mistake-frequency targets (D-O11) | No quota; mistakes emerge; classify and measure as diagnostics (D-OWN6) | §2.4 |
+| 4 | Journal in 5G or deferred | Yes, lightweight, six sections, player knowledge only, on existing memory (D-OWN1, D-OWN7) | §10.4 |
+| 5 | "Plan" label vs "Make a Move" | Keep "Make a Move"; Plan only as a contextual subcategory (D-OWN8) | §10.1 |
+| 6 | Longevity band and anti-stereotype ceiling | No forced balance; six controlled comparisons; the ceiling becomes a diagnostic (D-OWN9) | §13.3, §13.4 |
+| 7 | Real-catalog aggregate calibration access | Authorized, aggregate-only, via the established private-asset workflow; synthetic profiles meanwhile; real-cast calibration outstanding (D-OWN10) | §13.5 |
+
+Also owner-approved on Dec 8, 2026: group conversations are required (D-OWN2) and italic tone notes are accepted for now (D-OWN3).
+
+**Outstanding items (not open decisions):** real-cast calibration and the final validation on the actual 18 contestants in the private environment; the Lab pacing study that precedes any timing system; owner approval of this architecture and plan before any implementation.
 
 ## 21. Review resolutions (R1–R14), all accepted [P]
 
@@ -524,7 +641,7 @@ Counts after 5G: **15 strategic** (12 core: awareness, connections, likeability,
 | R4 | Pairwise distinctness, blind classification, same-decision cases, §20 metrics, wider sign-off | §13.3, §14 |
 | R5 | Per-style failing table, persuasion frames, WC `challenge_plan`/`cross_group_proposal` | §9.3 |
 | R6 | Detection needs own contradicting evidence; graded confidence | §7.3 |
-| R7 | Play-only substitutes, day-window "early", Play/Lab scenario matrix, owner question 1 | §7.2, §14, §20 |
+| R7 | Play-only substitutes, day-window "early", Play/Lab scenario matrix; the owner question was answered "yes" (D-OWN4) | §7.2, §14, §20 |
 | R8 | Generic invitation label; no strategic reason codes; derivability test | §10.2, §10.3 |
 | R9 | Separate player agreement schema; `ref` containment lint | §3 |
 | R10 | Added statuses and evidence rules for pledge/pact | §3, §4.4 |

@@ -26,7 +26,7 @@ Menu shape (unchanged from 5E direction): 3–5 contextual **suggestions** first
 | Say (connect / camp work) | `connect` 7, `camp_work` 4 | Reassure, express doubt, thank, apologise, "let's talk later" |
 | Ask (read) | `ask_source`, read rows | Ask where they stand, ask what they've heard, ask who they trust, ask for their plan, ask them to keep an ear out |
 | Ask about… (subject picker) | `about` 3, `share_heard` disabled | Same moves with a subject: a person, a plan, a rumor, an earlier conversation |
-| Plan (new, hidden until relevant) | `game` 3 disabled (`play_style`, `if_we_lose`, `pitch`) | Propose a target, suggest a backup, float a split, invite someone in, challenge their plan, offer an alternative, ask for secrecy |
+| Make a Move (existing primary category; Plan appears only as a contextual subcategory, D-OWN8) | `game` 3 disabled (`play_style`, `if_we_lose`, `pitch`) | Propose an alliance, recruit, suggest a target, negotiate, set a backup, coordinate a split, spread misinformation, request strategic help, influence, invite someone in, challenge their plan, offer an alternative, ask for secrecy |
 | Pull back | `relationships` incl. disabled `clear_the_air` | Back off, hedge, take back, ask for space, end gracefully |
 | Idols | empty `[E]` | Out of scope (Phase 5H, AUDIT §5F). Chip stays hidden. |
 
@@ -36,6 +36,15 @@ Rules:
 - **Threads can be revisited.** "Pick up where we left off" appears as the first suggestion when an unresolved thread exists with this person; opening a thread shows a one-line memory callback.
 - **Natural endings.** An exchange resolves into an acknowledgment, a follow-up promise (shown in the Journal as the player's own words) or a clean close. No dead-end replies; the NPC always answers in kind, deflects in character, or ends the talk in character.
 - **NPC-initiated talks** arrive as an approach (existing approach card `[E]`): accept / later / brush off. A pending NPC question survives walking away (see §4).
+
+### 1.1 Group conversations (owner requirement, D-OWN2) `[P]`
+- A talk can include **2–3 present NPCs**. Each NPC line is labelled with its speaker; the transcript and current line show who is talking.
+- The menu **targets everyone or one person**: a target chooser sits above the options ("Everyone" plus one entry per participant). Moves keep their usual labels; the target decides who must answer.
+- Only the addressed person always answers; at most one other person may chime in, and silence stays silence. Nobody is assumed to agree because they said nothing.
+- People nearby who are not in the talk may overhear. This is expressed through the existing "Other people are nearby" cue and who is in view, never a meter.
+- Joining and leaving use the existing approach card ("wants to join": accept, later, brush off) and a short narration beat. Walking away still ends your part in the talk.
+- Mobile: speaker names stay in the 45–60 character line budget; the target chooser is one row above the options and does not add a scrolling list.
+- Fallback: if groups are not ready, talks stay one-on-one and the shortfall is reported to the owner (ARCHITECTURE.md §10.6.7).
 
 ## 2. Alliance-specific interactions `[P]`
 
@@ -54,7 +63,7 @@ Foundation gap: no alliance/plan/commitment system exists (AUDIT §1.1, G1/G2). 
 | Betraying | Break a commitment or go behind someone's back by acting, then facing them later. The game never announces it to the betrayed person. | Consequences arrive through their behavior and conversation. |
 | Leaving / being left | Quietly pull back, openly leave, or be excluded. Excluded players find out by what stops being offered and what NPCs stop saying, or by being told. | No automatic "you were removed" notice (§21). |
 | Repair | Former ally: apology, explanation, offer, or cold close. NPC memory shapes what is accepted. | `reconciliation` class exists `[E]`. |
-| Group talks | A talk can include 2–3 present NPCs; each speaker is labelled; the player's menu targets "everyone" or one person. Start with 1:1 for 5G v1 and treat group as stretch. | Dependency on conversation architecture. |
+| Group talks | A talk can include 2–3 present NPCs; each speaker is labelled; the player's menu targets "everyone" or one person (§1.1). Owner-approved (Dec 8, 2026): group conversations are required in 5G, not just one-on-one. | Designed in ARCHITECTURE.md §10.6. |
 
 Out of scope for the player UI: ballots, Tribal, idol plays (Phase 6/7/5H). 5G only defines owner-private *intentions* (AUDIT O5).
 
@@ -75,12 +84,20 @@ Out of scope for the player UI: ballots, Tribal, idol plays (Phase 6/7/5H). 5G o
 
 **Never shown (Play Mode):** affinity/trust/contribution/familiarity numbers, loyalty percentages, hidden NPC opinion of others, omniscient alliance maps, vote predictions as fact, delta popups, NPC objective/motive names, truth-mode labels, style or attribute names, scenario ids, exchange/intent ids, debug counts, "secret betrayal" alerts.
 
-### 3.1 Journal / notes (design only, conditional)
-A single "What I know" sheet is allowed **only if** every row is `{statement, who said / how I know, when, confidence in plain words (saw it / was told / guess)}`. It must:
-- distinguish **I saw / I was told / I think** from objective truth (§21); entries can be wrong or stale;
-- list **my** promises and open threads ("owe Sam an answer");
-- not summarize alliances the player does not know about, and not show other people's reads.
-Whether to ship a journal at all is a decision for the owner (see §7). Memory tiers already separate firsthand/told/inferred `[E]` (AUDIT §2.2), which supports this.
+### 3.1 Journal: "What I Know" (owner-approved, lightweight and optional, D-OWN1, D-OWN7)
+One compact, optional sheet, collapsed by default, in the premium Survivor look (parchment, restrained ornament). Six sections:
+1. **My alliances**: the groups the player is in, as the player knows them.
+2. **Agreements and commitments**: the player's own promises and what was promised to them.
+3. **Strategic plans**: plans the player proposed or was told about.
+4. **Information and rumors**: what the player was told, overheard or worked out, with the source.
+5. **Unresolved questions**: open threads, pending asks, contradictions not yet settled.
+6. **Important conversations**: significant talks, with who was present.
+
+Rules:
+- Every row is `{statement, who said / how I know, when, context, contradictions, how known in plain words (saw it / was told / overheard / guess)}`.
+- It records **what someone said**, not objective truth. If someone says three contestants are targeting the player, the row reads "X told me …", never "three contestants are targeting you". A later conflicting claim is attached beside it, and the first is kept.
+- It never shows hidden NPC loyalty, secret alliances, undiscovered plans, other people's private conversations or actual intentions, and it never summarizes alliances the player does not know about.
+- It is built from the memory the game already keeps; it has no database of its own and never slows the simulation.
 
 ## 4. Mobile presentation (iPhone Safari landscape: 956×440, 844×390, 812×375)
 
@@ -126,36 +143,28 @@ Rules: personality shows in wording, beat length, which suggestions surface and 
 | | Play Mode | Laboratory (`?convlab=1`, owner-only) |
 |---|---|---|
 | Numbers, scores, style names, intent ids, objective names, memory tiers, scenario ids | Hidden | Allowed, clearly outside the in-game frame |
-| Presentation | Immersive third-person, panel as above | Right-hand one-handed column: scenario picker, NPC/player pick, state toggles, transcript, export (earlier position given to conversation architecture) |
+| Presentation | Immersive third-person, panel as above | Right-hand one-handed column: scenario picker, NPC/player pick, state toggles, transcript, export  |
 | Journal | Only player-legitimate knowledge | Show truth vs player-known side by side for debugging |
 | Typography | Survivant/Noto, ≥15pt | Smaller allowed; no Survivant requirement |
 | Betrayal / secret events | Never announced | Visible in analysis only |
 The Lab reuses 5E structures `[E]` (AUDIT §2.8) and must not leak into the shipped Play Mode path.
 
-## 7. Open questions and dependencies
+## 7. Dependencies and resolved questions
 
-*Status: open.*
-**conversation architecture (conversation and memory architecture)**
-1. Which alliance, plan and commitment facts are legitimate player knowledge, and with what provenance/freshness vocabulary for the journal (`firsthand|told|own_statement|inferred` `[E]`)? Maps to G1/G2.
-2. Pending NPC question lifetime and re-offer rules after walk-away; how much "revisit thread" state the view exposes.
-3. Tone-tag and memory-callback source: does the view provide a short, safe line (no scores) or does UI template it? Prefer provided text, ≤1 line.
-4. Group conversation (2–3 NPCs) in v1 or later? Affects speaker labelling, targeting and menu.
-5. Deceptive moves (false proposal, cover story): are twin options generated per context, and can the NPC call a bluff in the same exchange? Maps to G6 and `TRUTH_MODES` mismatch.
+*Status: owner-approved (resolutions); proposed (answers).*
 
-**engineering (engineering and presentation API)**
-1. Presentation API must expose only: speaker, line beats (text + optional tone tag), suggestions, category chips with nonempty flags, subject-picker rows (label, tribe, recency), pending-thread flags and badge. No numeric fields in Play Mode payloads; Lab gets a separate, gated payload.
-2. Settle UI contract items still open from 5E: `clock_modes()`, closed-by reason, public invitation seam, `unable` outcome cue, exchange token on request.
-3. Confirm Held clock freezing in host ticking and the post-immunity clock policy (AUDIT Q3/Q4).
-4. Where journal/commitment rows live (v10 slice, AUDIT O1) and how to keep them player-scoped; performance budget for building 3–5 relevant suggestions per refresh on web.
-5. Fixture differentiation for style distinctness testing (AUDIT Q2) and approval for the Lab payload split.
+**Resolved by the owner directive (Dec 8, 2026):**
+- Journal: ship a lightweight version in 5G (§3.1).
+- Group conversations (2–3 NPCs): required, in scope (§1.1).
+- "Make a Move" stays the primary category; Plan is a contextual subcategory only (§1).
+- Italic tone notes are accepted for now.
+- Reading, scrolling and navigating never cost the player game time; meaningful actions cost fair semantic time (ARCHITECTURE.md §5.6).
 
-**authenticity review (Survivor authenticity)**
-1. Which alliance moves are authentic for a Day 1–10 tribe vs. later (what a stranger would plausibly say vs a trusted ally), and which "risky but possible" moves must always remain available.
-2. Authentic wording ranges and typical tone tags for each Gameplay Style; what each style never says.
-3. How NPCs plausibly signal betrayal, suspicion and exclusion through behavior alone, so no popups are needed.
-4. Whether a player-facing "journal" is authentic to the game's feel or whether recall should rest on conversation callbacks alone.
+**Engineering answers (ARCHITECTURE.md §10):**
+1. Presentation API: speaker per beat, participants, targets, line beats (text plus short tone note), suggestions, category chips with nonempty flags and contextual subcategories, subject-picker rows, pending-thread flags. No numeric fields in Play Mode payloads except `step`; the Lab gets a separate, gated payload (§10.2).
+2. Journal and commitment rows: derived projection built on demand from the player's own memory and agreement rows; player-scoped by construction (§10.4).
+3. Held clock freezing and the post-immunity policy: Held unchanged; no slot counter (§5.6, §10.5).
+4. Deceptive moves: twin options per context; an NPC with its own contradicting evidence may call a bluff in the same exchange (§7.3, §10.6.3).
+5. Pending NPC question lifetime after walk-away remains an implementation detail, set in the Lab.
 
-**Owner decisions surfaced here**
-- Ship a player journal/"What I know" sheet in 5G, or defer (§3.1)?
-- Confirm 1:1 conversations only for 5G v1, with group talks as stretch (§2).
-- Confirm that tone tags (brief italic text) are acceptable as a body-language cue in the transcript.
+**Authenticity review answers (STYLE_AND_SCENARIOS.md):** which alliance moves fit early versus later play, wording ranges and tone notes per style, how betrayal, suspicion and exclusion show through behavior without popups, and the journal's fit (it records statements, not truths).
