@@ -40,6 +40,8 @@ P0a and P0b come first because later work inherits their behavior and measuremen
 
 ## Owner gates
 
+**G2 entry criteria (D-F49, from the G1 review):** style-aware candidate generation and a framing chooser, so a style chooses who, how and when rather than only reranking a fixed candidate pool (L1); listener-side graded detection, vote-intention rows, per-style minority, failure and long-term hooks and a mistake-frequency check (L6); the legacy style layer retired (L2); a build stamp and the version fence before any new state (L7).
+
 *Status: owner-approved. The owner approved the architecture at commit 57a8729 and authorized only P0a, P0b and G1 (D-OWN11). G2 and later need separate approval. After P0 and G1 a gate report is required: implementation summary, exact commit and draft PR, controlled comparisons, style differentiation and attribute utilization evidence, representative decision traces, performance measurements, save compatibility evidence, known limitations, remaining integration risks and a recommended next milestone.*
 The owner has answered every earlier question (README.md, D-OWN1–D-OWN10) and approved the architecture with six clarifications (D-OWN11–D-OWN17). Only P0a, P0b and G1 may start; G2 needs separate approval, and any merge needs approval. The time-window pacing study (G3) must report before any permanent timing system is proposed.
 
