@@ -50,9 +50,9 @@ func context(kind: String, roster: String, style: String) -> Dictionary:
     for other: String in sim.social_state.owners[owner].edges:
         sim.social_state.owners[owner].edges[other].scores = [600, 600, 500, 100] if other in [me, third] else [520, 580, 500, 20]
     var mem: Dictionary = s.slice.state.memory
-    if kind in ["information", "game"]:
+    if kind in ["information", "game", "recall"]:
         ConversationMemory.remember(mem, owner, {"kind":"observation", "channel":"firsthand", "counterparty":me, "subject":third, "day":1, "tick":0, "sig":3, "prop":{"pred":"seen_together", "args":[me, third]}})
-    if kind == "game":
+    if kind in ["game", "recall"]:
         sim.calendar_seconds += 5 * 86400
         var d := sim.day()
         # An existing ally (deepening uses commitment) and an older firsthand
@@ -63,8 +63,11 @@ func context(kind: String, roster: String, style: String) -> Dictionary:
         others.sort()
         ConversationMemory.remember(mem, owner, {"kind":"opinion", "channel":"firsthand", "counterparty":others[0], "subject":others[0], "day":d - 4, "tick":0, "sig":3, "prop":{"pred":"says_distrusts", "args":[others[0], owner]}})
         ConversationMemory.remember(mem, owner, {"kind":"observation", "channel":"firsthand", "counterparty":others[0], "subject":me, "day":d - 4, "tick":0, "sig":3, "prop":{"pred":"seen_together", "args":[others[0], me]}})
-        ConversationMemory.remember(mem, owner, {"kind":"opinion", "channel":"told", "source":fourth, "chain":[fourth], "counterparty":fourth, "subject":third, "day":d, "tick":sim.tick, "sig":3, "confidence":500, "prop":{"pred":"says_distrusts", "args":[third, owner]}})
-        ConversationMemory.remember(mem, owner, {"kind":"observation", "channel":"firsthand", "counterparty":third, "subject":me, "day":d, "tick":sim.tick, "sig":3, "prop":{"pred":"seen_together", "args":[third, me]}})
+        # "recall" (closeout item 2): the same older experiences without today's
+        # news, so a decision rests on what the owner still remembers.
+        if kind == "game":
+            ConversationMemory.remember(mem, owner, {"kind":"opinion", "channel":"told", "source":fourth, "chain":[fourth], "counterparty":fourth, "subject":third, "day":d, "tick":sim.tick, "sig":3, "confidence":500, "prop":{"pred":"says_distrusts", "args":[third, owner]}})
+            ConversationMemory.remember(mem, owner, {"kind":"observation", "channel":"firsthand", "counterparty":third, "subject":me, "day":d, "tick":sim.tick, "sig":3, "prop":{"pred":"seen_together", "args":[third, me]}})
     return {"s":s, "sim":sim, "owner":owner, "me":me, "third":third, "fourth":fourth}
 
 func top(c: Dictionary) -> Dictionary:
@@ -81,7 +84,8 @@ func scores(c: Dictionary) -> Dictionary:
 func type_scores(c: Dictionary) -> Dictionary:
     var out := {}
     for r: Dictionary in ConversationObjectives.candidates(c.s.slice.state, c.sim, c.owner):
-        if not out.has(r.type) or int(r.score) > int(out[r.type]): out[r.type] = int(r.score)
+        var k := "%s:%s" % [r.type, str(r.get("approach", "standard"))]
+        if not out.has(k) or int(r.score) > int(out[k]): out[k] = int(r.score)
     return out
 
 ## Day 3 -> Day 4 (a trusted contact reports that the third role distrusts the
@@ -128,6 +132,33 @@ func situation(style: String, profile: Dictionary, heard := true, host_trust := 
 
 func _run() -> void:
     var t0 := Time.get_ticks_msec()
+    # ---- Closeout item 5: build stamp and version fence --------------------
+    var fs := ConversationSliceSession.new(); fs.start("E", 42)
+    fs.later(2880)
+    var fentries := fs.catalog.all()
+    for entry: Dictionary in fentries: entry.style = fs.lab.sim.gameplay_styles[str(entry.id)]
+    fs.catalog = ConversationSliceSession.fixture_catalog(fentries)
+    fs.lab.sim.configuration.catalog = SurvivorSeasonConfiguration.fingerprint(fs.catalog)
+    var raw := ConversationSliceSave.encode(fs)
+    var rewrap := func(edit: Callable) -> String:
+        var outer: Dictionary = JSON.parse_string(raw)
+        var inner: Dictionary = JSON.parse_string(outer.payload)
+        edit.call(inner)
+        var text := JSON.stringify(inner, "", true)
+        return JSON.stringify({"payload":text, "sha256":text.sha256_text()})
+    var ok_now := ConversationSliceSave.decode(raw)
+    check(ok_now.ok and int(JSON.parse_string(JSON.parse_string(raw).payload).strategy.build) == ConversationSliceSave.STRATEGY_BUILD, "fence: a stamped save from this build loads")
+    if ok_now.ok: ok_now.session.close()
+    var newer := ConversationSliceSave.decode(rewrap.call(func(d: Dictionary) -> void: d.strategy.build = ConversationSliceSave.STRATEGY_BUILD + 1))
+    check(not newer.ok and str(newer.reason) == "newer_strategy_build", "fence: a save from a newer strategy build is refused, not advanced (downgrade protection)")
+    var legacy := ConversationSliceSave.decode(rewrap.call(func(d: Dictionary) -> void: d.erase("strategy"); d.version = 1))
+    check(legacy.ok, "fence: an unstamped version-1 save from an earlier build still loads")
+    if legacy.ok: legacy.session.close()
+    var unstamped := ConversationSliceSave.decode(rewrap.call(func(d: Dictionary) -> void: d.erase("strategy")))
+    check(not unstamped.ok and str(unstamped.reason) == "strategy_stamp", "fence: a version-2 save without a stamp is refused")
+    var wrong_anchor := ConversationSliceSave.decode(rewrap.call(func(d: Dictionary) -> void: d.strategy.anchor = int(d.strategy.anchor) + 1))
+    check(not wrong_anchor.ok and str(wrong_anchor.reason) == "strategy_anchor", "fence: a save whose cast anchor does not match is refused")
+    fs.close()
     # ---- G1a: profile and anchor -------------------------------------------
     var a := context("relationship", "a", "")
     var sp := StrategyProfile.of(a.sim, a.owner)
@@ -366,7 +397,7 @@ func _run() -> void:
         var total := 0
         var ctxs: Array = []
         for style: String in ["", "Social Genius", "Shadow Strategist"]:
-            for ctx: String in ["relationship", "information", "verify", "game"]:
+            for ctx: String in ["relationship", "information", "verify", "game", "recall"]:
                 var c := context("information" if ctx == "verify" else ctx, roster, style)
                 if ctx == "verify": ConversationMemory.believe(c.s.slice.state.memory, c.owner, {"subject":c.third, "prov":"suspicion", "support":[1, 1], "confidence":300, "day":1, "prop":{"pred":"conflicting_claims", "args":[c.fourth, c.third], "weights":[400, 450]}})
                 ctxs.append(c)
@@ -410,6 +441,11 @@ func _run() -> void:
         print("REPORT DOMINANCE roster=%s attributes_with_effect=%d top_share_permille=%d shares_permille=%s" % [roster, used, top_share, JSON.stringify(shares)])
         check(top_share <= 300, "dominance (%s): no single attribute explains more than 300 per mille of decision movement (%d)" % [roster, top_share])
         check(used >= 10, "utilization (%s): at least ten attributes move G1 decisions (%d)" % [roster, used])
+        # Honesty under (d): no diagnostic context offers a deceptive option the
+        # least honest member of a high-honesty band would cross into (recorded
+        # as a G2 dependency, not forced).
+        for attr: String in (["honesty", "deception", "memory", "aggression"] if roster == "a" else ["deception", "memory", "aggression"]):
+            check(int(effects[attr]) > 0, "closeout item 2 (%s): %s has a measurable effect on choices" % [roster, attr])
     var phrases_ok := true
     for v: String in StrategyDecision.PLAY_PHRASES.values():
         for word: String in StrategyDecision.PLAY_FORBIDDEN: if word in v: phrases_ok = false
@@ -424,6 +460,23 @@ func _run() -> void:
     var pn := situation("Power Player", {}, false, 200)
     check(pt == pf, "M2 the told claim being true or false in host state gives the same decision, reasons and Play text")
     check(pn.choice != pt.choice, "M2 the same host truth with the claim not heard gives a different decision")
+    # ---- Closeout item 1: style-shaped opportunities, universal access ------
+    var pools := {}
+    var approaches := {}
+    for style: String in STYLES:
+        var u := context("game", "a", style)
+        var keys: Array = ConversationObjectives.candidates(u.s.slice.state, u.sim, u.owner).map(func(r: Dictionary) -> String: return "%s:%s:%s" % [r.type, str(r.get("approach", "standard")), r.recipient])
+        keys.sort()
+        pools[JSON.stringify(keys)] = true
+        for k: String in keys: approaches[k.split(":")[1]] = true
+        u.s.close()
+    check(pools.size() == 1, "closeout 1: every style has the same set of reachable options (styles are not classes; only salience and timing differ)")
+    check(approaches.size() >= 4, "closeout 1: the shared pool offers several approaches (%s)" % ",".join(approaches.keys()))
+    var hv := context("game", "a", "Wildcard")
+    for k: String in ["honesty", "deception"]: hv.sim.roster[hv.owner].attributes[k] = 10
+    var hv_ok := ConversationObjectives.candidates(hv.s.slice.state, hv.sim, hv.owner).all(func(r: Dictionary) -> bool: return str(r.get("approach", "")) != "both_sides")
+    hv.s.close()
+    check(hv_ok, "closeout 2: high deception with high honesty never plays both sides (ability without willingness)")
     # ---- M7: Day 3 -> Day 6 adaptation and return, per style ----------------
     var adapted := 0
     var returned := 0

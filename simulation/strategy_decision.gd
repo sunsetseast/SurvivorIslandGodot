@@ -13,11 +13,14 @@ extends RefCounted
 ## share_information likewise switches between initiative and rapport.
 const TERMS := {
     "learn_unfamiliar":{"access":100},
-    "form_relationship":{"rapport":120, "commitment":120},
+    "form_relationship":{"rapport":120, "commitment":120, "recall_horizon":50},
     "learn_trust":{"inquiry":100},
-    "investigate":{"inquiry":100, "tolerance":30},
-    "verify_claims":{"accuracy":120},
-    "share_information":{"initiative":100, "rapport":100, "payoff_appetite":0, "confrontation":20},
+    # G1 closeout: confrontation drives the direct approach, deception (ability)
+    # the discreet one, memory the weight of older evidence (half weight, so the
+    # knowledge group keeps one full-weight channel per decision).
+    "investigate":{"inquiry":100, "tolerance":30, "confrontation":100, "deceit_skill":50, "recall_horizon":50},
+    "verify_claims":{"accuracy":120, "recall_horizon":50},
+    "share_information":{"initiative":100, "rapport":100, "payoff_appetite":0, "confrontation":30, "honest":100, "deceit_skill":50, "recall_horizon":50},
     "stance":{"deceit_skill":100, "suspicion":150, "tolerance":25},
 }
 ## Channels that only gate a decision (never summed into its score).
@@ -32,7 +35,123 @@ const PRESSURE_RESPONSE := {
 }
 const REASON_CODES := ["channel", "style_pref", "evidence", "threat_related", "day1_lone_sighting", "protects_ally", "discredit_rival", "inform_ally",
     "pressure_response", "preferred_not_viable", "misread_risk", "paranoia_weighting", "overconfidence", "edge", "evidence_fresh", "source_caution",
-    "ambiguity", "stir_source_caution", "anchor", "claim_contradicted"]
+    "ambiguity", "stir_source_caution", "anchor", "claim_contradicted", "style_notice", "approach", "willingness", "memory_recall", "timing"]
+
+## G1 closeout (owner item 1): style-shaped opportunity recognition. Every
+## approach below is generated for every style from the owner's own knowledge
+## (universal access; styles are not classes). Style only changes how salient
+## an approach is (NOTICE, at most STYLE_CAP) and when acting feels right
+## (TIMING, by the age of the owned evidence). Approaches:
+##   direct          - take it up with the person concerned (confrontation)
+##   indirect        - ask a trusted ally about it instead (discretion; deception skill)
+##   rivals_circle   - get closer to someone seen with a believed threat
+##   open            - pass news to a wider audience, not only trusted partners
+##   both_sides      - pass news to a believed threat too (willingness: low honesty)
+##   useful_partner  - approach someone seen contributing at camp
+const NOTICE := {
+    "Power Player":{"open":50, "direct":30, "both_sides":20, "indirect":-20},
+    "Social Genius":{"rivals_circle":30, "useful_partner":20, "direct":-40, "indirect":20},
+    "Shadow Strategist":{"indirect":60, "both_sides":30, "direct":-40, "open":-40},
+    "Competitive":{"useful_partner":60, "direct":40, "indirect":-30, "rivals_circle":-20},
+    "Wildcard":{"both_sides":50, "rivals_circle":30, "open":20, "direct":-20},
+    "Lethal Charmer":{"rivals_circle":60, "indirect":30, "both_sides":20, "direct":-40},
+}
+## Timing by evidence age: "fresh" = learned today, "settled" = a day or more.
+const TIMING := {
+    "Power Player":{"share_information":{"fresh":30}, "investigate":{"fresh":20}},
+    "Shadow Strategist":{"share_information":{"fresh":-30}, "investigate":{"settled":20}},
+    "Competitive":{"investigate":{"fresh":20}},
+    "Wildcard":{"share_information":{"settled":-20}},
+    "Lethal Charmer":{"form_relationship":{"fresh":20}},
+}
+## Highly honest contestants (willingness channel at or above this) never play
+## both sides; below it, willingness is a capped term (D-F52).
+const BOTH_SIDES_VETO := 40
+
+## Style-shaped extra opportunities from owned knowledge only. Never repeats a
+## (type, recipient) pair the base pool already has.
+static func opportunities(state: Dictionary, sim: SeasonSimulation, owner: String, p: Dictionary, appraisal: Dictionary, base: Array) -> Array:
+    var out: Array = []
+    var today := sim.day()
+    var edges: Dictionary = sim.social_state.owners[owner].edges
+    var have := {}
+    for c: Dictionary in base: have[str(c.type) + ":" + str(c.recipient)] = true
+    # Only people the owner can actually reach now (the initiative pool: same
+    # camp, available); style changes whom among them, never adds reach.
+    var reachable := {}
+    for c: Dictionary in SocialInitiative.pool(sim, owner): reachable[str(c.id)] = true
+    var add := func(type: String, to: String, ev: Array, approach: String) -> void:
+        if to == owner or not reachable.has(to) or not edges.has(to): return
+        var key := type + ":" + to
+        if have.has(key): return
+        have[key] = true
+        var c := {"type":type, "owner":owner, "recipient":to, "score":int(ConversationObjectives.TYPES[type].base), "evidence":ev, "approach":approach}
+        out.append(c)
+    var threats: Array = []
+    for who: String in appraisal.get("threats", {}):
+        if StrategyAppraisal.threat(appraisal, who) > 0: threats.append(who)
+    threats.sort()
+    var allies: Array = appraisal.get("allies", [])
+    var memory: Dictionary = state.memory
+    for row: Dictionary in ConversationMemory.recall(memory, owner, {"kinds":["observation", "opinion"]}, today):
+        if today - int(row.day) > int(p.horizon): continue
+        var pred := str(row.prop.get("pred", ""))
+        var args: Array = row.prop.get("args", [])
+        if pred == "seen_together" and row.channel == "firsthand" and args.size() >= 2:
+            var a := str(args[0]); var b := str(args[1])
+            for x: String in [a, b]:
+                if x in threats: add.call("form_relationship", b if x == a else a, [int(row.id)], "rivals_circle")
+            if today - int(row.day) <= 2:
+                if int(p.ch.honest) < BOTH_SIDES_VETO:
+                    for t: String in threats:
+                        if not t in [a, b]: add.call("share_information", t, [int(row.id)], "both_sides"); break
+                var ids: Array = edges.keys(); ids.sort()
+                for id: String in ids:
+                    var tr := int(edges[id].scores[1])
+                    if tr >= 500 and tr < 560 and not id in [a, b] and not id in threats: add.call("share_information", id, [int(row.id)], "open"); break
+        elif pred in ["says_distrusts", "says_trusts"] and row.channel == "told" and args.size() >= 2 and str(args[1]) == owner:
+            for ally: String in allies:
+                if ally != str(args[0]): add.call("investigate", ally, [int(row.id)], "indirect"); break
+    for m: Dictionary in sim.social_state.owners[owner].memories:
+        if int(m.kind) <= 4 and today - int(m.get("day", today)) <= 2:
+            var who := str(m.subject)
+            if edges.has(who) and int(edges[who].scores[0]) >= 400: add.call("form_relationship", who, [], "useful_partner")
+    return out
+
+## Approach, willingness, memory and timing terms (G1 closeout). One reason each.
+static func approach_terms(cand: Dictionary, p: Dictionary, appraisal: Dictionary, state: Dictionary, owner: String, today: int, why: Array) -> int:
+    var ch: Dictionary = p.ch
+    var delta := 0
+    var approach := str(cand.get("approach", "standard"))
+    match approach:
+        "direct":
+            var v := clampi(int(ch.confrontation), -STRAT_CAP, STRAT_CAP)
+            delta += v; why.append(["approach", "direct", "confrontation", v])
+        "indirect":
+            var v := clampi(int(ch.deceit_skill) / 2 - int(ch.confrontation) / 2, -STRAT_CAP, STRAT_CAP)
+            delta += v; why.append(["approach", "indirect", "deceit_skill", v])
+        "open":
+            var v := int(ch.confrontation) * 30 / 100
+            delta += v; why.append(["approach", "open", "confrontation", v])
+        "both_sides":
+            var w := clampi(-int(ch.honest), -STRAT_CAP, STRAT_CAP)
+            delta += w; why.append(["willingness", "honest", w])
+            if w > 0:
+                var skill := clampi(int(ch.deceit_skill) / 2, -STRAT_CAP / 2, STRAT_CAP / 2)
+                delta += skill; why.append(["approach", "both_sides", "deceit_skill", skill])
+    if approach != "standard":
+        var notice := int(NOTICE.get(p.style, {}).get(approach, 0))
+        if notice != 0: delta += notice; why.append(["style_notice", approach, notice])
+    var row := _evidence_row(cand, state, owner)
+    if not row.is_empty():
+        var age := today - int(row.day)
+        if age >= 2:
+            var v := clampi(int(ch.recall_horizon) * mini(age, 4) / 8, -STRAT_CAP, STRAT_CAP)
+            if v != 0: delta += v; why.append(["memory_recall", age, v])
+        var timing := int(TIMING.get(p.style, {}).get(str(cand.type), {}).get("fresh" if age == 0 else "settled", 0))
+        if timing != 0: delta += timing; why.append(["timing", "fresh" if age == 0 else "settled", timing])
+    return delta
+const STRAT_CAP := 60
 
 ## Utility of one candidate. `cand` carries type, recipient, evidence and the
 ## situational score already computed from edges and evidence by the caller.
@@ -101,6 +220,7 @@ static func utility(cand: Dictionary, p: Dictionary, appraisal: Dictionary, sim:
         if response != 0:
             response = response * (100 - int(ch.resilience) / 2) / 100
             delta += response; why.append(["pressure_response", response])
+    delta += approach_terms(cand, p, appraisal, state, owner, sim.day(), why)
     var pref := int(p.objective.get(type, 0))
     if pref != 0:
         delta += pref; why.append(["style_pref", p.style, pref])
@@ -185,6 +305,7 @@ const PLAY_PHRASES := {
 }
 const PLAY_FORBIDDEN := ["rival", "threat", "pressure", "wary", "weaken", "protect", "friend", "distrust", "suspect", "target", "ally", "stir"]
 static func play_view(entry: Dictionary) -> String:
+    # The approach stays Lab-only: the Play label never says how or why.
     return str(PLAY_PHRASES.get(str(entry.get("type", "")), "is going about camp"))
 
 ## Lab payload: the full reason list with numbers, readable as one line.
@@ -197,7 +318,8 @@ static func lab_line(entry: Dictionary, sim: SeasonSimulation) -> String:
             var v: Variant = w[i]
             text += " " + (who.call(str(v)) if v is String and sim.roster.has(str(v)) else str(v))
         bits.append(text)
-    var line := "day %d %s -> %s %s (score %d): %s" % [int(entry.get("day", 0)), who.call(str(entry.owner)), str(entry.type), who.call(str(entry.recipient)), int(entry.score), "; ".join(bits)]
+    var approach := str(entry.get("approach", "standard"))
+    var line := "day %d %s -> %s %s%s (score %d): %s" % [int(entry.get("day", 0)), who.call(str(entry.owner)), str(entry.type), who.call(str(entry.recipient)), "" if approach == "standard" else " [%s]" % approach, int(entry.score), "; ".join(bits)]
     var m: Dictionary = entry.get("manifest", {})
     if not m.is_empty():
         var rows: Array = m.rows.map(func(r: Array) -> String: return "#%d %s%s d%d" % [int(r[0]), str(r[1]), (" via " + who.call(str(r[2]))) if not str(r[2]).is_empty() else "", int(r[3])])

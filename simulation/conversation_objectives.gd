@@ -111,6 +111,19 @@ static func candidates(state: Dictionary, sim: SeasonSimulation, owner: String) 
             var weights: Array=s.prop.get("weights",[500,500])
             var ambiguity:=maxi(0,100-absi(int(weights[0])-int(weights[1]))/4)
             result.append(_cand("verify_claims", owner, str(s.prop.args[1]), ambiguity, s.support.duplicate()))
+    # G1 closeout: base candidates that take a claim up with the person it is
+    # about are the direct approach; style-shaped opportunities add the others.
+    for candidate: Dictionary in result:
+        if candidate.type == "investigate" and (candidate.recipient in appraisal.pressure_from or StrategyAppraisal.threat(appraisal, str(candidate.recipient)) > 0): candidate["approach"] = "direct"
+        elif candidate.type == "investigate" and not candidate.evidence.is_empty():
+            var ev: Dictionary = memory._index.get(owner, {}).get("rows", {}).get(int(candidate.evidence[0]), {})
+            var args: Array = ev.get("prop", {}).get("args", [])
+            if str(ev.get("channel", "")) == "told" and args.size() >= 2 and str(args[1]) == owner and str(candidate.recipient) != str(args[0]): candidate["approach"] = "indirect"
+        elif candidate.type == "share_information":
+            var tr: int = int(sim.social_state.owners[owner].edges[candidate.recipient].scores[1])
+            if StrategyAppraisal.threat(appraisal, str(candidate.recipient)) > 0 and int(sp.ch.honest) < StrategyDecision.BOTH_SIDES_VETO: candidate["approach"] = "both_sides"
+            elif tr < 650: candidate["approach"] = "open"
+    result.append_array(StrategyDecision.opportunities(state, sim, owner, sp, appraisal, result))
     for candidate: Dictionary in result:
         var style: String=str(sim.gameplay_styles.get(owner,""))
         var u := StrategyDecision.utility(candidate, sp, appraisal, sim, owner, state)
@@ -160,7 +173,7 @@ static func _trace(trace: Array, state: Dictionary, sim: SeasonSimulation, row: 
     var missing := StrategyDecision.preferred_not_viable(sp, pool)
     if not missing.is_empty(): why.append(["preferred_not_viable", missing])
     trace.append({"day":sim.day(), "tick":sim.tick, "owner":row.owner, "id":int(row.id), "type":row.type, "recipient":row.recipient, "score":int(row.score),
-        "evidence":row.evidence.duplicate(), "why":why, "alternatives":ranked.map(func(c: Dictionary) -> String: return "%s:%s:%d" % [c.type, c.recipient, int(c.score)]),
+        "evidence":row.evidence.duplicate(), "approach":str(cand.get("approach", "standard")), "why":why, "alternatives":ranked.map(func(c: Dictionary) -> String: return "%s:%s:%d" % [c.type, c.recipient, int(c.score)]),
         "hypothetical_target":appraisal.get("hypothetical_target", {}).duplicate(true), "under_pressure":bool(appraisal.get("under_pressure", false)),
         "manifest":manifest(state, sim, str(row.owner), appraisal, row.evidence, str(row.recipient))})
     if trace.size() > 512: trace.pop_front()

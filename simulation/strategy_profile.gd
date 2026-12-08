@@ -65,7 +65,7 @@ const STYLE_NUDGE := {
     "Power Player":{"initiative":40, "inquiry":20},
     "Social Genius":{"rapport":30, "access":20, "confrontation":-20},
     "Shadow Strategist":{"inquiry":60, "suspicion":30, "access":-20},
-    "Competitive":{"persistence":20},
+    "Competitive":{"initiative":20, "confrontation":20, "persistence":20},
     "Wildcard":{"tolerance":30, "payoff_appetite":20},
     "Lethal Charmer":{"rapport":30, "suspicion":20, "inquiry":10},
 }

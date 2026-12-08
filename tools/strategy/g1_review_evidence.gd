@@ -49,7 +49,9 @@ func _decide(c: Dictionary) -> Dictionary:
     var t: Dictionary = rows[0] if not rows.is_empty() else {}
     var e: Dictionary = trace[0] if not trace.is_empty() else {}
     var lab := StrategyDecision.lab_line(e, c.sim) if not e.is_empty() else ""
-    return {"choice":"%s>%s" % [t.get("type", ""), who.call(str(t.get("recipient", "")))], "score":int(t.get("score", 0)), "why":t.get("why", []), "lab":lab, "play":StrategyDecision.play_view(e) if not e.is_empty() else "", "entry":e}
+    var alts: Array = []
+    for i in mini(4, rows.size()): alts.append("%s>%s%s:%d" % [rows[i].type, who.call(str(rows[i].recipient)), "" if str(rows[i].get("approach", "standard")) == "standard" else "[%s]" % rows[i].approach, int(rows[i].score)])
+    return {"alts":alts, "choice":"%s>%s%s" % [t.get("type", ""), who.call(str(t.get("recipient", ""))), "" if str(t.get("approach", "standard")) == "standard" else "[%s]" % t.approach], "score":int(t.get("score", 0)), "why":t.get("why", []), "lab":lab, "play":StrategyDecision.play_view(e) if not e.is_empty() else "", "entry":e}
 
 ## Minimal consequence of the day's choice, because pure evaluation has no
 ## executed-objective loop: a social move raises familiarity with that person,
@@ -144,19 +146,27 @@ func _run() -> void:
     # B: a claim passed on by a source that names two people (a possible
     # stirrer, so the threat is discounted but the owner still feels named),
     # plus a fresh sighting of two other contestants.
-    for situation: String in ["A", "B"]:
-        for style: String in ["Power Player", "Competitive", "Wildcard", "Lethal Charmer"]:
-            for pname: String in ["midpoint", "people-reader", "interrogator"]:
+    for situation: String in ["A", "B", "C"]:
+        for style: String in STYLES:
+            for pname: String in ["midpoint", "people-reader", "interrogator", "paranoid schemer"]:
                 var c := _ctx(style, profiles[pname])
                 _day(c, 6)
                 if situation == "A":
                     _claim(c, c.third, c.fourth)
-                else:
+                elif situation == "B":
                     _claim(c, c.third, c.others[1])
                     _claim(c, c.others[2], c.others[1])
                     _seen(c, c.others[3], c.others[4])
+                else:
+                    # C: the owner was told the third role distrusts them (yesterday),
+                    # then saw the third role with someone today; a fellow
+                    # contestant was seen doing camp work.
+                    c.sim.social_state.owners[c.owner].edges[c.fourth].scores = [560, 590, 500, 250]
+                    _day(c, 5); _claim(c, c.third, c.fourth); _day(c, 6)
+                    _seen(c, c.third, c.others[0])
+                    c.sim.social_state.owners[c.owner].memories.append({"id":999, "subject":c.others[1], "kind":1, "key":"closeout:work", "tick":c.sim.tick, "day":6, "confidence":1000, "salience":500, "amount":0})
                 var r := _decide(c)
-                print("REV_M5 ", JSON.stringify({"situation":situation, "style":style, "profile":pname, "choice":r.choice, "why":r.why, "play":r.play}))
+                print("REV_M5 ", JSON.stringify({"situation":situation, "style":style, "profile":pname, "alts":r.alts, "choice":r.choice, "why":r.why, "play":r.play, "lab":r.lab}))
                 c.s.close()
     # ---- M7: Day 3 -> 4 -> 6 per style --------------------------------------
     for style: String in STYLES:

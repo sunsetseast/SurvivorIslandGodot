@@ -1,5 +1,20 @@
 # Phase 5G G1 gate evidence
 
+> **Gap pass (Dec 8, after the owner declined approval).** Resolution of the closeout items so far:
+>
+> | Item | Status |
+> |---|---|
+> | 1 style-aware opportunities | done (D-F52): shared pool with approaches, style salience and timing; universal access tested; midpoint A 4, B 2, C 4 distinct of 6 (G1_GAP_REREVIEW.md) |
+> | 2 attribute effects | done for aggression, deception, memory under (a) and (d); honesty under (a) only, (d) is a documented G2 dependency |
+> | 3 strategic diversity comparisons | partial: six styles x four profiles x three situations in `g1_review_evidence.gd`; wide-spread fixture not added |
+> | 4 evaluate indexing and perf rerun | not started (budget) |
+> | 5 build stamp and version fence | done (D-F53), tested |
+> | Competitive vector | nudges added (initiative, confrontation), useful_partner and direct salience |
+> | SS cool-down, wider autonomy | dropped (optional) |
+> | Listener-side detection, vote-intention rows | G2a items by design |
+>
+> Sections below describe the pre-gap-pass state where they differ.
+
 *Status: implemented, reviewed (authenticity review M1 to M7 resolved) and verified on draft PR #37 (`phase5g-g1`, stacked on `phase5e1-m5` d37febe). G2 is not started (D-OWN11). Calibrated against owner-private aggregates, Dec 8 (principles only; no figure from them appears in code, tests, docs or this report). All fixtures are synthetic.*
 
 ## 1. Summary, commit and PR
