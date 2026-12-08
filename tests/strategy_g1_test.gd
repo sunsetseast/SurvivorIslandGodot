@@ -29,8 +29,9 @@ static func set_roster(sim: SeasonSimulation, kind: String, owner: String) -> vo
     for i in ids.size():
         var at := {}
         for k in attrs.size():
-            at[attrs[k]] = 5 if kind == "a" else 7 + (i * 7 + k * 3) % 3
-        if ids[i] == owner: for key: String in attrs: at[key] = 5 if kind == "a" else 8
+            # (w) wide spread: 2..10 in a deterministic pattern; the owner at 6.
+            at[attrs[k]] = 5 if kind == "a" else (2 + (i * 5 + k * 3) % 9 if kind == "w" else 7 + (i * 7 + k * 3) % 3)
+        if ids[i] == owner: for key: String in attrs: at[key] = 5 if kind == "a" else (6 if kind == "w" else 8)
         sim.roster[ids[i]]["attributes"] = at
 
 ## Contexts on the shared "E" Lab island. Edges are set so every context has
@@ -302,7 +303,7 @@ func _run() -> void:
     check(absi(rk.r9_a2.capped) <= StrategyProfile.RISK_CAP and absi(rk.r2_a9.capped) <= StrategyProfile.RISK_CAP, "risk group combined effect is capped")
     # ---- C1: identical situation, different styles (all-5 and band) --------
     var c1_vectors := {}
-    for roster: String in ["a", "d"]:
+    for roster: String in ["a", "d", "w"]:
         for ctx: String in ["relationship", "information", "game"]:
             var tops := {}
             for style: String in STYLES:
@@ -392,7 +393,7 @@ func _run() -> void:
     # information, verification and game-stage contexts plus three disclosure
     # situations, for a neutral style and two styled owners. A changed or
     # missing option or a changed stance counts 100.
-    for roster: String in ["a", "d"]:
+    for roster: String in ["a", "d", "w"]:
         var effects := {}
         var total := 0
         var ctxs: Array = []
@@ -401,7 +402,7 @@ func _run() -> void:
                 var c := context("information" if ctx == "verify" else ctx, roster, style)
                 if ctx == "verify": ConversationMemory.believe(c.s.slice.state.memory, c.owner, {"subject":c.third, "prov":"suspicion", "support":[1, 1], "confidence":300, "day":1, "prop":{"pred":"conflicting_claims", "args":[c.fourth, c.third], "weights":[400, 450]}})
                 ctxs.append(c)
-        var levels: Array = [2, 8] if roster == "a" else [7, 9]
+        var levels: Array = [7, 9] if roster == "d" else [2, 8]
         for attr: String in StrategyProfile.CHANNELS.values():
             var e := 0
             for c: Dictionary in ctxs:
@@ -444,7 +445,7 @@ func _run() -> void:
         # Honesty under (d): no diagnostic context offers a deceptive option the
         # least honest member of a high-honesty band would cross into (recorded
         # as a G2 dependency, not forced).
-        for attr: String in (["honesty", "deception", "memory", "aggression"] if roster == "a" else ["deception", "memory", "aggression"]):
+        for attr: String in (["honesty", "deception", "memory", "aggression"] if roster != "d" else ["deception", "memory", "aggression"]):
             check(int(effects[attr]) > 0, "closeout item 2 (%s): %s has a measurable effect on choices" % [roster, attr])
     var phrases_ok := true
     for v: String in StrategyDecision.PLAY_PHRASES.values():

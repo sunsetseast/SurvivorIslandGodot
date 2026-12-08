@@ -5,7 +5,9 @@ const STYLES := ["Power Player", "Social Genius", "Shadow Strategist", "Competit
 var who: Callable
 func _initialize() -> void: _run.call_deferred()
 
-func _ctx(style: String, profile: Dictionary = {}, cast_band := false) -> Dictionary:
+## cast: "" all-5, "band" compressed band (d), "wide" wide spread (w: 2..10).
+func _ctx(style: String, profile: Dictionary = {}, cast_band := false, cast := "") -> Dictionary:
+    if cast_band: cast = "band"
     var s := ConversationSliceSession.new(); s.start("E", 42)
     var sim := s.lab.sim
     var c := {"s":s, "sim":sim, "owner":str(s.lab.roles.partner), "me":s.lab.player(), "third":str(s.lab.roles.third), "fourth":str(s.lab.roles.fourth)}
@@ -13,9 +15,9 @@ func _ctx(style: String, profile: Dictionary = {}, cast_band := false) -> Dictio
     var attrs: Array = StrategyProfile.CHANNELS.values() + StrategyProfile.NOT_STRATEGIC
     for i in ids.size():
         var at := {}
-        for k in attrs.size(): at[attrs[k]] = 7 + (i * 7 + k * 3) % 3 if cast_band else 5
+        for k in attrs.size(): at[attrs[k]] = 7 + (i * 7 + k * 3) % 3 if cast == "band" else (2 + (i * 5 + k * 3) % 9 if cast == "wide" else 5)
         if ids[i] == c.owner:
-            for key: String in attrs: at[key] = 5
+            for key: String in attrs: at[key] = 5 if cast == "" else (6 if cast == "wide" else 8)
             for key: String in profile: at[key] = profile[key]
         sim.roster[ids[i]]["attributes"] = at
     StrategyProfile.freeze(sim)
@@ -168,6 +170,25 @@ func _run() -> void:
                 var r := _decide(c)
                 print("REV_M5 ", JSON.stringify({"situation":situation, "style":style, "profile":pname, "alts":r.alts, "choice":r.choice, "why":r.why, "play":r.play, "lab":r.lab}))
                 c.s.close()
+    # ---- Closeout: wide-spread fixture (w) for situations A, B, C ----------
+    for situation: String in ["A", "B", "C"]:
+        for style: String in STYLES:
+            var c := _ctx(style, {}, false, "wide")
+            _day(c, 6)
+            if situation == "A":
+                _claim(c, c.third, c.fourth)
+            elif situation == "B":
+                _claim(c, c.third, c.others[1])
+                _claim(c, c.others[2], c.others[1])
+                _seen(c, c.others[3], c.others[4])
+            else:
+                c.sim.social_state.owners[c.owner].edges[c.fourth].scores = [560, 590, 500, 250]
+                _day(c, 5); _claim(c, c.third, c.fourth); _day(c, 6)
+                _seen(c, c.third, c.others[0])
+                c.sim.social_state.owners[c.owner].memories.append({"id":999, "subject":c.others[1], "kind":1, "key":"closeout:work", "tick":c.sim.tick, "day":6, "confidence":1000, "salience":500, "amount":0})
+            var r := _decide(c)
+            print("REV_WIDE ", JSON.stringify({"situation":situation, "style":style, "choice":r.choice, "why":r.why}))
+            c.s.close()
     # ---- M7: Day 3 -> 4 -> 6 per style --------------------------------------
     for style: String in STYLES:
         var c := _ctx(style)

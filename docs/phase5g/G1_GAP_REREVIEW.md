@@ -31,4 +31,28 @@ Branch `phase5g-g1`, draft PR #37. Synthetic fixtures, seed 42. Partial pass: ow
 | 39 | 1.81 / 6.29 / 19.83; 77.8 / 78.9 | 2.74 / 8.68 / 205.75; 83.8 / 87.5 | 1.95 / 5.93 / 25.49; 87.1 / 93.3 |
 
 - Honest reading: the index removes the late-season row-scan cost (day-39 boundary mean back to within 8% of baseline, p95 below baseline, the 206 ms outlier gone). It does **not** bring the all-owner evaluate cost back to baseline: that cost is now the closeout's opportunity generation and appraisal (a second pool call per owner), +60% at days 4 and 14 and +10% at day 39. Single-boundary maxima remain noise-sensitive. Save sizes are identical before and after the index.
-- Web export timing: not run (no local Web timing harness; deploys and preview changes are out of scope).
+- Web export timing: not run. There is no local Web timing harness, and building or deploying one is out of scope (no deploys or preview changes).
+
+## 5. Validation (head e82aa57)
+- Full local `ci/test-simulation.sh` (Godot 4.7.2 headless, run after the index): exit 0. Includes deterministic replay and v8/v9 pinned hashes (`conversation_m4_test` 66/0), persistence (28/0), long memory (20/0), authenticity/privacy (14/0), P0a (21/0), `strategy_g1_test` 100/0 (version fence, universal access, Play private-motive check, dominance), slice flow 888/0, initiative 184/0 + report 26/0.
+- CI f3e548f: Character Lab 48176254092, Web Preview 48176254123, Tonsai 48176254307 all success. CI e82aa57: Lab 48189288176, Web 48189288124, Tonsai 48189288123 started ~6:55 PM ET.
+
+## 6. Not done / limitations
+- Wide-spread fixture (L5) done (§7). Honesty under the compressed band has no G1 context (G2 commitments).
+- All-owner evaluate cost above baseline at days 4–14 (opportunity generation); Web export timing not run.
+- Midpoint situation B stays mostly convergent (sharing with a trusted ally is the rational top choice).
+
+## 7. Wide-spread fixture (w) across all six styles (L5)
+- Fixture (w): a synthetic cast with every attribute 2..10 in a fixed deterministic pattern (chosen without reference to any population figure); the owner sits at 6. No weight was changed for it; same situations A, B and C and the same pinned seed 42 as the midpoint runs. Tool: `tools/strategy/g1_review_evidence.gd` (REV_WIDE), dominance in `tests/strategy_g1_test.gd` (roster=w).
+- Owner at the wide cast's centre (6), so its attribute channels are near 0, like the midpoint owner under the all-5 cast. Consequently the top choices match the midpoint runs:
+
+| situation | (a) midpoint | (w) wide spread | (w) choices |
+|---|---|---|---|
+| A pressure, no sighting | 4 of 6 | 4 of 6 | PP, CO investigate third [direct]; SS, WC ask fourth [indirect]; SG bonds with third; LC bonds with fourth (ally) |
+| B claim from possible stirrer + fresh sighting | 2 of 6 | 2 of 6 | SS asks fourth [indirect]; all others share with fourth |
+| C claim yesterday + sighting today + camp work seen | 3 of 6 | 3 of 6 | PP, CO, WC, LC share openly with the player; SG bonds with third; SS asks fourth [indirect] |
+
+- Correction: the earlier gap-pass note said midpoint C had 4 distinct choices; on the current code (after removing the Social Genius open-share salience) it is 3, and Lethal Charmer shares openly in C.
+- Different attribute profiles within a style still move choices (people-reader: A 6, B 5, C 3 distinct out of six styles).
+- Dominance (limit 300 per mille): (a) top interrogation 237, 14 of 17 move choices; (d) top 263, 13 of 17; **(w) top interrogation 233, 14 of 17** (honesty 196, likeability 160, paranoia 139). Under (w) deception 12, aggression 53, memory 9 and honesty 196 per mille have effects.
+- Limitation: fixture (w) tests a wide cast around a mid owner; it does not show wide *within-owner* attribute spread at once (one-at-a-time ±3 levels are what the dominance diagnostic varies).

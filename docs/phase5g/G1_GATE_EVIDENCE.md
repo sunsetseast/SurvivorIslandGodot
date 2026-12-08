@@ -6,7 +6,7 @@
 > |---|---|
 > | 1 style-aware opportunities | done (D-F52): shared pool with approaches, style salience and timing; universal access tested; midpoint A 4, B 2, C 4 distinct of 6 (G1_GAP_REREVIEW.md) |
 > | 2 attribute effects | done for aggression, deception, memory under (a) and (d); honesty under (a) only, (d) is a documented G2 dependency |
-> | 3 strategic diversity comparisons | partial: six styles x four profiles x three situations in `g1_review_evidence.gd`; wide-spread fixture not added (budget) |
+> | 3 strategic diversity comparisons | done: six styles x four profiles x three situations, plus wide-spread fixture (w): distinct of 6 = A 4, B 2, C 3 (same as midpoint); dominance (w) top 233 per mille, 14 of 17; see G1_GAP_REREVIEW.md §7 |
 > | 4 evaluate indexing and perf rerun | done (D-F54): behavior-identical (state, engine and decision-trace hashes equal at days 4/9/14); idle paired perf: day-39 boundary mean 1.95 vs baseline 1.81 ms, p95 5.93 vs 6.29; all-owner evaluate still above baseline at days 4/14 (+60%), see G1_GAP_REREVIEW.md §4; Web timing not run |
 > | 5 build stamp and version fence | done (D-F53), tested |
 > | Competitive vector | nudges added (initiative, confrontation), useful_partner and direct salience |
