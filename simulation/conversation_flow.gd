@@ -379,7 +379,7 @@ static func npc_stance(sim: SeasonSimulation, npc: String, other: String, listen
     if other.is_empty(): return "withheld"
     var p := ConversationObjectives.profile(sim, npc)
     var deception := int(sim.roster[npc].attributes.get("deception", 5))
-    if int(p.candor) >= 0: return "sincere"
+    if int(p.candor) >= ConversationObjectives.CANDID_OPEN: return "sincere"
     # Concealment is cheaper than lying. False covers require a real protected
     # relationship and a risky, guarded competitor. Concealment is the default
     # unless protecting that relationship outweighs the cost of a false cover.

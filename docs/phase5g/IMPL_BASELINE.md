@@ -56,7 +56,7 @@ P0a in MILESTONES.md is: Day-1 bonding priority over investigation, `conflicting
 | #2 stir-conflict intent | **Done in M4** (`a484162`) | player move `stir_conflict` in `conversation_moves.gd`, host truth with `intention: stir_conflict` in `conversation_slice.gd`, listener reaction line | NPC-side source naming does not yet consider a stirring speaker (naming rule is Wildcard with risk ≥ 5); folded into G1's speaker-belief stance work |
 | #5 false-claim rarity before the first Tribal | **Largely done in M4** (`0b639c8`) | `conversation_flow.gd` stance: false covers need deception ≥ 7, guard ≥ 4, a protected relationship, and protection value above a day-scaled cover cost; all-5 contestants return `sincere`; no seed or identity unlocks lying | calibration belongs to the G1 `StrategyProfile`/`stance` replacement; a rarity measurement on the synthetic fixtures |
 | #7 sharer's motive | **Partly done** | listener-side `possible_sharer_interest` belief (`assess_source`) discounts a source with a prior conflicting statement; told confidence cap 600 remains | speaker-side motive (what the sharer gains) is a G1 appraisal input, not a P0a patch |
-| Neutral-centred candor | **Not done** | `ConversationObjectives.profile`: `candor = honesty·2 − deception − paratend/2 − 7` is −4 at all-5, and `STYLE_BIAS` still carries `candor −3` for Lethal Charmer | **P0a:** minimal centred formula; superseded in G1 by the StrategyProfile (ARCH §2.2) |
+| Neutral-centred candor | **Done in P0a** (was not done at `d37febe`) | `ConversationObjectives.profile`: `candor = honesty·2 − deception − paratend/2 − 7` is −4 at all-5, and `STYLE_BIAS` still carries `candor −3` for Lethal Charmer | **P0a:** minimal centred formula; superseded in G1 by the StrategyProfile (ARCH §2.2) |
 | Tonsai deck-traffic CI flake | out of scope | documented as intermittent physics/test-order in the M4 validation file | none for 5G; v8/v9 untouched |
 **Net P0a work:** one small, tested change (neutral-centred candor and its dependants) plus an evidence pass; everything else is verification only. No fix is duplicated.
 
@@ -124,3 +124,10 @@ Run: `GODOT_BIN=<godot-4.7.2> bash ci/test-simulation.sh` (Godot 4.7.2, Linux he
 | G1b | knowledge view, appraisal, candidates, utility, choice, reason log with mistake codes; speaker-belief-only stance | paired hidden-state tests; reason coverage 100% | 3–4 |
 | G1c | differentiated synthetic fixtures, controlled comparisons C1–C6 (G1 subset), Lab trace view, number-free Play payload test, perf and save evidence, gate report | comparison and trace evidence; performance and save compatibility figures | 3 |
 | **Total** | | | about 12–14, in two usage windows with a checkpoint after P0 and after G1a |
+
+## 11. P0 results
+
+*Status: verified (full `ci/test-simulation.sh` run on this branch, exit 0).*
+- **P0a:** candor is centred (an all-5 contestant is 0 on every profile term); the change preserves behavior exactly (`CANDID_OPEN = 4`, `share_information` base 380 to 356). New suite `tests/conversation_p0a_test.gd` (21 checks, 0 failures) is registered in `ci/test-simulation.sh`. Before/after evidence: `docs/phase5g/P0A_TRANSCRIPTS.md`.
+- **P0b:** measurement tool `tools/strategy/p0b_baseline.gd` and recorded figures in `docs/phase5g/P0B_BASELINE.md`, with the v8/v9 result and the desktop-only limits statement.
+- No G2-or-later work is started; D-OWN11 still applies.

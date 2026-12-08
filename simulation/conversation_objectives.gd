@@ -15,8 +15,19 @@ const TYPES := {
     "learn_trust":{"motive":"bond", "agenda":"probe_trust_map", "base":300},
     "investigate":{"motive":"bond", "agenda":"verify_observation", "base":280},
     "verify_claims":{"motive":"bond", "agenda":"verify_observation", "base":280},
-    "share_information":{"motive":"share_news", "agenda":"check_in", "base":380},
+    # P0a: 356 = the former 380 minus the 24 points the miscentred candor term
+    # (-4 at all-5) used to subtract, so every score and ranking is unchanged.
+    # G1 replaces these starting values with StrategyProfile weights.
+    "share_information":{"motive":"share_news", "agenda":"check_in", "base":356},
 }
+## Phase 5G P0a: every profile term is centred so an all-5 contestant scores 0
+## (candor included). Candor at or above CANDID_OPEN means openly candid even
+## when guarded. The value 4 is the threshold the pre-centring formula used
+## implicitly (its constant offset was -7 instead of -3, a uniform +4 shift), so
+## disclosure behavior and every objective score at every attribute set are
+## unchanged (see the `share_information` base below).
+const CANDID_OPEN := 4
+
 ## Verbatim catalog style strings (directive §4); tendencies, not scripts.
 const STYLE_BIAS := {"Power Player":{"info":3, "risk":3}, "Social Genius":{"social":4}, "Shadow Strategist":{"info":4, "guard":3},
     "Competitive":{"risk":2}, "Wildcard":{"risk":4}, "Lethal Charmer":{"social":3, "guard":2, "candor":-3}}
@@ -41,7 +52,7 @@ static func profile(sim: SeasonSimulation, id: String) -> Dictionary:
     var at: Dictionary = sim.roster[id].get("attributes", {})
     var a := func(k: String) -> int: return clampi(int(at.get(k, 5)), 1, 10)
     var p := {"info":a.call("interrogation") + a.call("awareness") + a.call("paratend") - 15, "social":a.call("connections") + a.call("likeability") + a.call("alliances") - 15,
-        "candor":a.call("honesty") * 2 - a.call("deception") - a.call("paratend") / 2 - 7, "guard":a.call("paratend") + a.call("deception") - a.call("connections") - 5,
+        "candor":a.call("honesty") * 2 - a.call("deception") - a.call("paratend") / 2 - 3, "guard":a.call("paratend") + a.call("deception") - a.call("connections") - 5,
         "risk":a.call("risk") + a.call("bigmove") - a.call("paratend") - 5}
     var bias: Dictionary = STYLE_BIAS.get(str(sim.gameplay_styles.get(id,"")), {})
     for k: String in bias: p[k] = int(p[k]) + int(bias[k])

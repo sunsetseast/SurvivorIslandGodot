@@ -425,7 +425,7 @@ func npc_exchange(a: String, b: String, row: Dictionary) -> Dictionary:
         return result
     var place := str(seen.get("place", "")) if not str(seen.get("place", "")).is_empty() else "camp"
     var p := ConversationObjectives.profile(sim, a)
-    if seen.is_empty() or bool(seen.get("confidential",false)) or int(p.guard) >= 6 and int(p.candor) < 0:
+    if seen.is_empty() or bool(seen.get("confidential",false)) or int(p.guard) >= 6 and int(p.candor) < ConversationObjectives.CANDID_OPEN:
         _npc_line(a, "npc_withhold_seen", {}, exchange)
         host_truth({"speaker":a, "listener":b, "pred":"seen_together", "about":str(seen.get("subject", "")), "stance":"withheld"})
     else:
