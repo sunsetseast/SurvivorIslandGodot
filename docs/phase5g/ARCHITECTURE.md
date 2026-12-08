@@ -4,7 +4,7 @@ Status tags: verified, owner-approved, proposed, future dependency, experimental
 
 
 Status: design proposal (deliverables 4, 6–11, 13–15, 17–20). No code. Baseline `phase5e1-m5` @ `d37febe`, as audited in AUDIT.md (cited as `A§n`). Other inputs: the authenticity spec (`S§x`, sections A–H), the player-experience spec (`PX§n`), and the decision register (`D-*`).
-Owner decisions D-OWN1–D-OWN10 (Dec 8, 2026; DECISIONS.md) are incorporated: alliances from arrival, group conversations, a limited strategic time window, mistakes without quotas, a lightweight journal, "Make a Move", diagnostics instead of forced balance, and aggregate-only catalog calibration. All seven earlier open questions are answered (§20).
+Owner decisions D-OWN1–D-OWN10 (Dec 8, 2026; DECISIONS.md) are incorporated: alliances from arrival, group conversations, a limited strategic time window, mistakes without quotas, a lightweight journal, "Make a Move", diagnostics instead of forced balance, and aggregate-only catalog calibration. All seven earlier open questions are answered (§20). The owner approved this architecture at commit `57a8729` and authorized only P0a, P0b and G1 (D-OWN11); six clarifications (D-OWN12–D-OWN17) are folded in below and listed in §22.
 Labels: **[E]** a fact about current code, always with an AUDIT citation · **[P]** proposed here · **[F]** future phase · **[open]** owner decision.
 Fixed inputs (D3): style names and assignments and the 27 attribute keys and ratings stay unchanged. Tuning tables (`STYLE_BIAS`, `OBJECTIVE_BIAS`) are implementation values and may change.
 
@@ -26,6 +26,7 @@ Fixed inputs (D3): style names and assignments and the 27 attribute keys and rat
 | 17 Future integration | §16 |
 | 18–20 Lab, scenarios, validation | §12–§14 |
 | Owner: group conversations (D-OWN2) | §10.6 |
+| Owner approval clarifications C1–C6 (D-OWN12–D-OWN17) | §22 |
 | Owner: strategic time window (D-OWN5) | §5.6 |
 | Owner: journal (D-OWN1, D-OWN7) | §10.4 |
 | Owner: controlled comparisons, diagnostics (D-OWN6, D-OWN9, D-OWN10) | §2.4, §13.3, §13.4, §13.5 |
@@ -85,6 +86,7 @@ None of these triggers runs per frame.
 | persistence | focus | threshold for switching plans late |
 
 Style vectors (S§A.1, S§G5 retune, D-O8). Expressed as tendency nudges plus objective preferences:
+*(C5, D-OWN16: every weight, threshold, cap and limit in this section and in §2.3 is a **starting hypothesis**, not a balance rule. Nothing restricts a behavior arbitrarily. Two checks are required in G1: a **double-counting audit** that no attribute and no correlated pair of attributes feeds more than one layer of the same decision at full weight (a table of attribute → layers, reviewed in the Lab), and an **attribute-dominance diagnostic** that no single attribute explains a disproportionate share of decision variance across layers. Natural-season coverage is evidence, not a target, and no statistical distinctness is forced.)*
 - **PP:** lead, inquiry (direct), pitch/recruit objectives; **no risk nudge**.
 - **SG:** sociability, repair, consensus; low pressure.
 - **SS:** inquiry (indirect), guard, small circles; delegation used for cover.
@@ -169,7 +171,8 @@ Outcomes: agree, hedge, counter, delay, decline, or **false yes**.
 - **Cost of breaking** = `honesty_cost` + witness count + age + (`core` ? high : low) + jury flag [F].
 - **Breach consequences are knowledge-gated** (S§G8, agreed, D-F14). A `betrayal` memory row (class exists, A§2.2) and trust deltas apply only to owners who hold firsthand or told evidence of the breach.
 - **Flips** need a destination plan (S§B8).
-- **Lifecycle (R10).** Beyond leave: `excluded` (others stop including the owner, as the owner perceives), `dissolved` (the owner's believed roster falls below 2), fracture into sub-pairs (a pact that exceeds majority+2 logs `dissolved` and spawns `pair` rows for members who still hold a bond; S§B3), and `repaired` (after a repair exchange clears the incident). Evidence rules for `pledge`/`pact` outside votes: kept = the promised protection or information observably happened (the owner's own rows); broken = the owner learns of an act contrary to it (firsthand or told). Each status row stores `evidence[]`.
+- **Instability is a reason, not an event (C2, D-OWN13, D-F31).** An unstable pact (§4.1), a lost number, a broken promise or a bottom belief raises **reasons to reconsider, negotiate, defect or split**; it never auto-dissolves an agreement and never auto-spawns new ones. Dissolving or fracturing is always an owner's own chosen action (leave, propose a split). A member may **leave with no alternative arranged** (independence, uncertainty or a temporary minority). New agreements need each member's individual consent (§4.3). No relationship is created because it would be convenient for the simulation.
+- **Lifecycle (R10).** Beyond leave: `excluded` (others stop including the owner, as the owner perceives), `dissolved` (recorded by an owner when they conclude, from their own belief, that fewer than 2 members remain; never automatic), and a **split** that members themselves choose, where each new `pair` still needs both members' consent (C2; S§B3), and `repaired` (after a repair exchange clears the incident). Evidence rules for `pledge`/`pact` outside votes: kept = the promised protection or information observably happened (the owner's own rows); broken = the owner learns of an act contrary to it (firsthand or told). Each status row stores `evidence[]`.
 
 ### 4.5 Exclusion and bottom detection
 Being left out is detected from one's own memory: no plan talk with members for 2+ days while sightings show members talking privately (sightings, A§2.1). It produces a `bottom` belief and a defection-risk reason code.
@@ -179,7 +182,7 @@ Being left out is detected from one's own memory: no plan talk with members for 
 *Status: proposed.*
 ### 5.1 Plan lifecycle
 - **Before a vote context:** every plan is `hypothetical` (S§P4, D-O4 agreed). Hypothetical talk uses the existing disabled intent `if_we_lose` (A§2.3), enabled additively.
-- **When a context opens:** plans become `live`.
+- **When a context opens (C4, D-OWN15):** hypothetical plans **never auto-become live commitments**. The contestant re-assesses the result, eligibility, relationships and information, and the plan may stay hypothetical, be revised, become irrelevant (`moot`) or be abandoned. A plan is `live` only when its owner re-evaluates and chooses it; a context opening is a prompt to re-evaluate, not a transition.
 - **When a condition fails:** the plan is `moot`, never `broken`.
 - **Content:** plans hold intentions only.
 
@@ -270,6 +273,13 @@ Neutral-centring (§2.2) and the honesty-driven rule above fix all three. That i
 - **Result:** a T4 suspicion belief `possible_lie` with a **confidence** (the graded strength) and support ids. There is never a truth marker (X11, S10). A keyed hash breaks near-ties only.
 - **Later evidence:** a tally or a witness raises the belief to a `contradiction` and a `betrayal` row (knowledge-gated).
 - **Several listeners (D-F23).** Each hearer runs this test independently on their own evidence; there is no shared detection result. A hearer may interject (public call-out) or keep a private suspicion; others who hear a call-out receive it as a claim, not a truth. See §10.6.3.
+
+### 7.3a Owner-specific intelligence (C1, D-OWN12, D-F30) [P]
+- **Speaker side.** Every lie, conceal and disclose decision (`stance`, circle choice, leak choice, cover choice, group truth mode) reads **only what the speaker knows, believes or suspects** about the listener. It never reads the listener's actual awareness, private evidence, hidden intentions or true loyalty. A speaker's estimate of a listener comes from the speaker's own memory rows and beliefs (`SocialState` edges, T4 beliefs, sightings).
+- **Listener side.** Interpretation and detection use the **listener's own attributes and owned evidence** (§7.3). The speaker's `deceit_skill` affects only how convincing the line is to the listener.
+- **Suspicion is not proof.** A `possible_lie` belief carries a graded confidence and is never a truth marker; no code path may promote it to "known false" without a contradicting evidence row the believer owns. No NPC "just knows" that a statement is false.
+- **Whole pipeline.** The rule applies to appraisal, candidate generation, utility, choice, leak and circle decisions, and group conversations (§10.6.3). Enforcement: the knowledge view (§2.1) is the only input type the decision code accepts; a lint and a Lab test fail if decision code reads another owner's rows, listener `actual` or `perceived`, or Lab truth; paired tests change the listener's hidden state while holding the speaker's knowledge fixed and require the speaker's decision to be identical.
+
 
 ### 7.4 Friendship ≠ trust ≠ loyalty (§8)
 - **Separate stores.** Affinity and trust are separate edge dimensions (A§2.1). Loyalty is per agreement (§4.4).
@@ -389,7 +399,10 @@ Style weights follow S§A.1 "threat assessment". Reputation is the aggregate of 
 - **Joining and leaving.** Participants arrive by invitation either way: the player picks "bring someone in" (person category), or an NPC walks over and sends a join request, shown as the existing approach card (accept, later, brush off). A participant leaves by walking beyond conversation distance or by closing; if the primary leaves, the next participant becomes primary. Join and leave append events and a short narration beat.
 - **Three tiers of presence**, using only existing observers (`dynamics_observer` modes `nearby` and `hearing`; A§2.3, `_bystanders`, `_audience`): *participant* (hears content, may speak); *sees* (today's M5 sighting, no content); *overhears* (a non-participant who passes the existing hearing check).
 - **Existing privacy flag.** `private_enough()` today means no audience around the pair. For a group it counts only non-participants, so the 1:1 meaning is unchanged.
-- **NPC↔NPC.** In G2 groups exist when the player is present. NPC pacts still form from pairwise rows (§4.2). NPC-only trios reuse the same `participants` mechanism for pitch objectives and arrive with the agendas in G4.
+- **NPC-only groups (C3, D-OWN14, D-F32).** Autonomous NPC-only group conversations in the physical world are **required for final 5G acceptance**; the player-facing group milestone (G2a) may come first, but a 1:1 fallback is not a substitute. They use the same `participants` mechanism and the same observer/overhearer rules as player groups, run by initiative with no player involvement, and arrive as the NPC group step before final acceptance (MILESTONES.md).
+- **Group size (explicit).** A group has **2–3 NPCs**. **The player counts separately**: with the player present, a group is the player plus 2–3 NPCs (up to 4 participants); without the player, an NPC-only group is 2–3 NPCs. A conversation of exactly 2 people remains the 1:1 path.
+- **Player approaches a group in progress.** The NPCs decide, from their own knowledge and objectives (§7.3a): continue as they were, stop or change the subject, invite the player in, exclude the player, grow suspicious, conceal the topic, or move to a more private place. None of these is scripted, and all use existing approach, initiative and physical-privacy mechanics.
+- **Observers and overhearers.** A non-participant who only *sees* a conversation learns **no contents** (a sighting only). An *overhearer* learns **only the statements actually heard** (those passing the hearing check, in whole lines), never earlier or later lines, intentions or the topic of what was not heard.
 
 **10.6.2 Who learns what.**
 - **Participants** each get a `told` memory row for every line they hear (addressed or not), with `witnesses` = all participants and a new additive field `heard_as ∈ {addressed, present, overheard}` (a missing value reads as `addressed`, so older saves load). They know who else heard.
@@ -426,7 +439,7 @@ Style weights follow S§A.1 "threat assessment". Reputation is the aggregate of 
 
 *Status: experimental (v10 pathway; v8/v9 unchanged).*
 - **Unchanged:** `SeasonSimulation.snapshot/restore`, `NORMAL_PLAY_MAX_RULESET = 8`, `RULESET_VERSION = 9`, the server target 7, and v9 `SocialExchange` (A§2.6). `V9_MAX_BYTES` is not touched.
-- **v10 slice:** gains the `strategy` key additively. `ConversationSlice.FORMAT` stays 1, and a missing key means empty (the same pattern as M3 tiers and M4 `objectives`). Island and season-store envelopes are unchanged (`ConversationIslandSave`, `ConversationSeasonStore`, A§2.6). Older v10 saves load. A new save opened by an older v10 build keeps the unknown key untouched, because `ConversationSlice._init` duplicates the saved state and `to_dict` writes it back whole (A§2.6).
+- **v10 slice and version fence (C6, D-OWN17, D-F33):** the slice gains the `strategy` key additively, but an additive key alone is **not** protection: today an older v10 build keeps an unknown key and then silently advances the season (A§2.6). Both loaders already reject any slice whose `format` is not 1 (`conversation_slice_save.gd`, `conversation_island_save.gd` `[E]`). Therefore: (1) a 5G build writes `format: 2` and a `strategy.format` only when strategic state exists, and keeps `format: 1` while `strategy` is empty, so earlier preview saves and untouched seasons stay loadable by older builds; (2) older builds then **refuse** a format-2 save with the existing `wrong_format`/schema reason and cannot advance it; (3) 5G builds load format 1 (migrating in memory to an empty `strategy`) and format 2, validate with `StrategyStore.validate` and refuse on failure with a reason; (4) a 5G build never writes format 1 over a save that holds strategic rows (no silent downgrade); an explicit export to format 1 is refused with a message while rows exist; (5) the migration, the fence and the refusal paths each have tests, including a mid-season save carried across an older build's refusal; (6) v8/v9 behavior, `NORMAL_PLAY_MAX_RULESET = 8`, `RULESET_VERSION = 9` and `V9_MAX_BYTES` are untouched and their suites stay green. `ConversationSlice.FORMAT` as a constant therefore becomes `FORMAT_V1`/`FORMAT_V2` in the implementation; the island and season-store envelopes keep `version: 1`.
 - **Validation:** a `StrategyStore.validate(state, roster)` runs on load, the same as `ConversationMemory.validate`. On failure the load is rejected with a reason, and nothing is silently dropped.
 - **Size:** at bounds, 18 owners × (8 agreements + 4 plans + 6 tasks) live rows ≈ 18 × ~8 KB ≈ 150 KB live. Compaction (§3) keeps growth linear in significant events. This is well under the 16 MiB cap (`ConversationSliceSave.MAX_BYTES`). The Lab measures it at Day 39 on a synthetic natural season.
 - **Group conversations (§10.6)** add a `heard_as` field per memory row and `live.others[]`; both are additive and optional, so v8/v9 and older v10 saves are unaffected.
@@ -519,6 +532,11 @@ Style-advantage investigation: aggregate per-style behavior metrics from C1–C6
 13. **Mistakes (D-OWN6):** every stored mistake carries a class; the Lab report shows frequency and severity by style and attribute group with authenticity-review flags; no code path degrades a decision to create a mistake (code review and a test that decisions are a pure function of the inputs).
 14. **Balance (D-OWN9):** C1–C6 reports exist; anti-stereotype scenarios pass; blind classification is reported, not thresholded; behavior metrics are labelled separately from season win rates; no ratings or style assignments changed.
 15. **Calibration (D-OWN10):** the report lists real-cast calibration as outstanding until aggregate figures are received through the established private-asset workflow; no individual contestant data or private file appears in the repository.
+16. **Final 5G acceptance requires NPC-only group conversations (C3, D-OWN14):** autonomous NPC-only groups of 2–3 NPCs in the physical world; player-approach reactions (continue, change subject, invite, exclude, suspicion, conceal, move); observers learn no contents; overhearers learn only heard statements; group size stated as 2–3 NPCs with the player counted separately; the 1:1 fallback does not satisfy this item.
+17. **Owner-specific intelligence (C1):** speaker decisions are identical when only the listener's hidden state changes; suspicion never becomes proof.
+18. **Emergent alliances and plans (C2, C4):** no agreement auto-dissolves or auto-spawns; leaving with no alternative occurs in Lab runs; hypothetical plans never auto-activate.
+19. **Style weights (C5):** the double-counting audit and attribute-dominance diagnostic are reported; no weight is treated as a balance rule.
+20. **Save fence (C6):** older builds refuse format-2 saves; 5G builds validate on load; no silent downgrade; v8/v9 and earlier preview saves unchanged.
 
 **Play-only substitutes without votes (R7).** Agreement staleness and expiry (no contact for N days downgrades `open` to a doubt reason), check-in decay of trust-maintenance, leak-driven discovery (a told row names the plan), exclusion detection (§4.5), pledge evidence by observable help (§4.4), and "before first Tribal" = a day window from the season-phase hint (§7.2). Defection triggers (a), (c), (d), (f) fire from these signals; vote-based ones wait for Phase 6/7.
 
@@ -651,3 +669,15 @@ Also owner-approved on Dec 8, 2026: group conversations are required (D-OWN2) an
 | R14 | Per-listener-state X9; WC stays a candidate; S32–S33 listed | §13.2, §9.3, §14 |
 
 No review item was rejected as technically wrong.
+
+## 22. Approval clarifications (C1–C6) [owner-approved]
+
+*Status: owner-approved. The owner approved this architecture at commit `57a8729` with these clarifications and authorized only P0a, P0b and G1; G2 and later need separate approval (D-OWN11–D-OWN17).*
+| C | Clarification | Decision | Where |
+|---|---|---|---|
+| C1 | Speaker decisions use only the speaker's knowledge, belief and suspicion; listener's own attributes and evidence drive interpretation; suspicion is not proof | D-OWN12, D-F30 | §7.3a |
+| C2 | Alliance instability gives reasons, never auto-dissolve or auto-spawn; new agreements need consent; leaving needs no alternative | D-OWN13, D-F31 | §4.4 |
+| C3 | Final acceptance requires NPC-only group conversations, approach behaviors, observer/overhearer rules and an explicit group size (2–3 NPCs, player counted separately); the 1:1 fallback is not a substitute | D-OWN14, D-F32 | §10.6, §14 items 10, 16 |
+| C4 | Hypothetical plans never auto-activate | D-OWN15, D-F34 | §5.1 |
+| C5 | Style weights are hypotheses; double-counting and attribute-dominance checks; no forced distinctness | D-OWN16, D-F35 | §2.2 |
+| C6 | Save version fencing, migration validation and downgrade protection | D-OWN17, D-F33 | §11 |

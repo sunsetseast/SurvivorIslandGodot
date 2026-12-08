@@ -26,6 +26,7 @@ Status tags used in every document: **verified** (existing implementation, cited
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Decision architecture, data, alliances, plans, delegation, privacy, persistence, Lab, testing, acceptance, performance, integration contracts, proposed attribute utilization |
 | [DECISIONS.md](DECISIONS.md) | Decision register (owner-approved, proposed, open) |
 | [MILESTONES.md](MILESTONES.md) | Dependency-ordered implementation sequence and handoff |
+| IMPL_BASELINE.md | Verified implementation baseline, branch dependencies, shared files, expected conflicts, reconciliation (lives on the implementation branch `phase5g-g1`, not in this docs-only PR) |
 
 Section references: `A§n` = AUDIT.md section n; `S§x` = STYLE_AND_SCENARIOS.md Part 1 section x; `PX§n` = PLAYER_EXPERIENCE.md section n; ARCHITECTURE.md refers to itself as `§n`. Review items `R1`–`R14` are in STYLE_AND_SCENARIOS.md Part 2 and resolved in ARCHITECTURE.md §21.
 
@@ -70,7 +71,7 @@ Also owner-approved: group conversations are required (D-OWN2) and italic tone n
 
 **Outstanding (not decisions):** real-cast calibration and the final validation on the actual 18 contestants inside the private environment; the Lab pacing study that precedes any timing system.
 
-**Next gate:** owner approval of the finalized architecture and development plan. Nothing is merged, deployed or implemented before that approval.
+**Approval status:** the owner approved this architecture at commit `57a8729` with six clarifications (D-OWN11–D-OWN17, ARCHITECTURE.md §22) and authorized only P0a, P0b and G1. G2 and later need separate approval; nothing is merged or deployed. Implementation baseline: IMPL_BASELINE.md.
 
 ## Milestone sequence
 
