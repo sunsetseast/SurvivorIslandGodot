@@ -55,7 +55,8 @@ func _equivalence() -> void:
                 # same threshold decisions as before
                 if (now >= ConversationObjectives.CANDID_OPEN) != (old >= 0): mismatched += 1
                 # same share_information score as before: new base + candor*6 == old base + candor_old*6
-                if int(ConversationObjectives.TYPES.share_information.base) + now * 6 != 380 + old * 6: mismatched += 1
+                # (P0a's compensated base was 356; G1 retunes the live base, D-F46.)
+                if 356 + now * 6 != 380 + old * 6: mismatched += 1
     check(cells == 180 and mismatched == 0, "P0a is behavior-preserving across %d attribute combinations (mismatches %d)" % [cells, mismatched])
     s.close()
 func _evidence_pass() -> void:

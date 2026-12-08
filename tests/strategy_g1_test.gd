@@ -43,6 +43,7 @@ func context(kind: String, roster: String, style: String) -> Dictionary:
     var third: String = s.lab.roles.third
     var fourth: String = s.lab.roles.fourth
     set_roster(sim, roster, owner)
+    StrategyProfile.freeze(sim)  # a Lab fixture anchors on its own cast
     sim.gameplay_styles[owner] = style
     # Two acquainted contacts (the player and the third role); everyone else is
     # barely known, so bonding, acquaintance and information options coexist.
@@ -83,6 +84,48 @@ func type_scores(c: Dictionary) -> Dictionary:
         if not out.has(r.type) or int(r.score) > int(out[r.type]): out[r.type] = int(r.score)
     return out
 
+## Day 3 -> Day 4 (a trusted contact reports that the third role distrusts the
+## owner) -> Day 6 (the third role is reported to trust the owner after all).
+func sequence(style: String) -> Array:
+    var c := context("relationship", "a", style)
+    var sim: SeasonSimulation = c.sim
+    var mem: Dictionary = c.s.slice.state.memory
+    sim.social_state.owners[c.owner].edges[c.fourth].scores = [640, 680, 500, 250]
+    var out: Array = []
+    for step in 3:
+        sim.calendar_seconds = 0
+        sim.calendar_seconds += [2, 3, 5][step] * 86400
+        var d := sim.day()
+        sim.tick = d * 2880
+        if step == 1:
+            ConversationMemory.remember(mem, c.owner, {"kind":"opinion", "channel":"told", "source":c.fourth, "chain":[c.fourth], "counterparty":c.fourth, "subject":c.third, "day":d, "tick":sim.tick, "sig":3, "confidence":600, "prop":{"pred":"says_distrusts", "args":[c.third, c.owner]}})
+        if step == 2:
+            ConversationMemory.remember(mem, c.owner, {"kind":"opinion", "channel":"told", "source":c.fourth, "chain":[c.fourth], "counterparty":c.fourth, "subject":c.third, "day":d, "tick":sim.tick, "sig":3, "confidence":600, "prop":{"pred":"says_trusts", "args":[c.third, c.owner]}})
+        var t := top(c)
+        var to := str(t.get("recipient", ""))
+        var who := "player" if to == c.me else ("third" if to == c.third else ("fourth" if to == c.fourth else "other"))
+        out.append({"day":d, "type":str(t.get("type", "")), "to":who, "key":str(t.get("type", "")) + who, "why":t.get("why", [])})
+    c.s.close()
+    return out
+
+## Review M5 situation A (pressure without a shareable sighting) and M2 pairs.
+func situation(style: String, profile: Dictionary, heard := true, host_trust := 200) -> Dictionary:
+    var c := context("relationship", "a", style)
+    var sim: SeasonSimulation = c.sim
+    for k: String in profile: sim.roster[c.owner].attributes[k] = profile[k]
+    StrategyProfile.freeze(sim)
+    sim.social_state.owners[c.owner].edges[c.fourth].scores = [640, 680, 500, 250]
+    sim.social_state.owners[c.third].edges[c.owner].scores[1] = host_trust  # host truth only
+    sim.calendar_seconds = 5 * 86400
+    sim.tick = 6 * 2880
+    if heard: ConversationMemory.remember(c.s.slice.state.memory, c.owner, {"kind":"opinion", "channel":"told", "source":c.fourth, "chain":[c.fourth], "counterparty":c.fourth, "subject":c.third, "day":sim.day(), "tick":sim.tick, "sig":3, "confidence":600, "prop":{"pred":"says_distrusts", "args":[c.third, c.owner]}})
+    var trace: Array = []
+    ConversationObjectives.evaluate(c.s.slice.state, sim, c.owner, trace)
+    var t := top(c)
+    var out := {"choice":"%s>%s" % [t.get("type", ""), t.get("recipient", "")], "why":JSON.stringify(t.get("why", [])), "play":StrategyDecision.play_view(trace[0]) if not trace.is_empty() else ""}
+    c.s.close()
+    return out
+
 func _run() -> void:
     var t0 := Time.get_ticks_msec()
     # ---- G1a: profile and anchor -------------------------------------------
@@ -101,6 +144,18 @@ func _run() -> void:
     var anchor := StrategyProfile.anchor(d.sim)
     check(int(anchor.honesty.median10) == 80 and int(anchor.honesty.spread10) >= 10, "(d) the anchor is computed from the loaded roster (median of the band)")
     check(StrategyProfile.of(d.sim, d.owner).attr.values().all(func(v: int) -> bool: return absi(v) <= 15), "(d) a contestant at the roster median is near 0 on every channel")
+    # M1: the anchor is frozen per season; other contestants' later rating,
+    # status or tribe changes never move an unchanged contestant's channels.
+    var frozen: Dictionary = StrategyProfile.of(d.sim, d.owner).ch.duplicate()
+    for id: String in d.sim.roster:
+        if id == d.owner: continue
+        for k: String in d.sim.roster[id].attributes: d.sim.roster[id].attributes[k] = 1
+    d.sim.roster[d.third].status = "eliminated"
+    check(StrategyProfile.of(d.sim, d.owner).ch == frozen, "M1 other contestants' rating and status changes leave an unchanged contestant's channels as they were")
+    StrategyProfile.freeze(d.sim)
+    check(StrategyProfile.of(d.sim, d.owner).ch != frozen, "M1 an explicit Lab re-anchor (fixture edit) does change the reference cast")
+    d.s.close()
+    d = context("relationship", "d", "")
     var raw5 := StrategyProfile.channels_for({}, StrategyProfile.anchor(d.sim))
     check(int(raw5.access) < 0 and int(raw5.rapport) < 0, "(d) an all-5 contestant reads below a high-band roster (relative, not absolute)")
     d.s.close()
@@ -355,6 +410,31 @@ func _run() -> void:
         print("REPORT DOMINANCE roster=%s attributes_with_effect=%d top_share_permille=%d shares_permille=%s" % [roster, used, top_share, JSON.stringify(shares)])
         check(top_share <= 300, "dominance (%s): no single attribute explains more than 300 per mille of decision movement (%d)" % [roster, top_share])
         check(used >= 10, "utilization (%s): at least ten attributes move G1 decisions (%d)" % [roster, used])
+    var phrases_ok := true
+    for v: String in StrategyDecision.PLAY_PHRASES.values():
+        for word: String in StrategyDecision.PLAY_FORBIDDEN: if word in v: phrases_ok = false
+    check(phrases_ok, "M6 the Play vocabulary itself contains no private-motive term")
+    # ---- M5 / M2 -------------------------------------------------------------
+    var reader := {"likeability":9, "connections":9, "alliances":8}
+    var four := {}
+    for style: String in ["Power Player", "Competitive", "Wildcard", "Lethal Charmer"]: four[situation(style, reader).choice] = true
+    check(four.size() == 4, "M5 in a second situation the four styles that converged in Part B choose four different actions (%d)" % four.size())
+    var pt := situation("Power Player", {}, true, 200)
+    var pf := situation("Power Player", {}, true, 800)
+    var pn := situation("Power Player", {}, false, 200)
+    check(pt == pf, "M2 the told claim being true or false in host state gives the same decision, reasons and Play text")
+    check(pn.choice != pt.choice, "M2 the same host truth with the claim not heard gives a different decision")
+    # ---- M7: Day 3 -> Day 6 adaptation and return, per style ----------------
+    var adapted := 0
+    var returned := 0
+    for style: String in STYLES:
+        var seq := sequence(style)
+        if OS.get_environment("M7_DEBUG") != "": for e: Dictionary in seq: print("M7DBG %s d%d %s" % [style, e.day, JSON.stringify(e.why)])
+        print("REPORT M7 %s %s" % [style, JSON.stringify(seq.map(func(e: Dictionary) -> String: return "d%d:%s>%s" % [e.day, e.type, e.to]))])
+        if seq[1].key != seq[0].key: adapted += 1
+        if seq[2].key == seq[0].key: returned += 1
+    check(adapted == 6, "M7 a claim against the owner changes the choice for every style (%d)" % adapted)
+    check(returned >= 5, "M7 once the claim is contradicted the style's own choice resumes for at least five of six styles (%d)" % returned)
     # ---- C5/C6/C7: autonomy with no player action, traces, determinism -----
     var hashes: Array = []
     var per_owner: Array = []
@@ -368,6 +448,8 @@ func _run() -> void:
             print("REPORT C5 trace_entries=%d npc_to_npc=%d" % [tr.size(), npc_only.size()])
             check(npc_only.size() > 0, "C5 NPCs form strategic objectives toward each other with no player action")
             var codes_ok := true
+            var private_ok := true
+            var manifest_ok := true
             var evidence_ok := true
             for e: Dictionary in tr:
                 if e.why.is_empty(): codes_ok = false
@@ -376,7 +458,11 @@ func _run() -> void:
                 var play := StrategyDecision.play_view(e)
                 for ch: String in play: if ch >= "0" and ch <= "9": codes_ok = false
                 for key: String in StrategyProfile.CHANNELS: if key in play: codes_ok = false
+                for word: String in StrategyDecision.PLAY_FORBIDDEN: if word in play.to_lower(): private_ok = false
+                if not bool(e.manifest.owner_only): manifest_ok = false
             check(codes_ok, "C6 every decision carries known reason codes and a number-free Play view")
+            check(private_ok, "M6 no Play view carries a private motive (rival, threat, pressure, caution, protecting a friend)")
+            check(manifest_ok, "M2 every trace's input manifest lists only the owner's own memory rows")
             check(evidence_ok, "C6 every evidence id in a reason is the owner's own memory row")
             for id: String in s.lab.sim.roster:
                 if s.lab.sim.roster[id].status != "active": continue

@@ -28,11 +28,11 @@ const SWITCHED := {"form_relationship":["commitment", "rapport"], "share_informa
 ## Damped by resilience. Situational, so it changes only when pressure exists.
 const PRESSURE_RESPONSE := {
     "Power Player":{"investigate":60}, "Social Genius":{"form_relationship":60}, "Shadow Strategist":{"learn_unfamiliar":40, "learn_trust":40},
-    "Competitive":{"share_information":40}, "Wildcard":{"learn_unfamiliar":60}, "Lethal Charmer":{"form_relationship":50},
+    "Competitive":{"share_information":40}, "Wildcard":{"learn_unfamiliar":60}, "Lethal Charmer":{"form_relationship":60},
 }
 const REASON_CODES := ["channel", "style_pref", "evidence", "threat_related", "day1_lone_sighting", "protects_ally", "discredit_rival", "inform_ally",
     "pressure_response", "preferred_not_viable", "misread_risk", "paranoia_weighting", "overconfidence", "edge", "evidence_fresh", "source_caution",
-    "ambiguity", "stir_source_caution", "anchor"]
+    "ambiguity", "stir_source_caution", "anchor", "claim_contradicted"]
 
 ## Utility of one candidate. `cand` carries type, recipient, evidence and the
 ## situational score already computed from edges and evidence by the caller.
@@ -84,7 +84,7 @@ static func utility(cand: Dictionary, p: Dictionary, appraisal: Dictionary, sim:
                 var t := StrategyAppraisal.threat(appraisal, who)
                 if t > best_threat and who != to: best_threat = t; rival = who
             if best_threat > 0:
-                var risk := StrategyProfile.risk_terms(p, 0, mini(best_threat, 160) / 2, 20)
+                var risk := StrategyProfile.risk_terms(p, 0, mini(best_threat, 400) / 6, 20)
                 delta += risk; why.append(["discredit_rival", rival, risk])
             if to in appraisal.allies:
                 delta += 30; why.append(["inform_ally", to])
@@ -93,6 +93,11 @@ static func utility(cand: Dictionary, p: Dictionary, appraisal: Dictionary, sim:
     if type == "form_relationship" and trust_to >= 650 and appraisal.suspects.has(to): why.append(["overconfidence"])
     if appraisal.under_pressure:
         var response := int(PRESSURE_RESPONSE.get(p.style, {}).get(type, 0))
+        # Targeted responses (ARCHITECTURE §9.3): the Social Genius repairs with
+        # the person said to distrust them or leans on allies; the Lethal Charmer
+        # intensifies one-to-one bonds with existing allies only.
+        if p.style == "Social Genius" and type == "form_relationship" and not (to in appraisal.pressure_from or to in appraisal.allies): response = 0
+        if p.style == "Lethal Charmer" and type == "form_relationship" and not to in appraisal.allies: response = 0
         if response != 0:
             response = response * (100 - int(ch.resilience) / 2) / 100
             delta += response; why.append(["pressure_response", response])
@@ -168,20 +173,19 @@ static func withholds_sighting(sim: SeasonSimulation, speaker: String, listener:
     if StrategyAppraisal.build({"memory":memory}, sim, speaker, p).suspects.has(listener): return true
     return -int(p.ch.honest) >= 40 and int(p.ch.suspicion) >= 40
 
-## Play payload: plain words only. No numbers, channel names, scores or ids.
+## Play payload (review M6, D-F47): a generic label of what the contestant is
+## openly doing, nothing more. No reason, motive, target, number, channel or
+## id. Private motives (rivals, threats, pressure, caution, protecting a friend)
+## stay in the Lab view. In G1 no player-facing surface shows play_view; it is
+## the only form a future journal or Play hint may take.
 const PLAY_PHRASES := {
-    "learn_unfamiliar":"wants to get to know someone new", "form_relationship":"wants to build a closer bond",
-    "learn_trust":"wants to learn who others trust", "investigate":"wants to look into something they noticed",
-    "verify_claims":"wants to check stories that do not match", "share_information":"has news to pass on",
-    "protects_ally":"keeping a friend out of it", "discredit_rival":"sees a chance to weaken a rival", "inform_ally":"keeping a friend informed",
-    "pressure_response":"feeling pressure", "threat_related":"worried about a threat", "source_caution":"wary of this person",
+    "learn_unfamiliar":"wants to get to know someone", "form_relationship":"wants to spend time with someone",
+    "learn_trust":"wants a private word with someone", "investigate":"wants a private word with someone",
+    "verify_claims":"wants a private word with someone", "share_information":"wants to pass on some news",
 }
+const PLAY_FORBIDDEN := ["rival", "threat", "pressure", "wary", "weaken", "protect", "friend", "distrust", "suspect", "target", "ally", "stir"]
 static func play_view(entry: Dictionary) -> String:
-    var parts: Array = [str(PLAY_PHRASES.get(str(entry.get("type", "")), "is thinking"))]
-    for w: Array in entry.get("why", []):
-        var phrase := str(PLAY_PHRASES.get(str(w[0]), ""))
-        if not phrase.is_empty() and phrase not in parts: parts.append(phrase)
-    return ", ".join(parts)
+    return str(PLAY_PHRASES.get(str(entry.get("type", "")), "is going about camp"))
 
 ## Lab payload: the full reason list with numbers, readable as one line.
 static func lab_line(entry: Dictionary, sim: SeasonSimulation) -> String:
@@ -193,4 +197,11 @@ static func lab_line(entry: Dictionary, sim: SeasonSimulation) -> String:
             var v: Variant = w[i]
             text += " " + (who.call(str(v)) if v is String and sim.roster.has(str(v)) else str(v))
         bits.append(text)
-    return "day %d %s -> %s %s (score %d): %s" % [int(entry.get("day", 0)), who.call(str(entry.owner)), str(entry.type), who.call(str(entry.recipient)), int(entry.score), "; ".join(bits)]
+    var line := "day %d %s -> %s %s (score %d): %s" % [int(entry.get("day", 0)), who.call(str(entry.owner)), str(entry.type), who.call(str(entry.recipient)), int(entry.score), "; ".join(bits)]
+    var m: Dictionary = entry.get("manifest", {})
+    if not m.is_empty():
+        var rows: Array = m.rows.map(func(r: Array) -> String: return "#%d %s%s d%d" % [int(r[0]), str(r[1]), (" via " + who.call(str(r[2]))) if not str(r[2]).is_empty() else "", int(r[3])])
+        var edges: Array = []
+        for k: String in m.edges: edges.append("%s aff %d trust %d" % [who.call(k), int(m.edges[k][0]), int(m.edges[k][1])])
+        line += " | inputs: %s | own edges: %s | anchor %d | all inputs owner==speaker: %s" % [", ".join(rows) if not rows.is_empty() else "none", ", ".join(edges), int(m.anchor), "yes" if m.owner_only else "NO"]
+    return line

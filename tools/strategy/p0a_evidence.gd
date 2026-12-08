@@ -45,7 +45,7 @@ func _run() -> void:
         s3.answer_invitation("accept")
         s3.choose("answer_trust", s3.lab.roles.third)
         var lines: Array = []
-        for h: Dictionary in s3.slice.state.live.history: lines.append(("NPC: " if not h.npc else "You: ") + str(h.text))
+        for h: Dictionary in s3.slice.state.live.history: lines.append(("NPC: " if bool(h.get("npc", false)) else "You: ") + str(h.text))
         print("EVID_TRANSCRIPT ", JSON.stringify({"set":name, "lines":lines}))
         s3.close()
     # D. autonomous NPC-to-NPC activity, three days, no player input

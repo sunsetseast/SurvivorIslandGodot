@@ -35,6 +35,8 @@ func _init(sim_value: SeasonSimulation, saved: Dictionary = {}) -> void:
     sim.slice_view = selection
     sim.slice_objectives = objective_boundary
     ConversationObjectives.ensure(state)
+    # Phase 5G G1 (D-F44): freeze the strategic roster anchor for this season.
+    StrategyProfile.freeze(sim)
 
 func private_enough() -> bool:
     return sim._audience(str(state.live.player),str(state.live.npc)).is_empty()

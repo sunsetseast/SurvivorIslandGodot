@@ -18,6 +18,7 @@ func _ctx(style: String, band: bool) -> Dictionary:
         var at := {}
         for k in attrs.size(): at[attrs[k]] = (8 if ids[i] == owner else 7 + (i * 7 + k * 3) % 3) if band else 5
         sim.roster[ids[i]]["attributes"] = at
+    StrategyProfile.freeze(sim)
     sim.gameplay_styles[owner] = style
     for other: String in sim.social_state.owners[owner].edges:
         sim.social_state.owners[owner].edges[other].scores = [600, 600, 500, 100] if other in [me, third] else [520, 580, 500, 20]

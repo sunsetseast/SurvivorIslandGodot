@@ -16,9 +16,9 @@ const TYPES := {
     "investigate":{"motive":"bond", "agenda":"verify_observation", "base":280},
     "verify_claims":{"motive":"bond", "agenda":"verify_observation", "base":280},
     # P0a: 356 = the former 380 minus the 24 points the miscentred candor term
-    # (-4 at all-5) used to subtract, so every score and ranking is unchanged.
-    # G1 replaces these starting values with StrategyProfile weights.
-    "share_information":{"motive":"share_news", "agenda":"check_in", "base":356},
+    # (-4 at all-5) used to subtract. G1 (D-F46) sets 340 together with the
+    # capped style preferences; all values are starting hypotheses.
+    "share_information":{"motive":"share_news", "agenda":"check_in", "base":340},
 }
 ## Phase 5G P0a: every profile term is centred so an all-5 contestant scores 0
 ## (candor included). Candor at or above CANDID_OPEN means openly candid even
@@ -132,15 +132,37 @@ static func candidates(state: Dictionary, sim: SeasonSimulation, owner: String) 
     if not result.is_empty(): result[0]["appraisal"] = appraisal
     return result
 
+## Input manifest (review M2): every memory row and edge the decision read,
+## and a check that each row is the owner's own record.
+static func manifest(state: Dictionary, sim: SeasonSimulation, owner: String, appraisal: Dictionary, evidence: Array, recipient: String) -> Dictionary:
+    var index: Dictionary = state.memory.get("_index", {}).get(owner, {}).get("rows", {})
+    var rows: Array = []
+    var seen := {}
+    var owner_only := true
+    for id: Variant in evidence:
+        var r: Dictionary = index.get(int(id), {})
+        if r.is_empty(): owner_only = false; continue
+        rows.append([int(id), str(r.channel), str(r.get("source", "")), int(r.day)]); seen[int(id)] = true
+    for r: Array in appraisal.get("inputs", []):
+        if seen.has(int(r[0])): continue
+        seen[int(r[0])] = true
+        if not index.has(int(r[0])): owner_only = false
+        rows.append(r)
+    var edges := {}
+    var own: Dictionary = sim.social_state.owners[owner].edges
+    if own.has(recipient): edges[recipient] = [int(own[recipient].scores[0]), int(own[recipient].scores[1])]
+    return {"rows":rows, "edges":edges, "anchor":StrategyProfile.anchor_hash(sim), "owner_only":owner_only}
+
 ## Reason trace entry for a newly created objective (Lab and tests; not saved).
-static func _trace(trace: Array, sim: SeasonSimulation, row: Dictionary, cand: Dictionary, appraisal: Dictionary, ranked: Array, pool: Array) -> void:
+static func _trace(trace: Array, state: Dictionary, sim: SeasonSimulation, row: Dictionary, cand: Dictionary, appraisal: Dictionary, ranked: Array, pool: Array) -> void:
     var why: Array = cand.get("why", []).duplicate(true)
     var sp := StrategyProfile.of(sim, str(row.owner))
     var missing := StrategyDecision.preferred_not_viable(sp, pool)
     if not missing.is_empty(): why.append(["preferred_not_viable", missing])
     trace.append({"day":sim.day(), "tick":sim.tick, "owner":row.owner, "id":int(row.id), "type":row.type, "recipient":row.recipient, "score":int(row.score),
         "evidence":row.evidence.duplicate(), "why":why, "alternatives":ranked.map(func(c: Dictionary) -> String: return "%s:%s:%d" % [c.type, c.recipient, int(c.score)]),
-        "hypothetical_target":appraisal.get("hypothetical_target", {}).duplicate(true), "under_pressure":bool(appraisal.get("under_pressure", false))})
+        "hypothetical_target":appraisal.get("hypothetical_target", {}).duplicate(true), "under_pressure":bool(appraisal.get("under_pressure", false)),
+        "manifest":manifest(state, sim, str(row.owner), appraisal, row.evidence, str(row.recipient))})
     if trace.size() > 512: trace.pop_front()
 
 static func _suspicions(memory: Dictionary, owner: String) -> Array:
@@ -194,7 +216,7 @@ static func evaluate(state: Dictionary, sim: SeasonSimulation, owner: String, tr
             "agenda":TYPES[cand.type].agenda, "score":int(cand.score), "created_day":today, "updated_tick":sim.tick, "note":""}
         store.rows[owner].append(row)
         live.append(row)
-        _trace(trace, sim, row, cand, appraisal, ranked, pool)
+        _trace(trace, state, sim, row, cand, appraisal, ranked, pool)
     live.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.score) > int(y.score) or int(x.score) == int(y.score) and int(x.id) < int(y.id))
     return live[0] if not live.is_empty() else {}
 

@@ -19,13 +19,22 @@ static func build(state: Dictionary, sim: SeasonSimulation, owner: String, p: Di
     var negative_sources := {}
     var partners := {}
     var told_only := {}
+    var inputs: Array = []
+    var claims: Array = []
+    var reassured := {}
     for day in range(maxi(1, today - int(p.horizon)), today + 1):
         for row: Dictionary in index.get("by_day", {}).get(day, []):
             var prop: Dictionary = row.get("prop", {})
             var pred := str(prop.get("pred", ""))
             var args: Array = prop.get("args", [])
+            if pred == "says_trusts" and args.size() >= 2 and str(args[1]) == owner and row.channel in ["told", "firsthand"]:
+                var h2 := str(args[0])
+                reassured[h2] = maxi(int(reassured.get(h2, 0)), int(row.tick) + 1)
+                inputs.append([int(row.id), str(row.channel), str(row.get("source", "")), int(row.day)])
             if pred == "says_distrusts" and args.size() >= 2 and str(args[1]) == owner and str(args[0]) != owner and row.channel in ["told", "firsthand"]:
                 var holder := str(args[0])
+                inputs.append([int(row.id), str(row.channel), str(row.get("source", "")), int(row.day)])
+                claims.append([holder, int(row.tick), int(row.id)])
                 var weight := ConversationObjectives.effective_weight(memory, owner, row, today)
                 if str(prop.get("basis", "")) == "speaker_suggestion": weight = weight / 2
                 if row.channel == "told":
@@ -41,10 +50,21 @@ static func build(state: Dictionary, sim: SeasonSimulation, owner: String, p: Di
                     if pair[0] == owner: continue
                     if not partners.has(pair[0]): partners[pair[0]] = {}
                     partners[pair[0]][pair[1]] = int(row.id)
+                inputs.append([int(row.id), str(row.channel), str(row.get("source", "")), int(row.day)])
     # Naming-side stir handling (carried over M4 #2): a source who suggests that
     # several different people distrust the owner, or whose interest the owner
     # already has a reason to suspect, is a possible stirrer. Claims routed only
     # through that source are discounted, and the source itself draws caution.
+    # A later statement that the same person trusts the owner contradicts the
+    # claim: it no longer counts as a threat or as pressure (review M7). The rows
+    # stay in memory as a conflicting report.
+    var contradicted := {}
+    for c: Array in claims:
+        if int(reassured.get(c[0], 0)) > int(c[1]): contradicted[c[0]] = true
+    for holder: String in contradicted:
+        if threats.has(holder):
+            threats[holder].score = 0
+            threats[holder].why.append(["claim_contradicted"])
     var stirrers := {}
     for src: String in negative_sources:
         if src.is_empty(): continue
@@ -85,11 +105,18 @@ static func build(state: Dictionary, sim: SeasonSimulation, owner: String, p: Di
                 target = {"target":id, "value":value, "status":"hypothetical", "why":threats[id].why.duplicate(true)}
     allies.sort()
     var pressure := 0
+    var pressure_from: Array = []
     for id: String in threats:
+        if contradicted.has(id): continue
         for w: Array in threats[id].why:
-            if str(w[0]) == "own_name_heard": pressure += 1
+            if str(w[0]) == "own_name_heard":
+                pressure += 1
+                if not id in pressure_from: pressure_from.append(id)
+    pressure_from.sort()
+    for b: Dictionary in memory.get("beliefs", {}).get(owner, []):
+        for sid: Variant in b.get("support", []): inputs.append([int(sid), "belief:" + str(b.get("prop", {}).get("pred", "")), str(b.get("subject", "")), int(b.get("day", 0))])
     return {"owner":owner, "day":today, "threats":threats, "allies":allies, "suspects":suspects, "stirrers":stirrers.keys(),
-        "under_pressure":pressure > 0, "told_only":told_only, "hypothetical_target":target, "stage":stage}
+        "under_pressure":pressure > 0, "pressure_from":pressure_from, "told_only":told_only, "hypothetical_target":target, "stage":stage, "inputs":inputs}
 
 static func _add(threats: Dictionary, who: String, amount: int, code: String, evidence: int, source: String) -> void:
     if not threats.has(who): threats[who] = {"score":0, "why":[], "sources":{}}
