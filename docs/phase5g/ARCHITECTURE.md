@@ -63,22 +63,22 @@ None of these triggers runs per frame.
 
 ### 2.2 StrategyProfile: one layer, neutral-centred [P] (answers S§G1, G5, G6; D-F1)
 - **What it replaces.** `ConversationObjectives.profile`, `STYLE_BIAS` and `OBJECTIVE_BIAS`, which form a two-layer bias today (A§7.2 R4). `ConversationObjectives.profile` becomes a thin adapter so M4 callers keep working.
-- **Tendencies.** Integers centred so that **an all-5 contestant has every tendency = 0**. Today `candor` = −4 at all 5s (A§2.4; `conversation_objectives.gd: profile`). Every other current tendency is already 0 at neutral.
+- **Tendencies.** Integers centred on the loaded roster's own median and spread (D-F37); with an all-5 roster **every tendency = 0** (the style-only control). Today `candor` = −4 at all 5s (A§2.4; `conversation_objectives.gd: profile`). Every other current tendency is already 0 at neutral.
 - **Single style layer.** Style adds one declarative per-area vector, the S§A.1 rows mapped onto tendency weights. It is bounded: |style contribution| ≤ 40% of the **full possible range of that tendency** (an absolute fraction, not a fraction of the owner's own value, so style is still present at all-5; R3). An extreme attribute can outweigh style (a Power Player with low `risk` stays risk-averse), and two contestants with the same style and different attributes diverge (S§A.3). Test: at all-5, every style row yields its predicted direction.
 - **No gates.** No style removes an option. Off-style actions stay reachable when the situational terms are large (S26, directive §4 examples).
 - **Wildcard.** It considers more options: candidate cap 6 instead of 4 for strategic types, and a cross-group candidate is always considered. It also weights disruption upside (`risk`, `bigmove`). It uses no RNG, and the legacy "random 0–2" does not migrate (S§G6, agreed).
 
 | Tendency (0 = neutral) | Primary attributes (see §17) | Used by |
 |---|---|---|
-| sociability | connections, likeability | bonding, coalition reach |
+| access / rapport (separate, D-F39) | connections / likeability | reach new contacts / form new bonds; never summed |
 | inquiry | interrogation | gather/verify objectives, quality of extracted answers |
 | accuracy | awareness (primary), memory (comparison horizon only) | misread and contradiction detection |
 | suspicion | paratend (primary; also feeds the viability margin as the one named secondary use, capped) | weight on threat evidence (no new information) |
-| guard | deception, −connections (paratend is not a guard input; R12) | withholding, source protection, information-circle size |
+| guard (superseded in G1, D-F39/D-F43) | none: withholding follows the speaker's trust in the listener read through suspicion | withholding, source protection, information-circle size |
 | honesty_cost | honesty | cost of lying or breaking a commitment |
 | deceit_skill | deception | listener's difficulty in detecting a lie (speaker side only) |
-| risk | risk, bigmove | split votes, gambles, early moves |
-| ambition | bigmove | appetite for consequential moves (blindside, flip) |
+| tolerance | risk | split votes, gambles, early moves (combined cap with payoff and confrontation, D-F39) |
+| payoff appetite | bigmove | scales the value of a real opportunity only; never a trigger (D-F38) |
 | coalition | alliances | formation and holding skill (never guarantees loyalty) |
 | lead | leader | listener acceptance of the owner's proposals; visibility (threat input) |
 | pressure | aggression | ultimatum and confrontation choice; listener resentment cost |
@@ -194,7 +194,7 @@ Viability uses S§C2 arithmetic over believed supporters' confidence (from the o
 
 ### 5.3 Pitching and responses
 A pitch is a move whose payload is a plan proposal. The listener evaluates it with §4.3 logic plus "does the target match my own threat model". The response set is S§C4 (all nine, including privately disagree and lie about agreement).
-- **Persuasion strength** = speaker `lead` + `likeability` (via sociability) + listener trust in the speaker + threat-model match. **Pressure** (aggression) raises the short-term yes-rate for low-resilience listeners but adds a resentment memory row. This gives leadership and aggression their separate meanings (S§G4).
+- **Persuasion (corrected, D-F39).** Never a single summed score. The listener weighs separate channels: the speaker's *access* (connections: whether the pitch reaches them at all), *rapport* (likeability: how warmly it lands), *commitment* (alliances: whether an existing tie backs it) and *initiative* (leader: who proposes), plus the listener's own trust in the speaker and threat-model match. Each decision term uses at most one of the four at full weight; a combination is a switch, not a sum. Confrontation (aggression) raises the short-term yes-rate for low-resilience listeners but adds a resentment memory row. This gives leadership and aggression their separate meanings (S§G4).
 - **Counteroffers** must name an eligible, actually preferred target (S§C5).
 - **Promises never decide the vote.** At decision time the NPC re-evaluates, and the promise adds breaking cost only (X7).
 
