@@ -131,3 +131,10 @@ Run: `GODOT_BIN=<godot-4.7.2> bash ci/test-simulation.sh` (Godot 4.7.2, Linux he
 - **P0a:** candor is centred (an all-5 contestant is 0 on every profile term); the change preserves behavior exactly (`CANDID_OPEN = 4`, `share_information` base 380 to 356). New suite `tests/conversation_p0a_test.gd` (21 checks, 0 failures) is registered in `ci/test-simulation.sh`. Before/after evidence: `docs/phase5g/P0A_TRANSCRIPTS.md`.
 - **P0b:** measurement tool `tools/strategy/p0b_baseline.gd` and recorded figures in `docs/phase5g/P0B_BASELINE.md`, with the v8/v9 result and the desktop-only limits statement.
 - No G2-or-later work is started; D-OWN11 still applies.
+
+## 12. G1 results
+
+*Status: verified (local full `ci/test-simulation.sh`, exit 0; CI on the PR head).*
+- StrategyProfile, appraisal and decision core added as three new simulation files; shared files changed at call sites only (`conversation_objectives.gd` scoring, `conversation_flow.gd` stance, `conversation_slice.gd` trace and sighting check).
+- Owner calibration directives recorded as D-F37 to D-F43 (`G1_DECISIONS.md`); evidence in `G1_GATE_EVIDENCE.md`.
+- No saved field added; v8/v9 hashes unchanged; G2 not started.
