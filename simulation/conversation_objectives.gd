@@ -56,15 +56,44 @@ static func profile(sim: SeasonSimulation, id: String) -> Dictionary:
 static func rows(state: Dictionary, owner: String) -> Array: return ensure(state).rows.get(owner, [])
 
 ## Latest row per objective id.
+## Phase 5G G1 closeout (item 4): status index. Rows are append-only, so the
+## latest row per id and the live set are maintained incrementally in a
+## transient cache (never saved). The cache is bound to the exact rows Array
+## (identity, first row and processed count); any other array (a load, a copy,
+## a different session) rebuilds it, so results are identical to a full scan.
+static var _index: Dictionary = {}
+
+static func _indexed(state: Dictionary, owner: String) -> Dictionary:
+    var list: Array = rows(state, owner)
+    var c: Dictionary = _index.get(owner, {})
+    if c.is_empty() or not is_same(c.list, list) or list.size() < int(c.n) or (int(c.n) > 0 and not is_same(c.first, list[0])):
+        if _index.size() > 256: _index.clear()
+        c = {"list":list, "n":0, "first":null, "latest":{}, "live":{}, "sorted":[], "live_sorted":[], "dirty":true}
+        _index[owner] = c
+    var n := list.size()
+    if int(c.n) < n:
+        for i in range(int(c.n), n):
+            var row: Dictionary = list[i]
+            var id := int(row.id)
+            c.latest[id] = row
+            if row.status in LIVE: c.live[id] = row
+            else: c.live.erase(id)
+        c.n = n
+        c.first = list[0]
+        c.dirty = true
+    if c.dirty:
+        var ids: Array = c.latest.keys(); ids.sort()
+        c.sorted = ids.map(func(i: int) -> Dictionary: return c.latest[i])
+        var live_ids: Array = c.live.keys(); live_ids.sort()
+        c.live_sorted = live_ids.map(func(i: int) -> Dictionary: return c.live[i])
+        c.dirty = false
+    return c
+
 static func current(state: Dictionary, owner: String) -> Array:
-    var latest := {}
-    for row: Dictionary in rows(state, owner): latest[int(row.id)] = row
-    var ids := latest.keys()
-    ids.sort()
-    return ids.map(func(i: int) -> Dictionary: return latest[i])
+    return (_indexed(state, owner).sorted as Array).duplicate()
 
 static func open_rows(state: Dictionary, owner: String) -> Array:
-    return current(state, owner).filter(func(r: Dictionary) -> bool: return r.status in LIVE)
+    return (_indexed(state, owner).live_sorted as Array).duplicate()
 
 static func set_status(state: Dictionary, sim: SeasonSimulation, row: Dictionary, status: String, note := "") -> Dictionary:
     var next := row.duplicate(true)
@@ -199,11 +228,12 @@ static func evaluate(state: Dictionary, sim: SeasonSimulation, owner: String, tr
     var ranked: Array=[]
     var keys: Dictionary={}
     var pool := candidates(state,sim,owner)
+    var settled: Array = current(state,owner).filter(func(r: Dictionary)->bool:return r.status in ["resolved","abandoned"])
     var appraisal: Dictionary = pool[0].get("appraisal", {}) if not pool.is_empty() else {}
     for cand: Dictionary in pool:
         var key: String=str(cand.type)+":"+str(cand.recipient)
         if keys.has(key) or int(cand.score)<ConversationTuning.INITIATIVE_THRESHOLD:continue
-        if current(state,owner).any(func(r: Dictionary)->bool:return r.type==cand.type and r.recipient==cand.recipient and r.status in ["resolved","abandoned"] and r.evidence==cand.evidence and (not cand.evidence.is_empty() or int(r.created_day)==today)):continue
+        if settled.any(func(r: Dictionary)->bool:return r.type==cand.type and r.recipient==cand.recipient and r.evidence==cand.evidence and (not cand.evidence.is_empty() or int(r.created_day)==today)):continue
         keys[key]=true
         ranked.append(cand)
         if ranked.size()==MAX_OPEN:break
