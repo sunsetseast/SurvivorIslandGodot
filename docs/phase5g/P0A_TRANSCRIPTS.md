@@ -35,23 +35,25 @@ Identical before and after for all six styles; the compensation exists to guaran
 
 Identical before and after.
 
+Speaker labels corrected (review M3): an earlier version of the evidence tool read the history's NPC flag inverted, so the NPC's opening question was labelled "You" and the player's scripted answer ("Honestly? Dana.") was labelled "NPC". In each conversation the NPC asks who the player trusts, the player names Dana, and the NPC reacts. The reaction is where the stance shows: the candid all-5 NPC agrees ("I feel similarly"); the withholding profiles (even_keel_h6_d6_p6, reserved_p9_h6) do not echo agreement and stay non-committal ("Interesting. What makes you say that?"). No withholding NPC volunteers a trust name. The stance column is for listener = player and subject = the third role.
+
 **neutral_all5**
 
-> You: Got a minute? I've been wondering who you actually trust around here.  
-> NPC: Honestly? Dana.  
-> You: Dana? I feel similarly. What makes you say that?  
+> NPC: Got a minute? I've been wondering who you actually trust around here.  
+> You: Honestly? Dana.  
+> NPC: Dana? I feel similarly. What makes you say that?  
 
 **even_keel_h6_d6_p6**
 
-> You: Got a minute? I've been wondering who you actually trust around here.  
-> NPC: Honestly? Dana.  
-> You: Dana. Interesting. What makes you say that?  
+> NPC: Got a minute? I've been wondering who you actually trust around here.  
+> You: Honestly? Dana.  
+> NPC: Dana. Interesting. What makes you say that?  
 
 **reserved_p9_h6**
 
-> You: Can I ask you something, quietly? Who do you trust here?  
-> NPC: Honestly? Dana.  
-> You: Dana. Interesting. What makes you say that?  
+> NPC: Can I ask you something, quietly? Who do you trust here?  
+> You: Honestly? Dana.  
+> NPC: Dana. Interesting. What makes you say that?  
 
 ## 4. Autonomous NPC play, day 4 (seeds 42, 99, 117)
 

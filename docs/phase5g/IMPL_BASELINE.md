@@ -138,3 +138,10 @@ Run: `GODOT_BIN=<godot-4.7.2> bash ci/test-simulation.sh` (Godot 4.7.2, Linux he
 - StrategyProfile, appraisal and decision core added as three new simulation files; shared files changed at call sites only (`conversation_objectives.gd` scoring, `conversation_flow.gd` stance, `conversation_slice.gd` trace and sighting check).
 - Owner calibration directives recorded as D-F37 to D-F43 (`G1_DECISIONS.md`); evidence in `G1_GATE_EVIDENCE.md`.
 - No saved field added; v8/v9 hashes unchanged; G2 not started.
+
+### 12.1 G1 review fixes (D-F44 to D-F50)
+- `StrategyProfile.freeze(sim)` runs in `ConversationSlice._init` (season creation and load); the anchor and its hash are kept as season-object metadata, not saved. Profiles are cached per season instance, anchor hash, contestant ratings and style. Lab fixtures call `freeze` after editing the cast.
+- `StrategyAppraisal.build` returns `inputs` (rows read), `pressure_from`, and clears a claim contradicted by a later `says_trusts` row. `ConversationObjectives.manifest` attaches the input manifest to each trace entry; `StrategyDecision.lab_line` prints it.
+- `StrategyProfile.STYLE_CAP = 60` bounds every style component; `STYLE_OBJECTIVE` is the capped, D-O8-retuned table; the share_information base is 340.
+- `StrategyDecision.play_view` returns a generic label only; `PLAY_FORBIDDEN` is checked by `strategy_g1_test`.
+- `tools/strategy/g1_review_evidence.gd` prints the review evidence (REV_M1 to REV_M7).
