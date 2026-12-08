@@ -103,8 +103,10 @@ func _evidence_pass() -> void:
                         combos += 1
                         if stance == "false":
                             falses += 1
-                            if d < 7 or int(p.guard) < 4: gated = false
-    check(gated, "evidence #5: a false cover only occurs for deception >= 7 and guard >= 4")
+                            var sp := StrategyProfile.of(sim2, npc)
+                            if -int(sp.ch.honest) < 40 or int(sp.ch.deceit_skill) < 40: gated = false
+    # G1: the stance now keeps willingness (honesty) and ability (deception) apart.
+    check(gated, "evidence #5: a false cover only occurs with both low willingness to be honest and high deception ability")
     print("REPORT P0A false covers: %d of %d attribute/trust/risk combinations (Day 1)" % [falses, combos])
     check(falses > 0 and falses * 4 <= combos, "evidence #5: false covers exist but stay a minority of combinations (%d of %d)" % [falses, combos])
     s2.close()
