@@ -59,6 +59,21 @@ func _draw() -> void:
         "more":
             for i in 3:
                 draw_circle(c + Vector2((i - 1) * r * .6, 0), r * .15, color)
+        "lock":
+            draw_rect(Rect2(c + Vector2(-r * .55, -r * .05), Vector2(r * 1.1, r * .85)), color)
+            draw_arc(c + Vector2(0, -r * .05), r * .38, PI, TAU, 14, color, 2.0)
+        "ear":
+            draw_arc(c + Vector2(0, -r * .1), r * .6, PI * .85, PI * 2.15, 18, color, 2.0)
+            draw_arc(c + Vector2(r * .05, r * .05), r * .25, PI * .9, PI * 2.0, 10, color, 2.0)
+            draw_line(c + Vector2(-r * .1, r * .45), c + Vector2(-r * .1, r * .8), color, 2.0)
+        "history":
+            for i in 3:
+                draw_line(c + Vector2(-r * .65, (i - 1) * r * .5), c + Vector2(r * .65, (i - 1) * r * .5), color, 2.5)
+        "minimize":
+            draw_line(c + Vector2(-r * .6, r * .45), c + Vector2(r * .6, r * .45), color, 3.0)
+        "end":
+            draw_line(c + Vector2(-r * .5, -r * .5), c + Vector2(r * .5, r * .5), color, 3.0)
+            draw_line(c + Vector2(-r * .5, r * .5), c + Vector2(r * .5, -r * .5), color, 3.0)
         "token":
             draw_circle(c, r, ConversationStyle.CHIP_FILL)
             draw_arc(c, r - 1.5, 0, TAU, 32, ConversationStyle.BRONZE, 2.0)

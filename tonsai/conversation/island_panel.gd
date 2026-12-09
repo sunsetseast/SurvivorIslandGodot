@@ -16,6 +16,7 @@ var _safe_insets := Vector4(10,10,10,10)
 var _safe_size := Vector2.ZERO
 ## G2a: the group view renders in place of the 1:1 body inside the same sheet.
 var group := ConversationGroupPanel.new()
+var header_row: HBoxContainer
 
 func _ready() -> void:
     session=ConversationIslandSession.new(camp.local_host,camp)
@@ -26,6 +27,7 @@ func _ready() -> void:
     column.get_child(0).get_child(0).hide()
     column.get_child(column.get_child_count()-1).hide()
     var header: HBoxContainer=column.get_child(0)
+    header_row=header
     portrait.custom_minimum_size=Vector2(42,42)
     portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -40,6 +42,10 @@ func _ready() -> void:
     column.add_child(group)
     column.move_child(group,body.get_index()+1)
     group.acted.connect(refresh)
+    group.clock_pressed.connect(_cycle_clock)
+    group.history_pressed.connect(_show_history)
+    group.minimize_pressed.connect(func() -> void:compact=true;refresh())
+    group.end_pressed.connect(func() -> void:_choose("leave"))
     refresh()
 
 func _start(_id: String) -> void:
@@ -102,11 +108,13 @@ func refresh() -> void:
     if not path.is_empty() and ResourceLoader.exists(path):portrait.texture=load(path) as Texture2D
     else:portrait.texture=null
     chip.text="Conversation · "+session.slice.name_of(id)
+    group.clock_mode=camp.local_host.clock_mode()
     var grouped: bool=not finished and page.kind!="history" and group.refresh()
     group.visible=grouped
+    header_row.visible=not grouped
+    context.visible=not grouped
     if grouped:
         body.visible=false
-        context.text="Day %d · Camp · %s" % [session.simulation().day(),group.privacy_text()]
         chip.text="Conversation · "+group.summary()
     _layout()
 
@@ -145,7 +153,7 @@ func _layout() -> void:
     column.position=Vector2(safe.end.x-width,maxf(safe.position.y+70,80))
     # Leave an uncovered lower strip where the camera thumb can acquire its
     # gesture while the conversation stays readable and the movement thumb lives.
-    column.size=Vector2(width,maxf(column.get_combined_minimum_size().y,safe.end.y-column.position.y-55))
+    column.size=Vector2(width,maxf(column.get_combined_minimum_size().y,safe.end.y-column.position.y-(20 if group.visible else 55)))
     var background: ColorRect=root.get_child(0)
     background.set_anchors_preset(Control.PRESET_TOP_LEFT)
     background.position=column.position-Vector2(6,0)
