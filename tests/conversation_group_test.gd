@@ -297,6 +297,36 @@ func _run() -> void:
         check(ordered and int(last_update[0].delay_ms) == 0, "pacing: ordered beats with delays in one update")
     else: check(false, "willing invite")
     s.close()
+    # 12. Line hygiene and repetition: every template renders to plain text,
+    # every emitted line in a long mixed group is clean, and a speaker never
+    # repeats a family variant back to back.
+    for family: String in ConversationGroup.LINES:
+        for text: String in ConversationGroup.LINES[family]:
+            check(ConversationGroup.clean(ConversationSliceLines.render(text, {"subject":"Dana", "other":"Kip", "npc":"Lena"})), "template clean: %s" % text)
+    for text: String in ConversationGroup.PLAYER_LINES.values():
+        check(ConversationGroup.clean(ConversationSliceLines.render(text, {"subject":"Dana"})), "player template clean: %s" % text)
+    t = scene()
+    s = t.s
+    for m: String in [t.me, t.a]: edge(s, t.b, m, 800, 700)
+    s.group_invite(t.b)
+    var keys12 := ["chat", "praise", "doubt", "ask_view", "claim_seen", "chat", "praise", "chat"]
+    for i in 24:
+        if not ConversationGroup.active(s.slice): break
+        var k12: String = keys12[i % keys12.size()]
+        s.group_say(k12, "", t.x if k12 in ConversationGroup.SUBJECT_KEYS else "")
+    var all12: Array = []
+    if ConversationGroup.active(s.slice): all12 = s.group_view().events
+    var dirty: Array = all12.filter(func(e: Dictionary) -> bool: return not ConversationGroup.clean(str(e.text)))
+    check(all12.size() > 10 and dirty.is_empty(), "no emitted line has markup or an unexpanded token (%d lines)" % all12.size())
+    var last_text := {}
+    var repeats := 0
+    for e: Dictionary in all12:
+        if e.speaker == t.me or str(e.text).is_empty(): continue
+        var mark := str(e.speaker) + "|" + str(e.kind)
+        if last_text.get(mark, "") == e.text: repeats += 1
+        last_text[mark] = e.text
+    check(repeats == 0, "no immediate same-kind repeat per speaker (%d)" % repeats)
+    s.close()
     # 10. 1:1 preserved: no group state and no group key in the view.
     t = scene()
     s = t.s
