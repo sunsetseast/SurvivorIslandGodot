@@ -50,6 +50,54 @@ class FakeSession:
         mode = value
         return true
 
+## G2a group fixture: the G2A2_UI_CONTRACT group_view() shape and §4 methods only.
+class FakeGroup:
+    extends RefCounted
+    var view: Dictionary = {}
+    var calls: Array = []
+    func group_view() -> Dictionary:
+        return view.duplicate(true)
+    func group_say(key: String, to := "", subject := "") -> Dictionary:
+        calls.append(["say", key, to, subject])
+        return {"ok": true, "reason": ""}
+    func group_invite(id: String) -> Dictionary:
+        calls.append(["invite", id])
+        return {"ok": true, "reason": ""}
+    func group_answer_join(id: String, accept: bool) -> Dictionary:
+        calls.append(["answer_join", id, accept])
+        return {"ok": false, "reason": "stale"} if id == "stale" else {"ok": true, "reason": ""}
+    func group_leave() -> Dictionary:
+        calls.append(["leave"])
+        view = {}
+        return {"ok": true, "reason": ""}
+
+static func group_fixture() -> Dictionary:
+    return {
+        "active": true, "id": 7, "privacy": "overheard", "speaker": "9", "address": "",
+        "participants": [{"id": "1", "name": "Sam", "role": "self"}, {"id": "4", "name": "Dana", "role": "participant"}, {"id": "9", "name": "Rae", "role": "participant"}, {"id": "3", "name": "Jo", "role": "participant"}],
+        "nearby": [{"id": "6", "name": "Lee", "role": "overhearer"}, {"id": "2", "name": "Kai", "role": "observer"}],
+        "events": [
+            {"seq": 1, "kind": "join", "speaker": "9", "name": "Rae", "to": "", "text": "", "about": "", "reply_to": 0},
+            {"seq": 2, "kind": "statement", "speaker": "1", "name": "Sam", "to": "", "text": "We should sort the water run before dark.", "about": "", "reply_to": 0},
+            {"seq": 3, "kind": "agree", "speaker": "4", "name": "Dana", "to": "", "text": "Yeah, I'd go along with that.", "about": "", "reply_to": 2},
+            {"seq": 4, "kind": "follow_up", "speaker": "4", "name": "Dana", "to": "", "text": "Who's carrying the jugs, though?", "about": "", "reply_to": 2},
+            {"seq": 5, "kind": "interjection", "speaker": "9", "name": "Rae", "to": "1", "text": "I can take one [if] the path is clear.", "about": "", "reply_to": 4},
+            {"seq": 6, "kind": "silence", "speaker": "3", "name": "Jo", "to": "", "text": "Jo stays quiet.", "about": "", "reply_to": 5},
+            {"seq": 7, "kind": "MYSTERY_KIND", "speaker": "3", "name": "Jo", "to": "", "text": "UNKNOWN_KIND_TEXT", "about": "", "reply_to": 0},
+            {"seq": 8, "kind": "join_request", "speaker": "6", "name": "Lee", "to": "", "text": "", "about": "", "reply_to": 0},
+        ],
+        "join_requests": [{"id": "6", "name": "Lee"}],
+        "actions": [
+            {"action": "say", "key": "chat", "label": "Thanks, Rae.", "subjects": [], "address": ["9"]},
+            {"action": "say", "key": "plan", "label": "Let's all go together.", "subjects": [], "address": [""]},
+            {"action": "say", "key": "ask_about", "label": "What do you make of someone?", "subjects": ["2", "6"], "address": ["", "4", "9", "3"]},
+            {"action": "invite", "id": "2", "name": "Kai"},
+            {"action": "answer_join", "id": "6", "name": "Lee"},
+            {"action": "leave"},
+        ],
+        "SECRET_INTENT": "SECRET_STRATEGY",
+    }
+
 func check(ok: bool, label: String) -> void:
     if not ok:
         failures += 1
@@ -127,6 +175,92 @@ func check_targets(node: Control, label: String, window: Vector2i, viewport: Vec
 ## TonsaiCampHud._layout passes touch.safe.grow(-16) to layout_in.
 static func padded(viewport: Vector2) -> Rect2:
     return Rect2(Vector2.ZERO, viewport).grow(-16.0)
+
+func group_section() -> void:
+    root.size = Vector2i(956, 440)
+    var fake := FakeGroup.new()
+    var panel := ConversationGroupPanel.new()
+    panel.source = fake
+    panel.size = Vector2(620, 300)
+    root.add_child(panel)
+    check(not panel.refresh() and not panel.visible and panel.signature() == "", "no group: the group panel stays hidden")
+    fake.view = group_fixture()
+    check(panel.refresh() and panel.signature() != "", "group view renders")
+    await frames(2)
+    # Participant strip: Everyone plus one chip per NPC participant, join order, distinct accents, speaker marked.
+    var keys: Array = panel.chips.keys()
+    check(keys == ["", "4", "9", "3"], "strip shows Everyone + 3 NPC chips in join order: %s" % [keys])
+    check(panel.chips[""].text == "Everyone" and panel.chips["4"].text == "Dana" and panel.chips["3"].text == "Jo", "chips carry public names only")
+    check(panel.chips["9"].has_meta("speaking") and panel.chips["9"].text.ends_with("Rae") and not panel.chips["4"].has_meta("speaking"), "latest speaker is marked on the strip")
+    var accents := {}
+    for id: String in ["4", "9", "3"]: accents[panel.accent_of(id).to_html()] = true
+    check(accents.size() == 3, "each participant has its own accent")
+    check(not panel.chips.has("1") and not panel.chips.has("6"), "self and nearby people are not addressable chips")
+    check(panel.chips[""].button_pressed, "default address is the whole group (view.address \"\")")
+    for chip: Button in panel.chips.values():
+        check(chip.size.y >= M2ConversationStyle.TOUCH_MIN, "chip %s is a full touch target" % chip.text)
+    # Ordered stream: speaker labels once per run, system lines inline, unknown kinds ignored, text escaped.
+    var bb := panel.transcript_bbcode()
+    var order := [bb.find("Rae joined"), bb.find("We should sort"), bb.find("DANA"), bb.find("go along"), bb.find("Who's carrying"), bb.find("RAE → YOU"), bb.find("Jo stays quiet"), bb.find("Lee would like to join")]
+    var sorted := order.duplicate(); sorted.sort()
+    check(not order.has(-1) and order == sorted, "events render in seq order with join/leave/request lines: %s" % [order])
+    check(bb.count("DANA") == 1, "consecutive lines by one speaker share one label")
+    check(bb.contains("[b][color=#%s]YOU[/color][/b]" % M2ConversationStyle.MINE_INK.to_html(false)), "player lines are labelled You")
+    check(bb.contains("[color=#%s]DANA" % panel.accent_of("4").to_html(false)), "speaker label uses the participant accent")
+    check(not bb.contains("UNKNOWN_KIND_TEXT") and not bb.contains("SECRET") and not bb.contains("MYSTERY"), "unknown kinds and keys are ignored")
+    check(bb.contains("[lb]if]") and panel.transcript.get_parsed_text().contains("[if]"), "line text is shown verbatim, not as markup")
+    check(panel.transcript.scroll_following, "transcript auto-follows the latest line")
+    # Options follow the address target; labels verbatim.
+    var labels := texts(panel.options, PackedStringArray())
+    check(labels == PackedStringArray(["Let's all go together.", "What do you make of someone?", "Ask Kai to join"]), "Everyone shows group-addressable lines: %s" % [labels])
+    panel.chips["9"].emit_signal("pressed")
+    check(panel.address == "9" and fake.calls.is_empty(), "choosing a chip is UI-only and sends nothing")
+    labels = texts(panel.options, PackedStringArray())
+    check(labels[0] == "Thanks, Rae." and labels[1] == "What do you make of someone?" and not labels.has("Let's all go together."), "Rae shows lines addressable to her: %s" % [labels])
+    (panel.options.get_child(0) as Button).emit_signal("pressed")
+    check(fake.calls.back() == ["say", "chat", "9", ""], "say maps to group_say(key, to=participant): %s" % [fake.calls.back()])
+    panel.chips[""].emit_signal("pressed")
+    (panel.options.get_child(0) as Button).emit_signal("pressed")
+    check(fake.calls.back() == ["say", "plan", "", ""], "Everyone maps to to=\"\": %s" % [fake.calls.back()])
+    (panel.options.get_child(1) as Button).emit_signal("pressed")
+    labels = texts(panel.options, PackedStringArray())
+    check(panel.page == "subject" and labels == PackedStringArray(["Kai", "Lee"]) and panel.back_button.visible, "a subject action opens the name picker: %s" % [labels])
+    panel.back_button.emit_signal("pressed")
+    check(panel.page == "home" and fake.calls.size() == 2, "Back is UI-only")
+    (panel.options.get_child(1) as Button).emit_signal("pressed")
+    (panel.options.get_child(1) as Button).emit_signal("pressed")
+    check(fake.calls.back() == ["say", "ask_about", "", "6"], "subject passes through: %s" % [fake.calls.back()])
+    (panel.options.get_child(2) as Button).emit_signal("pressed")
+    check(fake.calls.back() == ["invite", "2"], "invite maps to group_invite")
+    # Join request: non-blocking prompt with accept/decline.
+    check(panel.prompt.visible and panel.prompt_text.text == "Lee would like to join." and panel.options.get_child_count() > 0, "join request prompt shows beside the choices")
+    panel.accept_button.emit_signal("pressed")
+    check(fake.calls.back() == ["answer_join", "6", true], "accept maps to group_answer_join(id, true)")
+    panel.decline_button.emit_signal("pressed")
+    check(fake.calls.back() == ["answer_join", "6", false], "decline maps to group_answer_join(id, false)")
+    # Join and leave update the strip; a departed address falls back to Everyone.
+    panel.select_address("3")
+    var next := group_fixture()
+    next.participants = next.participants.filter(func(p: Dictionary) -> bool: return p.id != "3")
+    next.participants.append({"id": "6", "name": "Lee", "role": "participant"})
+    next.join_requests = []
+    next.actions = next.actions.filter(func(a: Dictionary) -> bool: return a.action != "answer_join")
+    next.events.append({"seq": 9, "kind": "join", "speaker": "6", "name": "Lee", "to": "", "text": "", "about": "", "reply_to": 0})
+    next.events.append({"seq": 10, "kind": "leave", "speaker": "3", "name": "Jo", "to": "", "text": "", "about": "", "reply_to": 0})
+    next.speaker = "6"
+    fake.view = next
+    panel.refresh()
+    bb = panel.transcript_bbcode()
+    check(panel.chips.keys() == ["", "4", "9", "6"] and panel.address == "" and panel.chips[""].button_pressed, "leave drops the chip and resets the address; join adds one: %s" % [panel.chips.keys()])
+    check(bb.contains("Lee joined the conversation.") and bb.contains("Jo left the conversation.") and not panel.prompt.visible, "join/leave render as inline system lines; prompt clears")
+    check(panel.accent_of("4") == accents.keys().map(func(c: String) -> Color: return Color(c))[0], "accents stay stable across joins")
+    check(panel.privacy_text() == "Lee can hear you · Kai can see you", "context names only perceived listeners: %s" % panel.privacy_text())
+    for text: String in texts(panel, PackedStringArray()):
+        check(not text.contains("SECRET") and not text.contains("ask_about") and not text.contains("answer_join"), "no intent id or hidden key in the UI: %s" % text)
+    check(panel.leave().ok and fake.calls.back() == ["leave"] and not panel.visible, "leave maps to group_leave and the group view closes")
+    root.remove_child(panel)
+    panel.free()
+    await frames(1)
 
 func _initialize() -> void:
     call_deferred("run")
@@ -558,5 +692,6 @@ func run() -> void:
     check(card3.state == "waiting" and card3.opener.text == "Did you get to that water?" and card3.buttons.size() == 3, "check_in already renders on the ordinary card")
     card3.hide_card()
 
+    await group_section()
     print("conversation_ui_test: ", "PASS" if failures == 0 else "FAIL (%s)" % failures)
     quit(1 if failures else 0)

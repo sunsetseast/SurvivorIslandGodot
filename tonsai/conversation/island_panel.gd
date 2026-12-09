@@ -14,6 +14,8 @@ var _signature := ""
 var css_safe := Rect2()
 var _safe_insets := Vector4(10,10,10,10)
 var _safe_size := Vector2.ZERO
+## G2a: the group view renders in place of the 1:1 body inside the same sheet.
+var group := ConversationGroupPanel.new()
 
 func _ready() -> void:
     session=ConversationIslandSession.new(camp.local_host,camp)
@@ -33,13 +35,18 @@ func _ready() -> void:
     button(header,"Minimize",func() -> void:compact=true;refresh(),"minimize","pill")
     chip=button(root,"Conversation",func() -> void:compact=false;refresh(),"expand","pill")
     current.add_theme_font_size_override("normal_font_size",22)
+    group.source=session
+    group.visible=false
+    column.add_child(group)
+    column.move_child(group,body.get_index()+1)
+    group.acted.connect(refresh)
     refresh()
 
 func _start(_id: String) -> void:
     pass
 
 func is_open() -> bool:
-    return finished or session.slice.active() or not camp.local_host.conversation_view().get("invitation",{}).is_empty()
+    return finished or session.slice.active() or group.signature()!="" or not camp.local_host.conversation_view().get("invitation",{}).is_empty()
 
 func _choose(key: String,subject := "") -> void:
     if finished:
@@ -49,6 +56,9 @@ func _choose(key: String,subject := "") -> void:
         navigation.clear()
         refresh()
         camp.hud.refresh()
+        return
+    if key=="leave" and group.signature()!="":
+        group.leave()
         return
     super._choose(key,subject)
 
@@ -91,6 +101,12 @@ func refresh() -> void:
     if not path.is_empty() and ResourceLoader.exists(path):portrait.texture=load(path) as Texture2D
     else:portrait.texture=null
     chip.text="Conversation · "+session.slice.name_of(id)
+    var grouped: bool=not finished and page.kind!="history" and group.refresh()
+    group.visible=grouped
+    if grouped:
+        body.visible=false
+        context.text="Day %d · Camp · %s" % [session.simulation().day(),group.privacy_text()]
+        chip.text="Conversation · "+group.summary()
     _layout()
 
 func _layout() -> void:
@@ -149,7 +165,7 @@ func _process(delta: float) -> void:
     if _poll<.2:return
     _poll=0
     var card: Dictionary={} if session.slice.active() else camp.local_host.conversation_view().get("invitation",{})
-    var signature:=JSON.stringify([camp.local_host.paused,session.slice.state.archive.size(),session.slice.state.live.get("id",0),session.slice.state.live.get("beats",0),card,session.slice.private_enough() if session.slice.active() else false])
+    var signature:=JSON.stringify([camp.local_host.paused,session.slice.state.archive.size(),session.slice.state.live.get("id",0),session.slice.state.live.get("beats",0),card,session.slice.private_enough() if session.slice.active() else false,group.signature()])
     if signature!=_signature:
         _signature=signature
         refresh()
