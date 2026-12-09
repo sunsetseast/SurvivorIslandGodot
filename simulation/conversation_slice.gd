@@ -380,6 +380,14 @@ func npc_exchange(a: String, b: String, row: Dictionary) -> Dictionary:
     var key := "npc:%s:%s:%d" % [a, b, int(row.get("id", 0))]
     if state.receipts.has(key): return state.receipts[key]
     ConversationMemory.ensure(state.memory)
+    # Phase 5G G2a-1: the stored approach drives execution (StrategyDecision.plan).
+    var approach := str(row.get("approach", "standard"))
+    var share_family := "npc_share_seen"
+    if approach != "standard":
+        var gate := _approach_gate(a, b, row)
+        if not gate.is_empty(): return gate
+        if approach in ["direct", "indirect", "rivals_circle", "useful_partner"]: return _approach_exchange(a, b, row, key)
+        if approach == "both_sides": share_family = "npc_share_confidential"
     var ev: Array = row.get("evidence", [])
     var seen: Dictionary = state.memory._index.get(a, {}).get("rows", {}).get(int(ev[0]) if not ev.is_empty() else 0, {})
     var result := {"ok":true, "shared":0}
@@ -434,7 +442,7 @@ func npc_exchange(a: String, b: String, row: Dictionary) -> Dictionary:
     else:
         var x := str(seen.counterparty)
         var y := str(seen.subject)
-        _npc_line(a, "npc_share_seen", {"subject":name_of(x), "other":name_of(y), "place":place}, exchange)
+        _npc_line(a, share_family, {"subject":name_of(x), "other":name_of(y), "place":place}, exchange)
         _npc_line(b, "npc_receive", {}, exchange)
         ConversationMemory.remember(state.memory, a, {"kind":"opinion", "class":"observation", "channel":"own_statement", "counterparty":b, "subject":y, "day":sim.day(), "tick":sim.tick,
             "place":place, "sig":3, "text_ref":"n%d" % exchange, "prop":{"pred":"told_seen_together", "args":[x, y, b], "source_record":int(seen.id)}})
@@ -452,6 +460,149 @@ func npc_exchange(a: String, b: String, row: Dictionary) -> Dictionary:
     ConversationObjectives.evaluate(state, sim, b)
     state.receipts[key] = result
     return result
+
+## G2a-1 response to change and privacy-seeking. Returns {} to go ahead, or a
+## result when the exchange does not run now. A premise that no longer holds
+## reconsiders the objective; a plan that needs privacy waits (the objective
+## stays live, `defer` counts the attempts) until the owner's patience (focus)
+## runs out. Nothing is said while waiting.
+func _approach_gate(a: String, b: String, row: Dictionary) -> Dictionary:
+    var change := StrategyDecision.premise_changed(state, sim, a, row)
+    if not change.is_empty():
+        ConversationObjectives.set_status(state, sim, row, "reconsidered", "premise_" + change)
+        return {"ok":false, "reason":"premise_" + change}
+    var plan := StrategyDecision.plan(sim, a, row)
+    if plan.privacy == "seek" and not sim._audience(a, b).is_empty():
+        var n := int(row.get("defer", 0)) + 1
+        if n >= int(plan.patience):
+            ConversationObjectives.set_status(state, sim, row, "reconsidered", "no_privacy")
+            return {"ok":false, "reason":"no_privacy"}
+        var next := ConversationObjectives.set_status(state, sim, row, str(row.status), "waiting_privacy")
+        next["defer"] = n
+        return {"ok":false, "reason":"waiting_privacy"}
+    return {}
+
+## G2a-1 approach execution between two co-located NPCs. Reuses the exchange
+## line log, owner-only memory, receipts and the engine's social memory; each
+## approach changes the framing, what is disclosed, the persuasion method,
+## what the listener is asked, what both remember and the follow-up.
+func _approach_exchange(a: String, b: String, row: Dictionary, key: String) -> Dictionary:
+    state.seq = int(state.seq) + 1
+    var exchange := int(state.seq)
+    var plan := StrategyDecision.plan(sim, a, row)
+    var about := str(row.get("about", ""))
+    var today := sim.day()
+    var horizon := int(StrategyProfile.of(sim, a).horizon)
+    var result := {"ok":true, "shared":0, "approach":str(plan.approach), "exchange":exchange, "heard":[], "told":[]}
+    var outcome := ""
+    var follow := ""
+    var mem := func(owner: String, rec: Dictionary) -> int:
+        rec.merge({"day":today, "tick":sim.tick, "sig":3})
+        return ConversationMemory.remember(state.memory, owner, rec)
+    var audience := sim._audience(a, b)
+    match str(plan.approach):
+        "useful_partner":
+            _npc_line(a, "npc_partner_praise", {}, exchange)
+            var eb: Array = sim.social_state.owners[b].edges[a].scores
+            var accept := int(eb[0]) >= 480 and int(eb[1]) >= 450
+            _npc_line(b, "npc_partner_accept" if accept else "npc_partner_maybe", {}, exchange)
+            mem.call(a, {"kind":"disclosure_strategic", "channel":"own_statement", "counterparty":b, "subject":b, "prop":{"pred":"offered_teamwork", "args":[a, b]}})
+            result.told.append(mem.call(b, {"kind":"disclosure_strategic", "channel":"told", "source":a, "chain":[a], "counterparty":a, "subject":a, "confidence":500, "prop":{"pred":"offered_teamwork", "args":[a, b]}}))
+            mem.call(b, {"kind":"opinion", "channel":"own_statement", "counterparty":a, "subject":a, "prop":{"pred":"answered_teamwork", "args":[b, a, "yes" if accept else "maybe"]}})
+            result.heard.append(mem.call(a, {"kind":"opinion", "channel":"told", "source":b, "chain":[b], "counterparty":b, "subject":b, "confidence":500, "prop":{"pred":"answered_teamwork", "args":[b, a, "yes" if accept else "maybe"]}}))
+            sim._remember(b, a, 5, sim._talk_key("g2a-partner:%d" % exchange), sim.tick, today, sim.roster[a].location, "participant", 0, "", 0, "get_to_know", 0, [3, 1, 0, 4] if accept else [1, 0, 0, 3])
+            sim._remember(a, b, 5, sim._talk_key("g2a-partner:%d" % exchange), sim.tick, today, sim.roster[a].location, "participant", 0, "", 0, "get_to_know", 0, [2, 1, 0, 4] if accept else [1, 0, 0, 3])
+            outcome = "accepted" if accept else "noncommittal"
+            if accept: follow = "check_back"
+        "rivals_circle":
+            _npc_line(a, "npc_bond", {"npc":name_of(a)}, exchange)
+            _npc_line(b, "npc_bond_reply", {}, exchange)
+            for pair: Array in [[a, b], [b, a]]:
+                mem.call(pair[0], {"kind":"shared_experience", "class":"bond", "channel":"firsthand", "counterparty":pair[1], "prop":{"pred":"talked_at_camp", "args":[a, b]}})
+                sim._remember(pair[0], pair[1], 5, sim._talk_key("g2a-circle:%d" % exchange), sim.tick, today, sim.roster[a].location, "participant", 0, "", 0, "get_to_know", 0, [2, 0, 0, 4])
+            # The probe: ask about the believed threat without saying why.
+            _npc_line(a, "npc_probe_other", {"other":name_of(about)}, exchange)
+            var view := _opinion_answer(b, about, a, exchange, "npc_other_good", "npc_other_doubt", "npc_other_unsure")
+            if not view.pred.is_empty():
+                var heard := int(mem.call(a, {"kind":"opinion", "channel":"told", "source":b, "chain":[b], "counterparty":b, "subject":about, "confidence":clampi(int(sim.social_state.owners[a].edges[b].scores[1]), 100, 600), "prop":{"pred":view.pred, "args":[b, about]}}))
+                result.heard.append(heard)
+                ConversationObjectives.assess_source(state.memory, a, heard, today)
+                ConversationObjectives.interpret(state.memory, a, heard, today, horizon)
+            outcome = "bonded_" + str(view.outcome)
+            if view.pred == "says_distrusts": follow = "cultivate"
+        "direct":
+            _npc_line(a, "npc_confront", {}, exchange)
+            var eb: Array = sim.social_state.owners[b].edges[a].scores
+            var doubts := int(eb[1]) < 450
+            var bch: Dictionary = StrategyProfile.of(sim, b).ch
+            var admits := doubts and -int(bch.honest) < 40
+            _npc_line(b, "npc_confront_admit" if admits else "npc_confront_deny", {}, exchange)
+            var pred := "says_distrusts" if admits else "says_trusts"
+            host_truth({"speaker":b, "listener":a, "pred":pred, "about":a, "stance":"false" if doubts and not admits else "sincere"})
+            mem.call(b, {"kind":"disagreement", "channel":"firsthand", "counterparty":a, "subject":a, "prop":{"pred":"confronted_by", "args":[a, b]}})
+            mem.call(b, {"kind":"opinion", "channel":"own_statement", "counterparty":a, "subject":a, "prop":{"pred":"said_distrusts" if admits else "said_trusts", "args":[b, a]}})
+            var heard := int(mem.call(a, {"kind":"opinion", "channel":"told", "source":b, "chain":[b], "counterparty":b, "subject":b, "confidence":clampi(int(sim.social_state.owners[a].edges[b].scores[1]), 100, 600), "prop":{"pred":pred, "args":[b, a]}}))
+            result.heard.append(heard)
+            ConversationObjectives.assess_source(state.memory, a, heard, today)
+            ConversationObjectives.interpret(state.memory, a, heard, today, horizon)
+            sim._remember(b, a, 5, sim._talk_key("g2a-confront:%d" % exchange), sim.tick, today, sim.roster[a].location, "participant", 0, "", 0, "check_in", 0, [-1, 0, 0, 3])
+            outcome = "admitted" if admits else "denied"
+            follow = "verify_if_conflict"
+        "indirect":
+            if str(plan.disclosure) == "cover_story":
+                # A genuinely false pretext (honesty low enough to be willing,
+                # deception high enough to try). Host truth records it as false.
+                _npc_line(a, "npc_ask_pretext", {"subject":name_of(about)}, exchange)
+                host_truth({"speaker":a, "listener":b, "pred":"says_trusts", "about":about, "stance":"false"})
+                mem.call(a, {"kind":"opinion", "channel":"own_statement", "counterparty":b, "subject":about, "prop":{"pred":"said_says_trusts", "args":[about, b], "pretext":true}})
+                var planted := int(mem.call(b, {"kind":"opinion", "channel":"told", "source":a, "chain":[a], "counterparty":a, "subject":about, "confidence":clampi(int(sim.social_state.owners[b].edges[a].scores[1]), 100, 600), "prop":{"pred":"says_trusts", "args":[about, b]}}))
+                result.told.append(planted)
+                ConversationObjectives.interpret(state.memory, b, planted, today, int(StrategyProfile.of(sim, b).horizon))
+                # Detection is the listener's awareness against the speaker's
+                # deception skill (never honesty, paranoia or aggression).
+                var spot := int(StrategyProfile.of(sim, b).ch.accuracy) - int(StrategyProfile.of(sim, a).ch.deceit_skill)
+                if spot > 0 and planted > 0:
+                    ConversationMemory.believe(state.memory, b, {"subject":a, "prov":"interpretation", "support":[planted], "confidence":clampi(200 + spot * 3, 200, 600), "day":today, "prop":{"pred":"possible_pretext", "args":[a, about]}})
+                    result["pretext_detected"] = true
+                else: result["pretext_detected"] = false
+            else:
+                _npc_line(a, "npc_ask_about", {"subject":name_of(about)}, exchange)
+            var view := _opinion_answer(b, about, a, exchange, "npc_other_good", "npc_other_doubt", "npc_other_unsure")
+            if not view.pred.is_empty():
+                var heard := int(mem.call(a, {"kind":"opinion", "channel":"told", "source":b, "chain":[b], "counterparty":b, "subject":about, "confidence":clampi(int(sim.social_state.owners[a].edges[b].scores[1]), 100, 600), "prop":{"pred":view.pred, "args":[b, about]}}))
+                result.heard.append(heard)
+                ConversationObjectives.assess_source(state.memory, a, heard, today)
+                ConversationObjectives.interpret(state.memory, a, heard, today, horizon)
+            outcome = ("pretext_" if str(plan.disclosure) == "cover_story" else "discreet_") + str(view.outcome)
+            follow = "verify_if_conflict"
+    SocialInitiative.note(sim, a, b, str(row.motive), "exchange", "obj:%d" % int(row.id))
+    sim._bystanders(a, b, {"privacy":"open", "seen":{}})
+    var done := ConversationObjectives.set_status(state, sim, row, "resolved", "approach_" + outcome)
+    done["outcome"] = outcome
+    if follow in ["check_back", "cultivate"]: done["follow_up"] = {"kind":follow, "due":today + 1}
+    result["outcome"] = outcome
+    result["audience"] = audience.size()
+    state.receipts[key] = result
+    return result
+
+## The listener's own answer about a third person, from the listener's own
+## edges and the speaker-belief-only stance. Returns the claimed predicate.
+func _opinion_answer(speaker: String, other: String, listener: String, exchange: int, good: String, doubt: String, unsure: String) -> Dictionary:
+    var stance := str(StrategyDecision.stance(sim, speaker, other, listener, state.memory).stance) if not other.is_empty() else "withheld"
+    var trust := int(sim.social_state.owners[speaker].edges[other].scores[1]) if sim.social_state.owners[speaker].edges.has(other) else 500
+    if stance == "withheld":
+        _npc_line(speaker, "npc_trust_guarded", {}, exchange)
+        return {"pred":"", "outcome":"guarded"}
+    if stance == "false":
+        # Deflection that hides a real view (host truth only).
+        _npc_line(speaker, unsure, {"other":name_of(other)}, exchange)
+        host_truth({"speaker":speaker, "listener":listener, "pred":"unsure", "about":other, "stance":"false"})
+        return {"pred":"", "outcome":"deflected"}
+    var pred := "says_trusts" if trust >= 550 else "says_distrusts" if trust <= 450 else ""
+    _npc_line(speaker, good if pred == "says_trusts" else doubt if pred == "says_distrusts" else unsure, {"other":name_of(other)}, exchange)
+    ConversationMemory.remember(state.memory, speaker, {"kind":"opinion", "channel":"own_statement", "counterparty":listener, "subject":other, "day":sim.day(), "tick":sim.tick, "sig":3, "prop":{"pred":"said_trusts" if pred == "says_trusts" else "said_distrusts" if pred == "says_distrusts" else "said_unsure", "args":[speaker, other]}})
+    host_truth({"speaker":speaker, "listener":listener, "pred":pred if not pred.is_empty() else "unsure", "about":other, "stance":"sincere"})
+    return {"pred":pred, "outcome":"trusts" if pred == "says_trusts" else "distrusts" if pred == "says_distrusts" else "unsure"}
 
 func _npc_line(speaker: String, family: String, slots: Dictionary, exchange: int) -> void:
     var options := ConversationSliceLines.variants(family, SocialExchange.style(sim.roster[speaker].attributes))

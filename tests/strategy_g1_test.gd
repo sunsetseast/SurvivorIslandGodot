@@ -149,6 +149,13 @@ func _run() -> void:
         return JSON.stringify({"payload":text, "sha256":text.sha256_text()})
     var ok_now := ConversationSliceSave.decode(raw)
     check(ok_now.ok and int(JSON.parse_string(JSON.parse_string(raw).payload).strategy.build) == ConversationSliceSave.STRATEGY_BUILD, "fence: a stamped save from this build loads")
+    var approach_rows := func(st: Dictionary) -> Array:
+        var out: Array = []
+        for o: String in st.objectives.rows: for r: Dictionary in st.objectives.rows[o]: out.append([o, int(r.id), str(r.get("approach", "-")), str(r.get("about", "")), int(r.get("defer", 0)), str(r.get("outcome", "")), JSON.stringify(r.get("follow_up", {}))])
+        out.sort()
+        return out
+    var saved_rows: Array = approach_rows.call(fs.slice.state)
+    check(ok_now.ok and saved_rows.any(func(r: Array) -> bool: return r[2] != "standard" and r[2] != "-") and approach_rows.call((ok_now.session as ConversationSliceSession).slice.state) == saved_rows, "G2a save/load: every stored approach, target, defer count, outcome and follow-up survives the v2 envelope")
     if ok_now.ok: ok_now.session.close()
     var newer := ConversationSliceSave.decode(rewrap.call(func(d: Dictionary) -> void: d.strategy.build = ConversationSliceSave.STRATEGY_BUILD + 1))
     check(not newer.ok and str(newer.reason) == "newer_strategy_build", "fence: a save from a newer strategy build is refused, not advanced (downgrade protection)")
@@ -559,5 +566,174 @@ func _run() -> void:
     check(hashes[0] == hashes[1], "C7 same seed, same reason trace (deterministic)")
     per_owner.sort()
     print("REPORT PERF per_owner_evaluate_usec median=%d max=%d samples=%d" % [per_owner[per_owner.size() / 2], per_owner.back(), per_owner.size()])
+    _g2a()
     print("strategy_g1_test: %d checks, %d failures (%d ms)" % [checks, failures, Time.get_ticks_msec() - t0])
     quit(1 if failures > 0 else 0)
+
+
+# ---- Phase 5G G2a-1: stored approaches drive execution -----------------------
+## Scene on the "E" island, all-5 cast: `x` is a reachable contestant placed
+## next to the owner; everyone else is far away unless `crowd` (one bystander
+## in earshot). kind "rivals": the owner was told the third role distrusts them
+## and saw the third role with x; "partner": the owner saw x working at camp.
+func g2a_scene(kind: String, style: String, crowd := false, warm := false) -> Dictionary:
+    var s := ConversationSliceSession.new(); s.start("E", SEED)
+    var sim := s.lab.sim
+    var c := {"s":s, "sim":sim, "owner":str(s.lab.roles.partner), "me":s.lab.player(), "third":str(s.lab.roles.third), "fourth":str(s.lab.roles.fourth)}
+    set_roster(sim, "a", c.owner)
+    StrategyProfile.freeze(sim)
+    sim.gameplay_styles[c.owner] = style
+    for other: String in sim.social_state.owners[c.owner].edges: sim.social_state.owners[c.owner].edges[other].scores = [540, 500, 500, 250]
+    sim.calendar_seconds = 5 * 86400; sim.tick = 6 * 2880
+    var reach: Array = SocialInitiative.pool(sim, c.owner).map(func(r: Dictionary) -> String: return str(r.id)).filter(func(id: String) -> bool: return not id in [c.me, c.third, c.fourth])
+    reach.sort()
+    c.x = reach[0]
+    sim.social_state.owners[c.owner].edges[c.x].scores = [560, 500, 500, 250]
+    var mem: Dictionary = s.slice.state.memory
+    if kind == "rivals":
+        sim.social_state.owners[c.owner].edges[c.fourth].scores = [540, 560, 500, 250]
+        ConversationMemory.remember(mem, c.owner, {"kind":"opinion", "channel":"told", "source":c.fourth, "chain":[c.fourth], "counterparty":c.fourth, "subject":c.third, "confidence":600, "day":6, "tick":sim.tick, "sig":3, "prop":{"pred":"says_distrusts", "args":[c.third, c.owner]}})
+        ConversationMemory.remember(mem, c.owner, {"kind":"observation", "channel":"firsthand", "counterparty":c.third, "subject":c.x, "day":6, "tick":sim.tick, "sig":3, "prop":{"pred":"seen_together", "args":[c.third, c.x]}})
+    else:
+        sim.social_state.owners[c.owner].memories.append({"id":999, "subject":c.x, "kind":1, "key":"g2a:work", "tick":sim.tick, "day":6, "confidence":1000, "salience":500, "amount":0})
+    if warm:
+        sim.social_state.owners[c.x].edges[c.owner].scores = [650, 680, 500, 300]
+        sim.social_state.owners[c.x].edges[c.third].scores = [450, 300, 500, 300]
+    g2a_place(c, crowd)
+    return c
+
+func g2a_place(c: Dictionary, crowd: bool) -> void:
+    var pos: Dictionary = c.sim.gathering_state.positions
+    var base: Array = pos[c.owner]
+    pos[c.x] = [float(base[0]) + 1.0, float(base[1]), float(base[2])]
+    var ids: Array = c.sim.roster.keys(); ids.sort()
+    var i := 0
+    for id: String in ids:
+        if id in [c.owner, c.x]: continue
+        i += 1
+        pos[id] = [float(base[0]) + 2.0, float(base[1]), float(base[2]) + 1.0] if crowd and i == 1 else [float(base[0]) + 400.0 + 30.0 * i, float(base[1]), float(base[2]) + 400.0]
+
+func g2a_row(c: Dictionary) -> Dictionary:
+    var rows: Array = ConversationObjectives.current(c.s.slice.state, c.owner).filter(func(r: Dictionary) -> bool: return r.recipient == c.x and r.type == "form_relationship")
+    return rows.back() if not rows.is_empty() else {}
+
+func g2a_boundary(c: Dictionary) -> Dictionary:
+    c.sim.tick += SocialInitiative.spacing(c.sim, c.owner) + 1
+    c.s.slice.objective_boundary(c.owner)
+    return g2a_row(c)
+
+func _g2a() -> void:
+    # 1 Competitive useful_partner, co-located, end to end (privacy "any": goes ahead in company).
+    var c := g2a_scene("partner", "Competitive", true)
+    var trace: Array = c.s.slice.strategy_trace
+    var r := g2a_boundary(c)
+    check(r.get("approach") == "useful_partner" and r.status == "resolved" and r.get("outcome") == "accepted" and r.follow_up.kind == "check_back", "G2a CO useful_partner is stored on the row and executed between co-located contestants (accepted, follow-up)")
+    var lines: Array = c.s.slice.line_log.map(func(l: Dictionary) -> String: return str(l.move))
+    check("npc_partner_praise" in lines and not "npc_bond" in lines, "G2a useful_partner changes the conversation (work-praise framing, cooperation offer)")
+    check((c.s.slice.state.memory.ledger.get(c.x, []) + c.s.slice.state.memory.ring.get(c.x, [])).any(func(m: Dictionary) -> bool: return m.prop.pred == "offered_teamwork" and m.channel == "told" and m.source == c.owner), "G2a the recipient remembers the offer with provenance")
+    var e: Dictionary = trace.filter(func(t: Dictionary) -> bool: return int(t.id) == int(r.id))[0]
+    check(e.manifest.owner_only and e.manifest.social.size() == 1 and int(e.manifest.social[0][0]) == 999, "G2a manifest lists the owner's own social-state memory that created useful_partner")
+    check(StrategyDecision.play_view(e) == "wants to spend time with someone", "G2a Play view still never names the approach")
+    c.sim.calendar_seconds += 86400
+    var nxt: Array = ConversationObjectives.candidates(c.s.slice.state, c.sim, c.owner).filter(func(x: Dictionary) -> bool: return x.recipient == c.x)
+    check(not nxt.is_empty() and nxt[0].why.any(func(w: Array) -> bool: return w[0] == "follow_up" and int(w[2]) == StrategyDecision.FOLLOW_UP), "G2a follow-up: next day the same pair carries a bounded follow_up reason")
+    c.s.close()
+    # 2 Privacy provenance: a work memory held by someone else never creates the opportunity.
+    c = g2a_scene("partner", "Competitive")
+    var mine: Array = c.sim.social_state.owners[c.owner].memories
+    var leaked: Dictionary = mine.pop_back()
+    c.sim.social_state.owners[c.fourth].memories.append(leaked)
+    check(not ConversationObjectives.candidates(c.s.slice.state, c.sim, c.owner).any(func(x: Dictionary) -> bool: return x.get("approach", "") == "useful_partner"), "G2a privacy: another contestant's social memory never creates a useful_partner option")
+    check(not ConversationObjectives.manifest(c.s.slice.state, c.sim, c.owner, {}, [], c.x, [999]).owner_only, "G2a privacy: a social memory id the owner does not hold fails the owner-only manifest check")
+    c.s.close()
+    # 3 Lethal Charmer rivals_circle: waits for privacy, then bonds and probes.
+    c = g2a_scene("rivals", "Lethal Charmer", true, true)
+    r = g2a_boundary(c)
+    check(r.get("approach") == "rivals_circle" and r.about == c.third and r.status == "open" and r.note == "waiting_privacy" and int(r.defer) == 1 and c.s.slice.line_log.is_empty(), "G2a LC rivals_circle seeks privacy: with a bystander in earshot nothing is said and the objective waits")
+    g2a_place(c, false)
+    r = g2a_boundary(c)
+    lines = c.s.slice.line_log.map(func(l: Dictionary) -> String: return str(l.move))
+    check(r.status == "resolved" and r.outcome == "bonded_distrusts" and r.follow_up.kind == "cultivate" and lines == ["npc_bond", "npc_bond_reply", "npc_probe_other", "npc_other_doubt"], "G2a LC rivals_circle executes alone: bond, then a probe about the believed threat; learns x's doubts")
+    check((c.s.slice.state.memory.ledger.get(c.owner, []) + c.s.slice.state.memory.ring.get(c.owner, [])).any(func(m: Dictionary) -> bool: return m.prop.pred == "says_distrusts" and m.prop.args == [c.x, c.third] and m.source == c.x), "G2a LC remembers what x said about the threat, attributed to x")
+    check(not (c.s.slice.state.memory.ledger.get(c.third, []) + c.s.slice.state.memory.ring.get(c.third, [])).any(func(m: Dictionary) -> bool: return int(m.day) == 6 and m.channel == "told"), "G2a the believed threat learns nothing of the probe")
+    c.s.close()
+    # 4 Patience runs out (focus) -> reconsidered no_privacy; premise change -> reconsidered.
+    c = g2a_scene("rivals", "Lethal Charmer", true)
+    for i in 2: g2a_boundary(c)
+    check(ConversationObjectives.current(c.s.slice.state, c.owner).any(func(x: Dictionary) -> bool: return x.status == "reconsidered" and x.note == "no_privacy") and c.s.slice.line_log.is_empty(), "G2a response to change: an owner who never gets privacy gives the plan up")
+    c.s.close()
+    c = g2a_scene("rivals", "Lethal Charmer", true)
+    r = g2a_boundary(c)
+    ConversationMemory.remember(c.s.slice.state.memory, c.owner, {"kind":"opinion", "channel":"told", "source":c.third, "chain":[c.third], "counterparty":c.third, "subject":c.third, "confidence":600, "day":6, "tick":c.sim.tick, "sig":3, "prop":{"pred":"says_trusts", "args":[c.third, c.owner]}})
+    ConversationObjectives.interpret(c.s.slice.state.memory, c.owner, int(c.s.slice.state.memory.seq), 6)
+    var gate: Dictionary = c.s.slice.npc_exchange(c.owner, c.x, r)
+    var cleared := StrategyDecision.premise_changed(c.s.slice.state, c.sim, c.owner, r)
+    check(cleared.is_empty() or (gate.get("reason", "") == "premise_" + cleared and g2a_row(c).status == "reconsidered"), "G2a response to change: a premise that no longer holds reconsiders instead of executing")
+    c.s.close()
+    # 5 Legacy rows (no approach field) still run the pre-G2a exchange.
+    c = g2a_scene("partner", "Competitive")
+    var store := ConversationObjectives.ensure(c.s.slice.state)
+    store.rows[c.owner] = [{"id":1, "owner":c.owner, "type":"form_relationship", "recipient":c.x, "status":"open", "evidence":[], "motive":"bond", "agenda":"check_in", "score":400, "created_day":6, "updated_tick":c.sim.tick, "note":""}]
+    store.seq = 1
+    var res: Dictionary = c.s.slice.npc_exchange(c.owner, c.x, store.rows[c.owner][0])
+    check(res.ok and not res.has("approach") and c.s.slice.line_log.map(func(l: Dictionary) -> String: return str(l.move)) == ["npc_bond", "npc_bond_reply"], "G2a a legacy row without an approach runs the unchanged pre-G2a exchange")
+    c.s.close()
+    # 6 Determinism: the same scene twice gives identical rows, lines and memory.
+    var runs: Array = []
+    for k in 2:
+        c = g2a_scene("rivals", "Lethal Charmer", false, true)
+        g2a_boundary(c)
+        runs.append(JSON.stringify([ConversationObjectives.current(c.s.slice.state, c.owner), c.s.slice.line_log.map(func(l: Dictionary) -> String: return str(l.text)), ConversationMemory.saved(c.s.slice.state.memory)]).sha256_text())
+        c.s.close()
+    check(runs[0] == runs[1], "G2a deterministic replay of an approach lifecycle")
+
+    # 7 Deception context: the same indirect question with discretion or a false
+    # pretext; detection = listener awareness vs speaker deception only.
+    var dec := func(profile: Dictionary, ally_awareness: int) -> Dictionary:
+        var d := g2a_scene("rivals", "Shadow Strategist")
+        var ally: String = d.fourth
+        for k: String in profile: d.sim.roster[d.owner].attributes[k] = profile[k]
+        d.sim.roster[ally].attributes["awareness"] = ally_awareness
+        StrategyProfile.freeze(d.sim)
+        d.sim.social_state.owners[d.owner].edges[ally].scores = [640, 700, 500, 250]
+        d.sim.social_state.owners[ally].edges[d.owner].scores = [650, 700, 500, 300]
+        d.x = ally; g2a_place(d, false)
+        var st := ConversationObjectives.ensure(d.s.slice.state)
+        st.rows[d.owner] = [{"id":1, "owner":d.owner, "type":"investigate", "recipient":ally, "status":"open", "evidence":[1], "motive":"bond", "agenda":"verify_observation", "score":400, "created_day":6, "updated_tick":d.sim.tick, "note":"", "approach":"indirect", "about":d.third, "why_code":"claim_about_me", "social":[], "defer":0}]
+        st.seq = 1
+        var out: Dictionary = d.s.slice.npc_exchange(d.owner, ally, st.rows[d.owner][0])
+        out["plan"] = StrategyDecision.plan(d.sim, d.owner, st.rows[d.owner][0])
+        out["host"] = d.s.slice.state.get("host", []).filter(func(h: Dictionary) -> bool: return h.speaker == d.owner).map(func(h: Dictionary) -> String: return str(h.stance))
+        out["suspects"] = StrategyAppraisal.build(d.s.slice.state, d.sim, ally, StrategyProfile.of(d.sim, ally)).suspects.get(d.owner, "")
+        d.s.close()
+        return out
+    var honest: Dictionary = dec.call({}, 5)
+    var liar_hidden: Dictionary = dec.call({"honesty":2, "deception":9}, 2)
+    var liar_seen: Dictionary = dec.call({"honesty":2, "deception":6}, 10)
+    var skilled_honest: Dictionary = dec.call({"honesty":9, "deception":9}, 5)
+    check(honest.plan.disclosure == "discretion" and honest.host.is_empty() and str(honest.outcome).begins_with("discreet_"), "G2a deception: an honest owner asks indirectly with discretion (no false statement)")
+    check(liar_hidden.plan.disclosure == "cover_story" and liar_hidden.host == ["false"] and liar_hidden.pretext_detected == false and liar_hidden.suspects == "", "G2a deception: low honesty + high deception uses a genuinely false pretext that an unaware listener misses")
+    check(liar_seen.pretext_detected == true and liar_seen.suspects == "possible_pretext", "G2a deception: an aware listener sees through a weaker liar and now treats them as a suspect")
+    check(skilled_honest.plan.disclosure == "discretion", "G2a honesty and deception stay distinct: high deception skill alone never makes an honest owner lie")
+    # 8 Memory context: only an owner whose recall horizon reaches an older report
+    # notices that the accuser's admitted view contradicts it.
+    var memo := func(memory: int) -> Array:
+        var d := g2a_scene("rivals", "Competitive")
+        d.sim.roster[d.owner].attributes["memory"] = memory
+        StrategyProfile.freeze(d.sim)
+        var acc: String = d.third
+        var mm: Dictionary = d.s.slice.state.memory
+        ConversationMemory.remember(mm, d.owner, {"kind":"opinion", "channel":"told", "source":d.me, "chain":[d.me], "counterparty":d.me, "subject":acc, "confidence":600, "day":1, "tick":0, "sig":3, "prop":{"pred":"says_trusts", "args":[acc, d.owner]}})
+        d.sim.calendar_seconds = 6 * 86400; d.sim.tick = 7 * 2880
+        d.sim.social_state.owners[acc].edges[d.owner].scores = [420, 380, 500, 250]
+        d.x = acc; g2a_place(d, false)
+        var st := ConversationObjectives.ensure(d.s.slice.state)
+        st.rows[d.owner] = [{"id":1, "owner":d.owner, "type":"investigate", "recipient":acc, "status":"open", "evidence":[1], "motive":"bond", "agenda":"verify_observation", "score":400, "created_day":7, "updated_tick":d.sim.tick, "note":"", "approach":"direct", "about":acc, "why_code":"claim_about_me", "social":[], "defer":0}]
+        st.seq = 1
+        var res2: Dictionary = d.s.slice.npc_exchange(d.owner, acc, st.rows[d.owner][0])
+        var b: Array = mm.get("beliefs", {}).get(d.owner, []).filter(func(x: Dictionary) -> bool: return x.prop.pred == "conflicting_claims" and x.prop.get("interpretation", "") == "possible_changed_opinion")
+        d.s.close()
+        return [str(res2.get("outcome", "")), b.size()]
+    var long_mem: Array = memo.call(9)
+    var short_mem: Array = memo.call(1)
+    check(long_mem[0] == "admitted" and short_mem[0] == "admitted" and int(long_mem[1]) > 0 and int(short_mem[1]) == 0, "G2a memory: the same admission reads as a changed opinion only within the owner's recall horizon")

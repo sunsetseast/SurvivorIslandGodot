@@ -35,7 +35,7 @@ const PRESSURE_RESPONSE := {
 }
 const REASON_CODES := ["channel", "style_pref", "evidence", "threat_related", "day1_lone_sighting", "protects_ally", "discredit_rival", "inform_ally",
     "pressure_response", "preferred_not_viable", "misread_risk", "paranoia_weighting", "overconfidence", "edge", "evidence_fresh", "source_caution",
-    "ambiguity", "stir_source_caution", "anchor", "claim_contradicted", "style_notice", "approach", "willingness", "memory_recall", "timing"]
+    "ambiguity", "stir_source_caution", "anchor", "claim_contradicted", "style_notice", "approach", "willingness", "memory_recall", "timing", "follow_up"]
 
 ## G1 closeout (owner item 1): style-shaped opportunity recognition. Every
 ## approach below is generated for every style from the owner's own knowledge
@@ -85,12 +85,15 @@ static func opportunities(state: Dictionary, sim: SeasonSimulation, owner: Strin
     # camp, available); style changes whom among them, never adds reach.
     var reachable := {}
     for c: Dictionary in SocialInitiative.pool(sim, owner): reachable[str(c.id)] = true
-    var add := func(type: String, to: String, ev: Array, approach: String) -> void:
+    # G2a-1: `about` names the person the approach is aimed through or at, and
+    # `social` lists the owner's own social-state memory ids that created the
+    # opportunity (input-manifest provenance, D-G2A2).
+    var add := func(type: String, to: String, ev: Array, approach: String, about := "", social: Array = []) -> void:
         if to == owner or not reachable.has(to) or not edges.has(to): return
         var key := type + ":" + to + ":" + approach
         if have.has(key): return
         have[key] = true
-        var c := {"type":type, "owner":owner, "recipient":to, "score":int(ConversationObjectives.TYPES[type].base), "evidence":ev, "approach":approach}
+        var c := {"type":type, "owner":owner, "recipient":to, "score":int(ConversationObjectives.TYPES[type].base), "evidence":ev, "approach":approach, "about":about, "social":social}
         out.append(c)
     var threats: Array = []
     for who: String in appraisal.get("threats", {}):
@@ -105,7 +108,7 @@ static func opportunities(state: Dictionary, sim: SeasonSimulation, owner: Strin
         if pred == "seen_together" and row.channel == "firsthand" and args.size() >= 2:
             var a := str(args[0]); var b := str(args[1])
             for x: String in [a, b]:
-                if x in threats: add.call("form_relationship", b if x == a else a, [int(row.id)], "rivals_circle")
+                if x in threats: add.call("form_relationship", b if x == a else a, [int(row.id)], "rivals_circle", x)
             if today - int(row.day) <= 2:
                 if int(p.ch.honest) < BOTH_SIDES_VETO:
                     for t: String in threats:
@@ -116,11 +119,11 @@ static func opportunities(state: Dictionary, sim: SeasonSimulation, owner: Strin
                     if tr >= 500 and tr < 560 and not id in [a, b] and not id in threats: add.call("share_information", id, [int(row.id)], "open"); break
         elif pred in ["says_distrusts", "says_trusts"] and row.channel == "told" and args.size() >= 2 and str(args[1]) == owner:
             for ally: String in allies:
-                if ally != str(args[0]): add.call("investigate", ally, [int(row.id)], "indirect"); break
+                if ally != str(args[0]): add.call("investigate", ally, [int(row.id)], "indirect", str(args[0])); break
     for m: Dictionary in sim.social_state.owners[owner].memories:
         if int(m.kind) <= 4 and today - int(m.get("day", today)) <= 2:
             var who := str(m.subject)
-            if edges.has(who) and int(edges[who].scores[0]) >= 400: add.call("form_relationship", who, [], "useful_partner")
+            if edges.has(who) and int(edges[who].scores[0]) >= 400: add.call("form_relationship", who, [], "useful_partner", "", [int(m.id)])
     return out
 
 ## Approach, willingness, memory and timing terms (G1 closeout). One reason each.
@@ -332,3 +335,79 @@ static func lab_line(entry: Dictionary, sim: SeasonSimulation) -> String:
         for k: String in m.edges: edges.append("%s aff %d trust %d" % [who.call(k), int(m.edges[k][0]), int(m.edges[k][1])])
         line += " | inputs: %s | own edges: %s | anchor %d | all inputs owner==speaker: %s" % [", ".join(rows) if not rows.is_empty() else "none", ", ".join(edges), int(m.anchor), "yes" if m.owner_only else "NO"]
     return line
+
+## Phase 5G G2a-1: execution plans. The approach chosen at selection is stored
+## on the objective row (with `about`, the person it is aimed through or at)
+## and drives how the exchange is carried out. The plan is derived on demand
+## from the stored approach and the owner's frozen profile, so it is never
+## saved separately and stays deterministic across reload.
+##   privacy:    seek (wait for no audience), tolerate (go ahead in company),
+##               public (meant to be heard), any
+##   mode:       direct (about the person to their face) or indirect (through
+##               a third person)
+##   framing / method: which conversation family the speaker uses
+##   disclosure: what the speaker reveals (never the private reason)
+##   on_change:  the premise re-checked at execution; if it no longer holds
+##               the objective is reconsidered instead of executed
+##   follow_up:  what a resolved objective leaves behind (see FOLLOW_UP)
+const PLAN := {
+    "standard":{"privacy":"any", "mode":"direct", "framing":"neutral", "disclosure":"as_needed", "method":"default", "on_change":"reweigh", "follow_up":"none"},
+    "direct":{"privacy":"seek", "mode":"direct", "framing":"challenge", "disclosure":"cite_claim_not_source", "method":"confront", "on_change":"drop_if_no_longer_threat", "follow_up":"verify_if_conflict"},
+    "indirect":{"privacy":"seek", "mode":"indirect", "framing":"casual", "disclosure":"discretion", "method":"elicit", "on_change":"drop_if_evidence_gone", "follow_up":"verify_if_conflict"},
+    "rivals_circle":{"privacy":"seek", "mode":"indirect", "framing":"warm", "disclosure":"none", "method":"rapport_then_probe", "on_change":"drop_if_no_longer_threat", "follow_up":"cultivate"},
+    "open":{"privacy":"public", "mode":"direct", "framing":"news", "disclosure":"full", "method":"inform", "on_change":"drop_if_stale", "follow_up":"none"},
+    "both_sides":{"privacy":"seek", "mode":"direct", "framing":"confidential", "disclosure":"selective", "method":"ingratiate", "on_change":"drop_if_no_longer_threat", "follow_up":"none"},
+    "useful_partner":{"privacy":"any", "mode":"direct", "framing":"work_praise", "disclosure":"own_intent", "method":"offer_cooperation", "on_change":"drop_if_cooled", "follow_up":"check_back"},
+}
+## Bounded follow-up salience on the next day for the same (type, recipient),
+## only when the resolved exchange left a reason for it (reason code follow_up).
+const FOLLOW_UP := 20
+## Channel thresholds for plan modifiers (D-G2A3). Each attribute keeps its
+## own role: aggression (confrontation) lets a direct challenge go ahead in
+## company; honesty (willingness) decides whether an indirect question may use
+## a false pretext; deception (skill) decides whether the pretext is attempted
+## at all and how hard it is to see through; focus (persistence) is how long
+## the owner keeps waiting for privacy before giving the plan up.
+const CONFRONT_IN_COMPANY := 30
+const PRETEXT_WILLING := 30
+const PRETEXT_SKILL := 20
+
+static func plan(sim: SeasonSimulation, owner: String, row: Dictionary) -> Dictionary:
+    var approach := str(row.get("approach", "standard"))
+    var out: Dictionary = (PLAN.get(approach, PLAN.standard) as Dictionary).duplicate()
+    var ch: Dictionary = StrategyProfile.of(sim, owner).ch
+    out["approach"] = approach
+    out["who"] = str(row.get("recipient", ""))
+    out["about"] = str(row.get("about", ""))
+    out["why"] = str(row.get("why_code", ""))
+    if approach == "direct" and int(ch.confrontation) >= CONFRONT_IN_COMPANY: out.privacy = "tolerate"
+    if approach == "indirect" and -int(ch.honest) >= PRETEXT_WILLING and int(ch.deceit_skill) >= PRETEXT_SKILL: out.disclosure = "cover_story"
+    out["patience"] = clampi(2 + int(ch.persistence) / 40, 1, 3)
+    out["when"] = "when_alone" if out.privacy == "seek" else "now"
+    return out
+
+## Response to change: re-check the premise of a stored approach against the
+## owner's current knowledge. Returns "" when it still holds, else a note.
+static func premise_changed(state: Dictionary, sim: SeasonSimulation, owner: String, row: Dictionary) -> String:
+    var approach := str(row.get("approach", "standard"))
+    if approach == "standard": return ""
+    var p := StrategyProfile.of(sim, owner)
+    var appraisal := StrategyAppraisal.build(state, sim, owner, p)
+    var about := str(row.get("about", ""))
+    var to := str(row.recipient)
+    var ev: Array = row.get("evidence", [])
+    var index: Dictionary = state.memory.get("_index", {}).get(owner, {}).get("rows", {})
+    if not ev.is_empty() and not index.has(int(ev[0])): return "evidence_gone"
+    match approach:
+        "direct":
+            if not (to in appraisal.pressure_from or StrategyAppraisal.threat(appraisal, to) > 0): return "no_longer_threat"
+        "rivals_circle":
+            if about.is_empty() or StrategyAppraisal.threat(appraisal, about) <= 0: return "no_longer_threat"
+        "both_sides":
+            if StrategyAppraisal.threat(appraisal, to) <= 0 or to in appraisal.allies: return "no_longer_threat"
+        "open":
+            if not ev.is_empty() and sim.day() - int(index[int(ev[0])].day) > 2: return "stale"
+        "useful_partner":
+            var e: Dictionary = sim.social_state.owners[owner].edges.get(to, {})
+            if e.is_empty() or int(e.scores[0]) < 400: return "cooled"
+    return ""
