@@ -15,20 +15,26 @@ const TYPES := {
     "learn_trust":{"motive":"bond", "agenda":"probe_trust_map", "base":300},
     "investigate":{"motive":"bond", "agenda":"verify_observation", "base":280},
     "verify_claims":{"motive":"bond", "agenda":"verify_observation", "base":280},
-    "share_information":{"motive":"share_news", "agenda":"check_in", "base":380},
+    # P0a: 356 = the former 380 minus the 24 points the miscentred candor term
+    # (-4 at all-5) used to subtract. G1 (D-F46) sets 340 together with the
+    # capped style preferences; all values are starting hypotheses.
+    "share_information":{"motive":"share_news", "agenda":"check_in", "base":340},
 }
+## Phase 5G P0a: every profile term is centred so an all-5 contestant scores 0
+## (candor included). Candor at or above CANDID_OPEN means openly candid even
+## when guarded. The value 4 is the threshold the pre-centring formula used
+## implicitly (its constant offset was -7 instead of -3, a uniform +4 shift), so
+## disclosure behavior and every objective score at every attribute set are
+## unchanged (see the `share_information` base below).
+const CANDID_OPEN := 4
+
 ## Verbatim catalog style strings (directive §4); tendencies, not scripts.
 const STYLE_BIAS := {"Power Player":{"info":3, "risk":3}, "Social Genius":{"social":4}, "Shadow Strategist":{"info":4, "guard":3},
     "Competitive":{"risk":2}, "Wildcard":{"risk":4}, "Lethal Charmer":{"social":3, "guard":2, "candor":-3}}
 
-# Objective preferences express competitive style, not access restrictions.
-const OBJECTIVE_BIAS := {
-    "Social Genius":{"form_relationship":140,"learn_unfamiliar":90,"investigate":-60},
-    "Shadow Strategist":{"investigate":90,"verify_claims":80,"learn_trust":65,"share_information":-35},
-    "Power Player":{"learn_trust":90,"share_information":70,"form_relationship":25},
-    "Competitive":{"form_relationship":55,"share_information":35,"investigate":-40},
-    "Wildcard":{"learn_unfamiliar":70,"share_information":70,"investigate":30},
-    "Lethal Charmer":{"form_relationship":110,"share_information":100,"investigate":-45}}
+# G1: style objective preferences moved to StrategyProfile.STYLE_OBJECTIVE
+# (kept under the old name for callers that list the styles).
+const OBJECTIVE_BIAS := StrategyProfile.STYLE_OBJECTIVE
 
 static func initial() -> Dictionary: return {"seq":0, "rows":{}, "seen_day":{}}
 
@@ -41,7 +47,7 @@ static func profile(sim: SeasonSimulation, id: String) -> Dictionary:
     var at: Dictionary = sim.roster[id].get("attributes", {})
     var a := func(k: String) -> int: return clampi(int(at.get(k, 5)), 1, 10)
     var p := {"info":a.call("interrogation") + a.call("awareness") + a.call("paratend") - 15, "social":a.call("connections") + a.call("likeability") + a.call("alliances") - 15,
-        "candor":a.call("honesty") * 2 - a.call("deception") - a.call("paratend") / 2 - 7, "guard":a.call("paratend") + a.call("deception") - a.call("connections") - 5,
+        "candor":a.call("honesty") * 2 - a.call("deception") - a.call("paratend") / 2 - 3, "guard":a.call("paratend") + a.call("deception") - a.call("connections") - 5,
         "risk":a.call("risk") + a.call("bigmove") - a.call("paratend") - 5}
     var bias: Dictionary = STYLE_BIAS.get(str(sim.gameplay_styles.get(id,"")), {})
     for k: String in bias: p[k] = int(p[k]) + int(bias[k])
@@ -50,15 +56,44 @@ static func profile(sim: SeasonSimulation, id: String) -> Dictionary:
 static func rows(state: Dictionary, owner: String) -> Array: return ensure(state).rows.get(owner, [])
 
 ## Latest row per objective id.
+## Phase 5G G1 closeout (item 4): status index. Rows are append-only, so the
+## latest row per id and the live set are maintained incrementally in a
+## transient cache (never saved). The cache is bound to the exact rows Array
+## (identity, first row and processed count); any other array (a load, a copy,
+## a different session) rebuilds it, so results are identical to a full scan.
+static var _index: Dictionary = {}
+
+static func _indexed(state: Dictionary, owner: String) -> Dictionary:
+    var list: Array = rows(state, owner)
+    var c: Dictionary = _index.get(owner, {})
+    if c.is_empty() or not is_same(c.list, list) or list.size() < int(c.n) or (int(c.n) > 0 and not is_same(c.first, list[0])):
+        if _index.size() > 256: _index.clear()
+        c = {"list":list, "n":0, "first":null, "latest":{}, "live":{}, "sorted":[], "live_sorted":[], "dirty":true}
+        _index[owner] = c
+    var n := list.size()
+    if int(c.n) < n:
+        for i in range(int(c.n), n):
+            var row: Dictionary = list[i]
+            var id := int(row.id)
+            c.latest[id] = row
+            if row.status in LIVE: c.live[id] = row
+            else: c.live.erase(id)
+        c.n = n
+        c.first = list[0]
+        c.dirty = true
+    if c.dirty:
+        var ids: Array = c.latest.keys(); ids.sort()
+        c.sorted = ids.map(func(i: int) -> Dictionary: return c.latest[i])
+        var live_ids: Array = c.live.keys(); live_ids.sort()
+        c.live_sorted = live_ids.map(func(i: int) -> Dictionary: return c.live[i])
+        c.dirty = false
+    return c
+
 static func current(state: Dictionary, owner: String) -> Array:
-    var latest := {}
-    for row: Dictionary in rows(state, owner): latest[int(row.id)] = row
-    var ids := latest.keys()
-    ids.sort()
-    return ids.map(func(i: int) -> Dictionary: return latest[i])
+    return (_indexed(state, owner).sorted as Array).duplicate()
 
 static func open_rows(state: Dictionary, owner: String) -> Array:
-    return current(state, owner).filter(func(r: Dictionary) -> bool: return r.status in LIVE)
+    return (_indexed(state, owner).live_sorted as Array).duplicate()
 
 static func set_status(state: Dictionary, sim: SeasonSimulation, row: Dictionary, status: String, note := "") -> Dictionary:
     var next := row.duplicate(true)
@@ -71,43 +106,62 @@ static func set_status(state: Dictionary, sim: SeasonSimulation, row: Dictionary
 ## Candidate objectives for one owner from owned facts only.
 static func candidates(state: Dictionary, sim: SeasonSimulation, owner: String) -> Array:
     var memory: Dictionary = state.memory
-    var p := profile(sim, owner)
+    # Phase 5G G1: StrategyProfile channels and the owner's appraisal replace the
+    # former profile terms and OBJECTIVE_BIAS in scoring. Candidate generation
+    # (which facts make an objective possible) is unchanged.
+    var sp := StrategyProfile.of(sim, owner)
+    var appraisal := StrategyAppraisal.build(state, sim, owner, sp)
     var today := sim.day()
     var result: Array = []
     for c: Dictionary in SocialInitiative.pool(sim, owner):
         var other: String = c.id
         var e: Array = sim.social_state.owners[owner].edges[other].scores
         if int(e[3]) < ConversationTuning.ACQUAINTED_FAMILIARITY:
-            result.append(_cand("learn_unfamiliar", owner, other, int(p.social) * 10 + int(p.info) * 4, []))
+            result.append(_cand("learn_unfamiliar", owner, other, 0, []))
         elif int(e[1]) >= 420 and int(e[1]) <= 600:
-            result.append(_cand("learn_trust", owner, other, int(p.info) * 10 - int(p.guard) * 3, []))
+            result.append(_cand("learn_trust", owner, other, 0, []))
         if int(e[0]) >= 500:
-            result.append(_cand("form_relationship", owner, other, int(p.social) * 12 - int(p.guard) * 5, []))
+            result.append(_cand("form_relationship", owner, other, 0, []))
         # Evidence-driven objectives (owned recall only; guaranteed lane first).
         for row: Dictionary in ConversationMemory.recall(memory, owner, {"partner":other, "kinds":["observation","opinion"]}, today):
-            if today - int(row.day) > 5: continue
+            if today - int(row.day) > int(sp.horizon): continue
             if row.prop.get("pred","") not in ["seen_together","says_trusts","says_distrusts"] or row.channel not in ["firsthand","told"]:continue
             if row.counterparty == other or row.subject == other:
                 var caution:=40 if source_interest(memory,owner,int(row.id)) else 0
-                result.append(_cand("investigate", owner, other, int(p.info) * 12 + int(row.sig) * 10 + 30+caution, [int(row.id)]))
+                result.append(_cand("investigate", owner, other, int(row.sig) * 10 + 30+caution, [int(row.id)]))
                 break
         if int(e[1]) >= 560:
             for row: Dictionary in ConversationMemory.recall(memory, owner, {"kinds":["observation"]}, today):
                 if row.channel == "firsthand" and row.counterparty != other and row.subject != other and today - int(row.day) <= 2:
-                    result.append(_cand("share_information", owner, other, int(p.social) * 8 + int(p.candor) * 6, [int(row.id)]))
+                    result.append(_cand("share_information", owner, other, 0, [int(row.id)]))
                     break
     for s: Dictionary in _suspicions(memory, owner):
         if str(s.get("prop", {}).get("pred", "")) == "conflicting_claims" and sim.roster.has(str(s.prop.args[1])) and str(s.prop.args[1]) != owner:
             var weights: Array=s.prop.get("weights",[500,500])
             var ambiguity:=maxi(0,100-absi(int(weights[0])-int(weights[1]))/4)
-            result.append(_cand("verify_claims", owner, str(s.prop.args[1]), int(p.info) * 15+ambiguity, s.support.duplicate()))
+            result.append(_cand("verify_claims", owner, str(s.prop.args[1]), ambiguity, s.support.duplicate()))
+    # G1 closeout: base candidates that take a claim up with the person it is
+    # about are the direct approach; style-shaped opportunities add the others.
+    for candidate: Dictionary in result:
+        if candidate.type == "investigate" and (candidate.recipient in appraisal.pressure_from or StrategyAppraisal.threat(appraisal, str(candidate.recipient)) > 0): candidate["approach"] = "direct"
+        elif candidate.type == "investigate" and not candidate.evidence.is_empty():
+            var ev: Dictionary = memory._index.get(owner, {}).get("rows", {}).get(int(candidate.evidence[0]), {})
+            var args: Array = ev.get("prop", {}).get("args", [])
+            if str(ev.get("channel", "")) == "told" and args.size() >= 2 and str(args[1]) == owner and str(candidate.recipient) != str(args[0]): candidate["approach"] = "indirect"
+        elif candidate.type == "share_information":
+            var tr: int = int(sim.social_state.owners[owner].edges[candidate.recipient].scores[1])
+            if StrategyAppraisal.threat(appraisal, str(candidate.recipient)) > 0 and int(sp.ch.honest) < StrategyDecision.BOTH_SIDES_VETO: candidate["approach"] = "both_sides"
+            elif tr < 650: candidate["approach"] = "open"
+    result.append_array(StrategyDecision.opportunities(state, sim, owner, sp, appraisal, result))
     for candidate: Dictionary in result:
         var style: String=str(sim.gameplay_styles.get(owner,""))
-        candidate.score+=int(OBJECTIVE_BIAS.get(style,{}).get(candidate.type,0))
+        var u := StrategyDecision.utility(candidate, sp, appraisal, sim, owner, state)
+        candidate.score+=int(u.delta)
+        candidate["why"]=u.why
         var edge: Array=sim.social_state.owners[owner].edges[candidate.recipient].scores
         if candidate.type in ["investigate","verify_claims"]:
             candidate.score+=maxi(0,500-int(edge[1]))/3
-            if today==1:candidate.score-=35 # a sighting alone is weak strategic urgency
+            if today==1:candidate.score-=35;candidate.why.append(["day1_lone_sighting",-35]) # a sighting alone is weak strategic urgency
         elif candidate.type=="share_information":
             candidate.score+=maxi(0,int(edge[1])-500)
         elif candidate.type=="form_relationship":
@@ -115,9 +169,43 @@ static func candidates(state: Dictionary, sim: SeasonSimulation, owner: String) 
             candidate.score+=maxi(0,600-int(edge[3]))/8
             if style=="Competitive":
                 for observed: Dictionary in sim.social_state.owners[owner].memories:
-                    if observed.subject==candidate.recipient and int(observed.kind)<=4:candidate.score+=25;break
+                    if observed.subject==candidate.recipient and int(observed.kind)<=4:candidate.score+=25;candidate.why.append(["edge","contribution_seen",25]);break
     result.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.score > y.score or x.score == y.score and str(x.type) + x.recipient < str(y.type) + y.recipient)
+    if not result.is_empty(): result[0]["appraisal"] = appraisal
     return result
+
+## Input manifest (review M2): every memory row and edge the decision read,
+## and a check that each row is the owner's own record.
+static func manifest(state: Dictionary, sim: SeasonSimulation, owner: String, appraisal: Dictionary, evidence: Array, recipient: String) -> Dictionary:
+    var index: Dictionary = state.memory.get("_index", {}).get(owner, {}).get("rows", {})
+    var rows: Array = []
+    var seen := {}
+    var owner_only := true
+    for id: Variant in evidence:
+        var r: Dictionary = index.get(int(id), {})
+        if r.is_empty(): owner_only = false; continue
+        rows.append([int(id), str(r.channel), str(r.get("source", "")), int(r.day)]); seen[int(id)] = true
+    for r: Array in appraisal.get("inputs", []):
+        if seen.has(int(r[0])): continue
+        seen[int(r[0])] = true
+        if not index.has(int(r[0])): owner_only = false
+        rows.append(r)
+    var edges := {}
+    var own: Dictionary = sim.social_state.owners[owner].edges
+    if own.has(recipient): edges[recipient] = [int(own[recipient].scores[0]), int(own[recipient].scores[1])]
+    return {"rows":rows, "edges":edges, "anchor":StrategyProfile.anchor_hash(sim), "owner_only":owner_only}
+
+## Reason trace entry for a newly created objective (Lab and tests; not saved).
+static func _trace(trace: Array, state: Dictionary, sim: SeasonSimulation, row: Dictionary, cand: Dictionary, appraisal: Dictionary, ranked: Array, pool: Array) -> void:
+    var why: Array = cand.get("why", []).duplicate(true)
+    var sp := StrategyProfile.of(sim, str(row.owner))
+    var missing := StrategyDecision.preferred_not_viable(sp, pool)
+    if not missing.is_empty(): why.append(["preferred_not_viable", missing])
+    trace.append({"day":sim.day(), "tick":sim.tick, "owner":row.owner, "id":int(row.id), "type":row.type, "recipient":row.recipient, "score":int(row.score),
+        "evidence":row.evidence.duplicate(), "approach":str(cand.get("approach", "standard")), "why":why, "alternatives":ranked.map(func(c: Dictionary) -> String: return "%s:%s:%d" % [c.type, c.recipient, int(c.score)]),
+        "hypothetical_target":appraisal.get("hypothetical_target", {}).duplicate(true), "under_pressure":bool(appraisal.get("under_pressure", false)),
+        "manifest":manifest(state, sim, str(row.owner), appraisal, row.evidence, str(row.recipient))})
+    if trace.size() > 512: trace.pop_front()
 
 static func _suspicions(memory: Dictionary, owner: String) -> Array:
     return memory.get("beliefs", {}).get(owner, []).filter(func(b: Dictionary) -> bool: return b.prov == "suspicion")
@@ -128,7 +216,7 @@ static func _cand(type: String, owner: String, recipient: String, bonus: int, ev
 ## Self-evaluation at a semantic boundary (initiative boundary, after a close,
 ## first evaluation of a new day = dawn reconsideration). Returns the best live
 ## objective or {}. Never fabricates knowledge, meetings or outcomes.
-static func evaluate(state: Dictionary, sim: SeasonSimulation, owner: String) -> Dictionary:
+static func evaluate(state: Dictionary, sim: SeasonSimulation, owner: String, trace: Array = []) -> Dictionary:
     var store := ensure(state)
     if not store.rows.has(owner): store.rows[owner] = []
     var today := sim.day()
@@ -139,10 +227,13 @@ static func evaluate(state: Dictionary, sim: SeasonSimulation, owner: String) ->
             elif today - int(row.created_day) > STALE_DAYS: set_status(state, sim, row, "abandoned", "stale")
     var ranked: Array=[]
     var keys: Dictionary={}
-    for cand: Dictionary in candidates(state,sim,owner):
+    var pool := candidates(state,sim,owner)
+    var settled: Array = current(state,owner).filter(func(r: Dictionary)->bool:return r.status in ["resolved","abandoned"])
+    var appraisal: Dictionary = pool[0].get("appraisal", {}) if not pool.is_empty() else {}
+    for cand: Dictionary in pool:
         var key: String=str(cand.type)+":"+str(cand.recipient)
         if keys.has(key) or int(cand.score)<ConversationTuning.INITIATIVE_THRESHOLD:continue
-        if current(state,owner).any(func(r: Dictionary)->bool:return r.type==cand.type and r.recipient==cand.recipient and r.status in ["resolved","abandoned"] and r.evidence==cand.evidence and (not cand.evidence.is_empty() or int(r.created_day)==today)):continue
+        if settled.any(func(r: Dictionary)->bool:return r.type==cand.type and r.recipient==cand.recipient and r.evidence==cand.evidence and (not cand.evidence.is_empty() or int(r.created_day)==today)):continue
         keys[key]=true
         ranked.append(cand)
         if ranked.size()==MAX_OPEN:break
@@ -168,6 +259,7 @@ static func evaluate(state: Dictionary, sim: SeasonSimulation, owner: String) ->
             "agenda":TYPES[cand.type].agenda, "score":int(cand.score), "created_day":today, "updated_tick":sim.tick, "note":""}
         store.rows[owner].append(row)
         live.append(row)
+        _trace(trace, state, sim, row, cand, appraisal, ranked, pool)
     live.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.score) > int(y.score) or int(x.score) == int(y.score) and int(x.id) < int(y.id))
     return live[0] if not live.is_empty() else {}
 

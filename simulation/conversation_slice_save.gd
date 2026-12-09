@@ -4,10 +4,19 @@ extends RefCounted
 ## by SaveCodec. The slice ledger and transient exchange are separate; normal
 ## v8/v9 formats, slots and migration do not change. M3 generations: ConversationSeasonStore.
 const MAX_BYTES := 16*1024*1024
+## Phase 5G build stamp and version fence (G1 closeout, D-F53). Envelope
+## version 2 carries {"strategy":{"build":STRATEGY_BUILD,"anchor":hash}}. A
+## build before the fence only accepts version 1, so it refuses a version-2
+## save instead of silently advancing strategic state it does not know. This
+## build still reads version 1 saves (no strategy stamp, treated as build 0)
+## and refuses a save stamped by a newer strategy build (downgrade protection).
+## The engine snapshot (SaveCodec, v8/v9) is unchanged.
+const ENVELOPE_VERSION := 2
+const STRATEGY_BUILD := 1
 
 static func encode(session: ConversationSliceSession) -> String:
     var sim := session.lab.sim
-    var payload := {"version":1,"ruleset":10,"engine":SaveCodec.encode(sim.snapshot(),maxi(1,sim.revision),maxi(1,sim.tick)),"slice":session.slice.to_dict(),
+    var payload := {"version":ENVELOPE_VERSION,"strategy":{"build":STRATEGY_BUILD,"anchor":StrategyProfile.anchor_hash(sim)},"ruleset":10,"engine":SaveCodec.encode(sim.snapshot(),maxi(1,sim.revision),maxi(1,sim.tick)),"slice":session.slice.to_dict(),
         "live":sim._live.duplicate(true),"origins":sim._talk_origin.duplicate(true),"sequence":session.sequence,"selected":session.selected,"demo":session.demo,
         "catalog":session.catalog.all(),"definition":session.lab.scenario.duplicate(true),"roles":session.lab.roles.duplicate(true)}
     var text := JSON.stringify(payload,"",true)
@@ -21,7 +30,10 @@ static func decode(raw: String) -> Dictionary:
     if outer is not Dictionary or outer.get("payload") is not String or outer.get("sha256") is not String or outer.payload.sha256_text()!=outer.sha256: return {"ok":false,"reason":"checksum"}
     if parser.parse(outer.payload)!=OK: return {"ok":false,"reason":"payload_json"}
     var value: Variant = parser.data
-    if value is not Dictionary or value.get("version")!=1 or value.get("ruleset")!=10 or value.get("slice") is not Dictionary: return {"ok":false,"reason":"schema"}
+    if value is not Dictionary or (value.get("version")!=1 and value.get("version")!=ENVELOPE_VERSION) or value.get("ruleset")!=10 or value.get("slice") is not Dictionary: return {"ok":false,"reason":"schema"}
+    var stamp: Variant = value.get("strategy", {})
+    if value.version == ENVELOPE_VERSION and (stamp is not Dictionary or not GameStateData.integer(stamp.get("build"), 1, 1000000)): return {"ok":false,"reason":"strategy_stamp"}
+    if value.version == ENVELOPE_VERSION and int(stamp.build) > STRATEGY_BUILD: return {"ok":false,"reason":"newer_strategy_build"}
     var data: Dictionary = ConversationLab.canonical(value)
     if data.get("catalog") is not Array or data.catalog.size()!=18: return {"ok":false,"reason":"fixture_catalog"}
     for entry: Variant in data.catalog:
@@ -31,6 +43,8 @@ static func decode(raw: String) -> Dictionary:
     var envelope := SaveCodec.decode(str(data.get("engine","")),catalog)
     if envelope.get("status")!="valid": return {"ok":false,"reason":"engine_validation"}
     var sim := SeasonSimulation.restore(envelope.state,false,9,catalog)
+    StrategyProfile.freeze(sim)
+    if value.version == ENVELOPE_VERSION and (not stamp.has("anchor") or (stamp.anchor is not int and stamp.anchor is not float) or int(stamp.anchor) != StrategyProfile.anchor_hash(sim)): return {"ok":false,"reason":"strategy_anchor"}
     var state: Dictionary = data.slice
     if state.get("ruleset")!=10 or state.get("format")!=1 or state.get("memory") is not Dictionary or state.get("archive") is not Array or state.get("live") is not Dictionary or state.get("receipts") is not Dictionary: return {"ok":false,"reason":"slice_schema"}
     for lane: String in ["ledger","ring"]:

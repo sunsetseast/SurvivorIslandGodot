@@ -20,6 +20,8 @@ var line_log: Array = []
 ## Read-only capture provenance; never participates in NPC utility or selection.
 var line_origin := "reply"
 var island_mode := false
+## Phase 5G G1 reason trace (Lab and tests; bounded; never saved).
+var strategy_trace: Array = []
 
 func _init(sim_value: SeasonSimulation, saved: Dictionary = {}) -> void:
     sim = sim_value
@@ -33,6 +35,8 @@ func _init(sim_value: SeasonSimulation, saved: Dictionary = {}) -> void:
     sim.slice_view = selection
     sim.slice_objectives = objective_boundary
     ConversationObjectives.ensure(state)
+    # Phase 5G G1 (D-F44): freeze the strategic roster anchor for this season.
+    StrategyProfile.freeze(sim)
 
 func private_enough() -> bool:
     return sim._audience(str(state.live.player),str(state.live.npc)).is_empty()
@@ -323,7 +327,7 @@ func objective_boundary(npc: String) -> Dictionary:
     observe_owned_sightings(npc)
     if active() and npc in [str(state.live.get("npc", "")), str(state.live.get("player", ""))]: return {}
     if not SocialInitiative.available(sim,npc) or sim.tick-SocialInitiative.last_initiation(sim,npc)<SocialInitiative.spacing(sim,npc):return {}
-    var row := ConversationObjectives.evaluate(state, sim, npc)
+    var row := ConversationObjectives.evaluate(state, sim, npc, strategy_trace)
     if row.is_empty() or SocialInitiative.suppressed(sim,npc,str(row.recipient),str(row.motive),"obj:%d"%int(row.id)): return {}
     if str(row.recipient) == player(): return ConversationObjectives.intention(state, sim, row)
     if sim.roster[row.recipient].controller == "ai":
@@ -408,7 +412,7 @@ func npc_exchange(a: String, b: String, row: Dictionary) -> Dictionary:
             ConversationObjectives.set_status(state,sim,row,"reconsidered","audience_present")
         else:
             _npc_line(a,"npc_trust_question",{},exchange)
-            var stance:=ConversationFlow.npc_stance(sim,b,target,a) if not target.is_empty() else "withheld"
+            var stance:=ConversationFlow.npc_stance(sim,b,target,a,state.memory) if not target.is_empty() else "withheld"
             if stance!="sincere" or target.is_empty():
                 _npc_line(b,"npc_trust_guarded",{},exchange)
                 ConversationObjectives.set_status(state,sim,row,"reconsidered","answer_withheld")
@@ -424,8 +428,7 @@ func npc_exchange(a: String, b: String, row: Dictionary) -> Dictionary:
         state.receipts[key]=result
         return result
     var place := str(seen.get("place", "")) if not str(seen.get("place", "")).is_empty() else "camp"
-    var p := ConversationObjectives.profile(sim, a)
-    if seen.is_empty() or bool(seen.get("confidential",false)) or int(p.guard) >= 6 and int(p.candor) < 0:
+    if seen.is_empty() or bool(seen.get("confidential",false)) or StrategyDecision.withholds_sighting(sim, a, b, state.memory):
         _npc_line(a, "npc_withhold_seen", {}, exchange)
         host_truth({"speaker":a, "listener":b, "pred":"seen_together", "about":str(seen.get("subject", "")), "stance":"withheld"})
     else:
