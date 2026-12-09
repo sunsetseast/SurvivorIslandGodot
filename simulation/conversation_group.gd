@@ -902,7 +902,9 @@ static func _candidate(slice: ConversationSlice, m: String, lines: Array, topic:
     for e: Dictionary in lines:
         if e.speaker == m or e.speaker == me or not g.pol.has(str(int(e.seq))): continue
         latest = e
-    if latest.is_empty() or spoke: return {}
+    # An NPC that already reacted may still answer a later line by another NPC,
+    # but never twice to the same line.
+    if latest.is_empty() or lines.any(func(e: Dictionary) -> bool: return e.speaker == m and int(e.seq) > int(latest.seq)): return {}
     var pol := int(g.pol[str(int(latest.seq))])
     for e: Dictionary in lines:
         if e.speaker != m and e.speaker != latest.speaker and int(e.seq) < int(latest.seq) and int(g.pol.get(str(int(e.seq)), 0)) == pol: earlier_same = e
