@@ -88,6 +88,8 @@ static func build(state: Dictionary, sim: SeasonSimulation, owner: String, p: Di
         var pred2 := str(b.get("prop", {}).get("pred", ""))
         if b.get("prov", "") == "suspicion" and pred2 == "conflicting_claims": suspects[str(b.prop.args[1])] = "conflicting_claims"
         elif pred2 == "possible_sharer_interest": suspects[str(b.get("subject", ""))] = "possible_sharer_interest"
+        # G2a-1: a pretext this owner saw through (own detection, D-G2A3).
+        elif pred2 == "possible_pretext": suspects[str(b.get("subject", ""))] = "possible_pretext"
     for src: String in stirrers: suspects[src] = "possible_stirring"
     var edges: Dictionary = sim.social_state.owners[owner].edges
     var allies: Array = []

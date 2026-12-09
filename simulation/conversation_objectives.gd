@@ -143,11 +143,11 @@ static func candidates(state: Dictionary, sim: SeasonSimulation, owner: String) 
     # G1 closeout: base candidates that take a claim up with the person it is
     # about are the direct approach; style-shaped opportunities add the others.
     for candidate: Dictionary in result:
-        if candidate.type == "investigate" and (candidate.recipient in appraisal.pressure_from or StrategyAppraisal.threat(appraisal, str(candidate.recipient)) > 0): candidate["approach"] = "direct"
+        if candidate.type == "investigate" and (candidate.recipient in appraisal.pressure_from or StrategyAppraisal.threat(appraisal, str(candidate.recipient)) > 0): candidate["approach"] = "direct"; candidate["about"] = str(candidate.recipient)
         elif candidate.type == "investigate" and not candidate.evidence.is_empty():
             var ev: Dictionary = memory._index.get(owner, {}).get("rows", {}).get(int(candidate.evidence[0]), {})
             var args: Array = ev.get("prop", {}).get("args", [])
-            if str(ev.get("channel", "")) == "told" and args.size() >= 2 and str(args[1]) == owner and str(candidate.recipient) != str(args[0]): candidate["approach"] = "indirect"
+            if str(ev.get("channel", "")) == "told" and args.size() >= 2 and str(args[1]) == owner and str(candidate.recipient) != str(args[0]): candidate["approach"] = "indirect"; candidate["about"] = str(args[0])
         elif candidate.type == "share_information":
             var tr: int = int(sim.social_state.owners[owner].edges[candidate.recipient].scores[1])
             if StrategyAppraisal.threat(appraisal, str(candidate.recipient)) > 0 and int(sp.ch.honest) < StrategyDecision.BOTH_SIDES_VETO: candidate["approach"] = "both_sides"
@@ -169,14 +169,22 @@ static func candidates(state: Dictionary, sim: SeasonSimulation, owner: String) 
             candidate.score+=maxi(0,600-int(edge[3]))/8
             if style=="Competitive":
                 for observed: Dictionary in sim.social_state.owners[owner].memories:
-                    if observed.subject==candidate.recipient and int(observed.kind)<=4:candidate.score+=25;candidate.why.append(["edge","contribution_seen",25]);break
+                    if observed.subject==candidate.recipient and int(observed.kind)<=4:
+                        candidate.score+=25;candidate.why.append(["edge","contribution_seen",25])
+                        var social: Array=candidate.get("social",[]).duplicate();if not int(observed.id) in social:social.append(int(observed.id))
+                        candidate["social"]=social
+                        break
+        # G2a-1 follow-up: a resolved approach that left a reason to come back
+        # adds a bounded, once-only salience the next day (reason follow_up).
+        var due := _follow_up_due(state, owner, candidate, today)
+        if due>0:candidate.score+=StrategyDecision.FOLLOW_UP;candidate.why.append(["follow_up",due,StrategyDecision.FOLLOW_UP])
     result.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.score > y.score or x.score == y.score and str(x.type) + x.recipient < str(y.type) + y.recipient)
     if not result.is_empty(): result[0]["appraisal"] = appraisal
     return result
 
 ## Input manifest (review M2): every memory row and edge the decision read,
 ## and a check that each row is the owner's own record.
-static func manifest(state: Dictionary, sim: SeasonSimulation, owner: String, appraisal: Dictionary, evidence: Array, recipient: String) -> Dictionary:
+static func manifest(state: Dictionary, sim: SeasonSimulation, owner: String, appraisal: Dictionary, evidence: Array, recipient: String, social: Array = []) -> Dictionary:
     var index: Dictionary = state.memory.get("_index", {}).get(owner, {}).get("rows", {})
     var rows: Array = []
     var seen := {}
@@ -193,7 +201,28 @@ static func manifest(state: Dictionary, sim: SeasonSimulation, owner: String, ap
     var edges := {}
     var own: Dictionary = sim.social_state.owners[owner].edges
     if own.has(recipient): edges[recipient] = [int(own[recipient].scores[0]), int(own[recipient].scores[1])]
-    return {"rows":rows, "edges":edges, "anchor":StrategyProfile.anchor_hash(sim), "owner_only":owner_only}
+    # G2a-1 (D-G2A2): the owner's own social-state memories (engine records of
+    # what this owner saw or did) that created the opportunity. Each id must be
+    # in this owner's social memory list; anything else marks owner_only false.
+    var social_rows: Array = []
+    var mine: Dictionary = {}
+    for m: Dictionary in sim.social_state.owners[owner].memories: mine[int(m.id)] = m
+    for id: Variant in social:
+        if not mine.has(int(id)): owner_only = false; continue
+        var m: Dictionary = mine[int(id)]
+        social_rows.append([int(id), str(m.get("key", "")), str(m.subject), int(m.get("day", 0))])
+    return {"rows":rows, "social":social_rows, "edges":edges, "anchor":StrategyProfile.anchor_hash(sim), "owner_only":owner_only}
+
+## The newest resolved row for (type, recipient) whose follow-up is due today
+## or earlier and that no later row for the same pair has used. Returns its id.
+static func _follow_up_due(state: Dictionary, owner: String, cand: Dictionary, today: int) -> int:
+    var found := 0
+    for r: Dictionary in current(state, owner):
+        if r.type != cand.type or r.recipient != cand.recipient: continue
+        var f: Dictionary = r.get("follow_up", {})
+        if r.status == "resolved" and not f.is_empty() and int(f.due) <= today and today - int(f.due) <= 1: found = int(r.id)
+        elif found > 0 and int(r.id) > found: found = 0
+    return found
 
 ## Reason trace entry for a newly created objective (Lab and tests; not saved).
 static func _trace(trace: Array, state: Dictionary, sim: SeasonSimulation, row: Dictionary, cand: Dictionary, appraisal: Dictionary, ranked: Array, pool: Array) -> void:
@@ -204,8 +233,15 @@ static func _trace(trace: Array, state: Dictionary, sim: SeasonSimulation, row: 
     trace.append({"day":sim.day(), "tick":sim.tick, "owner":row.owner, "id":int(row.id), "type":row.type, "recipient":row.recipient, "score":int(row.score),
         "evidence":row.evidence.duplicate(), "approach":str(cand.get("approach", "standard")), "why":why, "alternatives":ranked.map(func(c: Dictionary) -> String: return "%s:%s:%d" % [c.type, c.recipient, int(c.score)]),
         "hypothetical_target":appraisal.get("hypothetical_target", {}).duplicate(true), "under_pressure":bool(appraisal.get("under_pressure", false)),
-        "manifest":manifest(state, sim, str(row.owner), appraisal, row.evidence, str(row.recipient))})
+        "plan":StrategyDecision.plan(sim, str(row.owner), row), "manifest":manifest(state, sim, str(row.owner), appraisal, row.evidence, str(row.recipient), cand.get("social", []))})
     if trace.size() > 512: trace.pop_front()
+
+## The strongest situational reason behind a candidate, as a short code (why).
+static func _why_code(cand: Dictionary) -> String:
+    for w: Array in cand.get("why", []):
+        if str(w[0]) in ["threat_related", "discredit_rival", "protects_ally", "inform_ally", "pressure_response", "follow_up"]: return str(w[0])
+    var a := str(cand.get("approach", "standard"))
+    return {"rivals_circle":"close_to_threat_circle", "useful_partner":"contribution_seen", "indirect":"claim_about_me", "direct":"claim_about_me", "both_sides":"discredit_rival", "open":"fresh_news"}.get(a, str(cand.type))
 
 static func _suspicions(memory: Dictionary, owner: String) -> Array:
     return memory.get("beliefs", {}).get(owner, []).filter(func(b: Dictionary) -> bool: return b.prov == "suspicion")
@@ -243,6 +279,12 @@ static func evaluate(state: Dictionary, sim: SeasonSimulation, owner: String, tr
         if old.status!="open":continue
         var matches: Array=ranked.filter(func(c: Dictionary)->bool:return c.type==old.type and c.recipient==old.recipient)
         if matches.is_empty():set_status(state,sim,old,"reconsidered","context_changed")
+        elif old.has("approach") and str(old.approach)!=str(matches[0].get("approach","standard")):
+            # G2a-1 response to change: a new way of acting replaces the plan.
+            var changed:=old.duplicate(true)
+            changed.approach=str(matches[0].get("approach","standard"));changed.about=str(matches[0].get("about",""));changed.why_code=_why_code(matches[0])
+            changed.score=matches[0].score;changed.evidence=matches[0].evidence.duplicate();changed.updated_tick=sim.tick;changed.note="approach_changed"
+            store.rows[owner].append(changed)
         elif old.score!=matches[0].score or old.evidence!=matches[0].evidence:
             var updated:=old.duplicate(true)
             updated.score=matches[0].score
@@ -256,7 +298,8 @@ static func evaluate(state: Dictionary, sim: SeasonSimulation, owner: String, tr
         if live.any(func(r: Dictionary) -> bool: return r.type == cand.type and r.recipient == cand.recipient): continue
         store.seq = int(store.seq) + 1
         var row := {"id":int(store.seq), "owner":owner, "type":cand.type, "recipient":cand.recipient, "status":"open", "evidence":cand.evidence, "motive":TYPES[cand.type].motive,
-            "agenda":TYPES[cand.type].agenda, "score":int(cand.score), "created_day":today, "updated_tick":sim.tick, "note":""}
+            "agenda":TYPES[cand.type].agenda, "score":int(cand.score), "created_day":today, "updated_tick":sim.tick, "note":"",
+            "approach":str(cand.get("approach", "standard")), "about":str(cand.get("about", "")), "why_code":_why_code(cand), "social":cand.get("social", []).duplicate(), "defer":0}
         store.rows[owner].append(row)
         live.append(row)
         _trace(trace, state, sim, row, cand, appraisal, ranked, pool)
@@ -283,7 +326,10 @@ static func after_close(state: Dictionary, sim: SeasonSimulation, owner: String,
 ## an earlier one about the same speaker's stance becomes a suspicion with both
 ## ids as support. No liar is identified; no truth flag is stored.
 const OPPOSITE := {"says_trusts":"says_distrusts", "says_distrusts":"says_trusts"}
-static func interpret(memory: Dictionary, owner: String, id: int, day: int) -> int:
+## G2a-1: `horizon` (days, the owner's memory channel) limits which earlier
+## records can still be recalled to notice a contradiction; -1 keeps the
+## pre-G2a behavior for existing callers.
+static func interpret(memory: Dictionary, owner: String, id: int, day: int, horizon := -1) -> int:
     ConversationMemory.ensure(memory)
     var row: Dictionary = memory._index.get(owner, {}).get("rows", {}).get(id, {})
     var pred := str(row.get("prop", {}).get("pred", ""))
@@ -295,6 +341,7 @@ static func interpret(memory: Dictionary, owner: String, id: int, day: int) -> i
     var best_weight:=0
     for other: Dictionary in memory._index[owner].by_prop.get(rival, []):
         if int(other.id)==id or other.channel!="told":continue
+        if horizon>=0 and day-int(other.day)>horizon:continue
         var weight:=effective_weight(memory,owner,other,day)
         if weight>best_weight:best=other;best_weight=weight
     if best.is_empty():return 0

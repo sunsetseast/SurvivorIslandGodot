@@ -50,6 +50,10 @@ var rng := RandomNumberGenerator.new()
 var _receipts: Dictionary = {}
 # Explicit M2 adapter; absent in ordinary v8/v9 seasons and never serialized.
 var slice_command := Callable()
+## Phase 5G G2a-2: group membership (unavailable for other initiatives) and the
+## group view; both unset unless a ConversationSlice is attached.
+var slice_engaged := Callable()
+var slice_group_view := Callable()
 var slice_view := Callable()
 ## v10 only (M4): objective self-evaluation at the initiative boundary.
 var slice_objectives := Callable()
@@ -168,7 +172,9 @@ func advance_locations(physical_locations: Array[String]) -> void:
             if ruleset_version>=9 and activity.stage=="waiting" and tick>=int(activity.deadline):
                 if social_exchange.intentions.has(id): _profiles[id]["social_preference"]=SocialInitiative.preference(self,id)
                 elif _profiles[id].has("social_preference"): _profiles[id].erase("social_preference")
-        if person.controller == "ai" or ruleset_version >= 3 and performing:
+        if person.controller == "ai" and slice_engaged.is_valid() and bool(slice_engaged.call(id)):
+            camp.people[id].deadline = int(camp.people[id].deadline) + 1  # held in a group, like a 1:1 partner
+        elif person.controller == "ai" or ruleset_version >= 3 and performing:
             camp.schedule(id, tick, physical_locations.has(person.location), rng, conditions.get(id, {}), _profiles.get(id, {}))
         if ruleset_version >= 5 and traveling and activity.stage=="occupied" and not physical_locations.has(person.location):
             gathering_state.positions[id]=GatheringPaths.activity_point(activity.activity)
@@ -248,6 +254,12 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
             var choice: Dictionary = slice_command.call(request)
             if not choice.get("ok",false): return _result(id,false,str(choice.get("reason","invalid_choice")),choice)
             event = choice
+        "talk.group":
+            if not slice_command.is_valid(): return _result(id,false,"unknown_command")
+            if observation.get("location")!=roster[actor].location: return _result(id,false,"unavailable")
+            var group_choice: Dictionary = slice_command.call(request)
+            if not group_choice.get("ok",false): return _result(id,false,str(group_choice.get("reason","invalid_choice")),group_choice)
+            event = group_choice
         "talk.begin":
             if ruleset_version >= 5 and (gathering_state.routes.has(target) or gathering_state.actions.has(target) or CampGathering.held(gathering_state,target)!=""):
                 return _result(id,false,"busy")
@@ -1495,6 +1507,9 @@ func conversation_view(principal: String, include_knowledge := true) -> Dictiona
     var partner: String=str(live.get("partner",invitation.get("from","")))
     if not partner.is_empty(): result["familiarity"]=_familiarity(actor,partner)
     if slice_view.is_valid(): result["selection"] = slice_view.call()
+    if slice_group_view.is_valid():
+        var group_view: Dictionary = slice_group_view.call()
+        if not group_view.is_empty(): result["group"] = group_view
     result["knowledge"]=SocialExchange.projection(social_exchange,actor) if include_knowledge else {"history":[],"claims":[],"sightings":[],"expectations":[]}
     for list: Array in result.knowledge.values():
         for row: Dictionary in list: row.id=_ref(actor,int(row.id))
