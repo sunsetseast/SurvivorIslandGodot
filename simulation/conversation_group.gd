@@ -36,22 +36,22 @@ const PLAYER_LINES := {
     "offer_no":"I'd rather keep my options open for now.",
 }
 const LINES := {
-    "agree_warm":["Yeah, I'd go along with that.", "Same here, honestly."],
-    "agree_flat":["Fair enough.", "I can see that."],
+    "agree_warm":["Yeah, I'd go along with that.", "Same here, honestly.", "Count me in on that.", "Yeah, that sounds right to me."],
+    "agree_flat":["Fair enough.", "I can see that.", "I won't argue with that.", "Okay, that makes sense."],
     "agree_self":["Thanks. I'm trying.", "Appreciate that."],
-    "disagree":["I don't really see it that way.", "Hm. That's not my read."],
+    "disagree":["I don't really see it that way.", "Hm. That's not my read.", "I'm not so sure about that.", "That doesn't match what I've seen."],
     "disagree_hard":["No, I don't buy that at all.", "Come on, that's not fair."],
     "disagree_self":["That's not fair on me.", "Hold on, I've pulled my weight."],
     "deny_seen":["That's not true. I wasn't talking strategy with anyone.", "That didn't happen."],
-    "uncertain":["Hard to say.", "I haven't made up my mind."],
-    "view_good":["{subject}? I trust them, so far.", "I get on fine with {subject}."],
-    "view_doubt":["I keep my distance from {subject} a bit.", "{subject} worries me a little."],
-    "view_unsure":["I don't know {subject} well enough yet.", "No strong feelings about {subject}."],
-    "chat_good":["Hanging in there.", "Better now, thanks."],
-    "chat_low":["Tired. Long day.", "Could be better."],
-    "press":["Where was this?", "When exactly?"],
+    "uncertain":["Hard to say.", "I haven't made up my mind.", "I'd need to think about it.", "Not sure yet."],
+    "view_good":["{subject}? I trust them, so far.", "I get on fine with {subject}.", "I've got no complaints about {subject}.", "{subject}'s been straight with me."],
+    "view_doubt":["I keep my distance from {subject} a bit.", "{subject} worries me a little.", "I'm not sure about {subject}.", "I'd keep an eye on {subject}."],
+    "view_unsure":["I don't know {subject} well enough yet.", "No strong feelings about {subject}.", "Still making up my mind on {subject}.", "I can't say much about {subject}."],
+    "chat_good":["Hanging in there.", "Better now, thanks.", "Not bad, all things considered.", "Holding up fine."],
+    "chat_low":["Tired. Long day.", "Could be better.", "Running on empty, honestly.", "It's been a rough one."],
+    "press":["Where was this?", "When exactly?", "Who else was there?", "How do you know?"],
     "heard_too":["I heard something like that too.", "That fits what I heard."],
-    "follow_npc":["You really think so?", "Really? Why?"],
+    "follow_npc":["You really think so?", "Really? Why?", "What makes you say that?", "Is that so?"],
     "interject_good":["For what it's worth, {subject} has been good to me.", "{subject}'s been decent with me."],
     "interject_doubt":["Careful with {subject}, though.", "I'd watch {subject}."],
     "npc_praise":["{subject} has been solid lately.", "I've got time for {subject}."],
@@ -63,10 +63,10 @@ const LINES := {
     "offer_meh":["Fair enough. Offer stands.", "No worries."],
     "join_request":["Mind if I join you?", "Room for one more?"],
     "join_yes":["Sure, come sit.", "Pull up a spot."],
-    "join":["Thanks.", "Hey, everyone."],
+    "join":["Thanks.", "Hey, everyone.", "Mind if I sit?", "Evening, all."],
     "declined":["Ah, okay. Another time.", "No problem."],
     "invite_no":["Maybe later.", "I'm good for now, thanks."],
-    "leave":["I'm going to get back to it.", "I'll catch you all later."],
+    "leave":["I'm going to get back to it.", "I'll catch you all later.", "I should get going.", "Catch you later."],
     "leave_upset":["I've got things to do.", "I'm done here."],
     "silence":["{npc} stays quiet.", "{npc} says nothing."],
 }
@@ -89,9 +89,23 @@ static func engaged(slice: ConversationSlice, id: String) -> bool:
 static func _roll(slice: ConversationSlice, key: String) -> int:
     return SocialExchange.roll(str(slice.sim.rng.seed), "g2a2:%d:%s" % [int(slice.state.group.get("id", 0)) if active(slice) else 0, key])
 
-static func _pick(slice: ConversationSlice, family: String, key: String, slots: Dictionary = {}) -> String:
+## Seeded variant pick. With a speaker, the pick skips that speaker's last
+## variant of the family (deterministic, saved with the group), so nobody
+## repeats a line back to back. Decisions never depend on which variant.
+static func _pick(slice: ConversationSlice, family: String, key: String, slots: Dictionary = {}, who := "") -> String:
     var list: Array = LINES[family]
-    return ConversationSliceLines.render(str(list[_roll(slice, family + ":" + key) % list.size()]), slots)
+    var index := _roll(slice, family + ":" + key) % list.size()
+    if not who.is_empty() and active(slice):
+        var last: Dictionary = slice.state.group.get("last", {})
+        var mark := who + "|" + family
+        if list.size() > 1 and int(last.get(mark, -1)) == index: index = (index + 1) % list.size()
+        last[mark] = index
+        slice.state.group["last"] = last
+    return ConversationSliceLines.render(str(list[index]), slots)
+
+## Every emitted line must be fully expanded plain text (no markup, no tokens).
+static func clean(text: String) -> bool:
+    return not (text.contains("[") or text.contains("]") or text.contains("{") or text.contains("}"))
 
 static func _ch(slice: ConversationSlice, id: String, channel: String) -> int:
     return int(StrategyProfile.of(slice.sim, id).ch.get(channel, 0))
@@ -263,7 +277,7 @@ static func invite(slice: ConversationSlice, id: String) -> Dictionary:
         slice.state.group.order = 0
     var will := _join_will(slice, id)
     if will < -80:
-        _event(slice, "declined", id, slice.player(), _pick(slice, "invite_no", id + ":" + str(slice.state.group.seq)))
+        _event(slice, "declined", id, slice.player(), _pick(slice, "invite_no", id + ":" + str(slice.state.group.seq), {}, id))
         slice.state.group.asked[id] = true
         return {"ok":false, "reason":"declined"}
     _join(slice, id)
@@ -273,15 +287,15 @@ static func answer_join(slice: ConversationSlice, id: String, accept: bool) -> D
     if not active(slice) or not id in slice.state.group.requests: return {"ok":false, "reason":"no_request"}
     slice.state.group.requests.erase(id)
     if not accept or npcs(slice).size() >= MAX_NPCS or not SocialInitiative.available(slice.sim, id):
-        _event(slice, "declined", id, "", _pick(slice, "declined", id))
+        _event(slice, "declined", id, "", _pick(slice, "declined", id, {}, id))
         return {"ok":true, "reason":"", "joined":false}
-    _event(slice, "statement", slice.player(), id, _pick(slice, "join_yes", id))
+    _event(slice, "statement", slice.player(), id, _pick(slice, "join_yes", id, {}, slice.player()))
     _join(slice, id)
     return {"ok":true, "reason":"", "joined":true}
 
 static func _join(slice: ConversationSlice, id: String) -> void:
     var g: Dictionary = slice.state.group
-    _event(slice, "join", id, "", _pick(slice, "join", id))
+    _event(slice, "join", id, "", _pick(slice, "join", id, {}, id))
     (g.members as Array).append(id)
     g.joined[id] = int(g.seq)  # no history: only events after this seq
     g.idle[id] = 0
@@ -394,7 +408,7 @@ static func _beat(slice: ConversationSlice, stmt: Dictionary) -> void:
     for r: Dictionary in reactions:
         if r.kind == "disagree" and not agreed.is_empty() and _ch(slice, r.id, "confrontation") >= 20:
             var target: String = agreed[0].id
-            _event(slice, "follow_up", r.id, target, _pick(slice, "follow_npc", "%d:%s" % [int(e.seq), r.id]), str(stmt.subject), int(e.seq))
+            _event(slice, "follow_up", r.id, target, _pick(slice, "follow_npc", "%d:%s" % [int(e.seq), r.id], {}, r.id), str(stmt.subject), int(e.seq))
             break
     g.beats = int(g.beats) + 1
     if speaker == slice.player():
@@ -408,7 +422,7 @@ static func _statement_text(slice: ConversationSlice, stmt: Dictionary) -> Strin
     var slots := {"subject":slice.name_of(str(stmt.subject)), "other":slice.name_of(str(stmt.get("other", "")))}
     if stmt.speaker == slice.player(): return ConversationSliceLines.render(PLAYER_LINES[stmt.key], slots)
     var family: String = {"praise":"npc_praise", "doubt":"npc_doubt", "claim_seen":"npc_claim", "offer":"npc_offer", "news":"npc_news"}[stmt.key]
-    return _pick(slice, family, "%s:%s:%d" % [stmt.speaker, stmt.subject, int(slice.state.group.seq)], slots)
+    return _pick(slice, family, "%s:%s:%d" % [stmt.speaker, stmt.subject, int(slice.state.group.seq)], slots, str(stmt.speaker))
 
 ## One listener's own reaction. Reads only the listener's attributes,
 ## relationships, owner-only memory, appraisal and style channels.
@@ -419,7 +433,7 @@ static func react(slice: ConversationSlice, id: String, stmt: Dictionary, seq: i
     var addressed: bool = str(stmt.to) == id
     var k := "%d:%s" % [seq, id]
     var slots := {"subject":slice.name_of(subject), "npc":slice.name_of(id)}
-    var out := {"id":id, "kind":"silence", "text":_pick(slice, "silence", k, slots), "credence":0, "detected":false}
+    var out := {"id":id, "kind":"silence", "text":_pick(slice, "silence", k, slots, id), "credence":0, "detected":false}
     # Speaking up unaddressed depends on the listener's initiative (leader).
     var voice := 60 + _ch(slice, id, "initiative") / 2 + _ch(slice, id, "rapport") / 4 + (40 if str(stmt.to).is_empty() else 0)
     var p := StrategyProfile.of(sim, id)
@@ -428,12 +442,12 @@ static func react(slice: ConversationSlice, id: String, stmt: Dictionary, seq: i
             var mood := _edge(slice, id, speaker, 0)
             if addressed or mood >= 520 or voice >= 70:
                 out.kind = "agree" if mood >= 500 else "uncertain"
-                out.text = _pick(slice, "chat_good" if mood >= 500 else "chat_low", k)
+                out.text = _pick(slice, "chat_good" if mood >= 500 else "chat_low", k, {}, id)
         "praise", "doubt":
             var praise: bool = stmt.key == "praise"
             if id == subject:
                 out.kind = "agree" if praise else "disagree"
-                out.text = _pick(slice, "agree_self" if praise else "disagree_self", k)
+                out.text = _pick(slice, "agree_self" if praise else "disagree_self", k, {}, id)
                 return out
             # Own read of the subject: trust edge, own suspicions and threats.
             var appraisal := StrategyAppraisal.build(slice.state, sim, id, p)
@@ -445,16 +459,16 @@ static func react(slice: ConversationSlice, id: String, stmt: Dictionary, seq: i
             var strong := absi(view) >= 120 - _ch(slice, id, "confrontation") / 2
             if sign >= 60 and (addressed or strong or voice >= 75):
                 out.kind = "agree"
-                out.text = _pick(slice, "agree_warm" if _ch(slice, id, "rapport") >= 0 else "agree_flat", k)
+                out.text = _pick(slice, "agree_warm" if _ch(slice, id, "rapport") >= 0 else "agree_flat", k, {}, id)
             elif sign <= -60 and (addressed or strong):
                 out.kind = "disagree" if addressed else "interjection"
-                out.text = _pick(slice, "disagree_hard" if _ch(slice, id, "confrontation") >= 30 else "disagree", k) if addressed else _pick(slice, "interject_good" if praise == false else "interject_doubt", k, slots)
+                out.text = _pick(slice, "disagree_hard" if _ch(slice, id, "confrontation") >= 30 else "disagree", k, {}, id) if addressed else _pick(slice, "interject_good" if praise == false else "interject_doubt", k, slots, id)
             elif addressed:
                 out.kind = "uncertain"
-                out.text = _pick(slice, "uncertain", k)
+                out.text = _pick(slice, "uncertain", k, {}, id)
         "ask_view":
             if id == subject:
-                if addressed: out.kind = "uncertain"; out.text = _pick(slice, "uncertain", k)
+                if addressed: out.kind = "uncertain"; out.text = _pick(slice, "uncertain", k, {}, id)
                 return out
             if not (addressed or voice >= 70): return out
             # Candour in company: the least-trusted hearer sets the bar
@@ -467,38 +481,38 @@ static func react(slice: ConversationSlice, id: String, stmt: Dictionary, seq: i
                 elif s == "withheld" and stance == "sincere": stance = "withheld"
             var trust := _edge(slice, id, subject, 1)
             if stance == "withheld":
-                out.kind = "uncertain"; out.text = _pick(slice, "uncertain", k)
+                out.kind = "uncertain"; out.text = _pick(slice, "uncertain", k, {}, id)
             elif stance == "false":
                 # Hides a real view behind a warm word (host truth: false).
-                out.kind = "statement"; out.text = _pick(slice, "view_good", k, slots); out["pred"] = "says_trusts"; out["false"] = true
+                out.kind = "statement"; out.text = _pick(slice, "view_good", k, slots, id); out["pred"] = "says_trusts"; out["false"] = true
             else:
                 var pred := "says_trusts" if trust >= 550 else "says_distrusts" if trust <= 450 else ""
                 out.kind = "statement" if not pred.is_empty() else "uncertain"
-                out.text = _pick(slice, "view_good" if pred == "says_trusts" else "view_doubt" if pred == "says_distrusts" else "view_unsure", k, slots)
+                out.text = _pick(slice, "view_good" if pred == "says_trusts" else "view_doubt" if pred == "says_distrusts" else "view_unsure", k, slots, id)
                 out["pred"] = pred
         "claim_seen", "news":
             # The subject knows the truth about itself.
             if id == subject:
                 if str(stmt.truth) == "false":
-                    out.kind = "disagree"; out.text = _pick(slice, "deny_seen", k)
+                    out.kind = "disagree"; out.text = _pick(slice, "deny_seen", k, {}, id)
                 return out
             var c := credence(slice, id, stmt)
             out.credence = int(c.credence)
             out.detected = bool(c.detected)
             if c.detected:
-                out.kind = "follow_up"; out.text = _pick(slice, "press", k)
+                out.kind = "follow_up"; out.text = _pick(slice, "press", k, {}, id)
             elif bool(c.corroborated):
-                out.kind = "agree"; out.text = _pick(slice, "heard_too", k)
+                out.kind = "agree"; out.text = _pick(slice, "heard_too", k, {}, id)
             elif int(c.credence) >= 550 and (addressed or voice >= 75):
-                out.kind = "agree"; out.text = _pick(slice, "agree_flat", k)
+                out.kind = "agree"; out.text = _pick(slice, "agree_flat", k, {}, id)
             elif addressed or int(c.credence) < 350:
-                out.kind = "uncertain"; out.text = _pick(slice, "uncertain", k)
+                out.kind = "uncertain"; out.text = _pick(slice, "uncertain", k, {}, id)
         "offer":
             pass
         "offer_yes", "offer_no":
             if addressed:
                 out.kind = "agree"
-                out.text = _pick(slice, "offer_ok" if stmt.key == "offer_yes" else "offer_meh", k)
+                out.text = _pick(slice, "offer_ok" if stmt.key == "offer_yes" else "offer_meh", k, {}, id)
     return out
 
 ## Independent credibility of a claim for one listener: trust in the
@@ -704,7 +718,7 @@ static func _requests(slice: ConversationSlice) -> void:
     if best.is_empty(): return
     g.asked[best] = true
     (g.requests as Array).append(best)
-    _event(slice, "join_request", best, "", _pick(slice, "join_request", best))
+    _event(slice, "join_request", best, "", _pick(slice, "join_request", best, {}, best))
 
 ## Each NPC decides independently whether to stay: physical availability,
 ## being criticised (resilience and confrontation), and boredom (rapport).
@@ -716,7 +730,7 @@ static func _leaves(slice: ConversationSlice, stmt: Dictionary) -> void:
         elif stmt.key == "doubt" and str(stmt.subject) == id and _ch(slice, id, "resilience") < 0 and _ch(slice, id, "confrontation") < 20: why = "leave_upset"
         elif int(g.idle.get(id, 0)) >= 2 + (_ch(slice, id, "rapport") + 100) / 50: why = "leave"
         if why.is_empty(): continue
-        _event(slice, "leave", id, "", _pick(slice, why, "%d:%s" % [int(g.seq), id]))
+        _event(slice, "leave", id, "", _pick(slice, why, "%d:%s" % [int(g.seq), id], {}, id))
         (g.members as Array).erase(id)
         g.joined.erase(id)
         g.idle.erase(id)
