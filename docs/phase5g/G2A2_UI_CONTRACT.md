@@ -110,3 +110,35 @@ leaves, or the last NPC leaves, the group ends and `group_view()` returns `{}`
   shape.
 - Performance: the event list is bounded per group (oldest trimmed past 80);
   the UI should not keep its own unbounded copy.
+
+## 6. Additions (G2a closeout, backward compatible)
+Everything above keeps its meaning. A UI that ignores the additions still works:
+new kinds render as ordinary spoken lines (§5 "ignore unknown kinds" still applies).
+- **NPC→NPC addressee.** An event's `to` may now be another NPC participant's
+  id (an NPC answering, questioning or challenging another NPC). `to` = "" is
+  still the whole group; `to` = the player's id is still "to you".
+- **New event kinds** (all spoken lines unless noted):
+  `challenge` (pushes back on a specific person's line), `defend` (backs
+  someone who was criticised, or defends oneself), `clarify` (answers a
+  question or challenge put to them), `reference` (points back to an earlier
+  line in this discussion), `change_subject`, `private_request` (asks someone
+  for a word in private; see privacy note), `callback` (recalls something
+  they remember from an earlier conversation), `inconsistency` (raises a
+  contradiction with an earlier discussion, addressed to the person who said
+  it). `question` (already defined) may now also be NPC→NPC. `reply_to` points
+  at the line being answered.
+- **Privacy note.** Optional event field `privacy_note`: one of
+  `holding_back` (they keep their view to themselves; usually a `silence` or
+  `uncertain` line), `wants_private_word` (on `private_request`),
+  `changes_subject` (on `change_subject`). Purely descriptive of what the
+  player can see; never a reason or motive.
+- **Listen.** New repeatable action `{"action":"listen","label":"Listen"}` ->
+  `session.group_listen()`. The player stays quiet and the discussion develops
+  by one bounded round (at most 3 lines). It is listed only while the
+  discussion still has life in it.
+- **Lull.** New view field `"lull": bool`. `true` when the discussion has run
+  its course (topic exhausted or interest gone); `listen` is then not listed.
+  The player can still say something new, which revives it, or leave.
+- Pacing (`update`, `beat`, `delay_ms`) applies to these events unchanged. The
+  per-update limit is per player action: one say or one listen yields at most
+  the reactions to that line plus 3 follow-on lines.
