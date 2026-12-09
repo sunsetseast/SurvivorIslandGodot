@@ -391,7 +391,8 @@ func _apply_talk_result(result: Dictionary) -> void:
             player.presentation.select(&"Talk")
             hud.reply.text = event.reply
         "conversation_closed":
-            if is_instance_valid(partner):
+            # A 1:1 that closed into a group hands the partner to the group hold.
+            if is_instance_valid(partner) and not _group_members().has(partner.contestant):
                 partner.resume()
             partner = null
             player.presentation.select(&"Idle")
@@ -403,6 +404,23 @@ func _apply_talk_result(result: Dictionary) -> void:
             else:
                 player.locked = false
                 hud.hide_dialog()
+
+## G2a: group members' avatars stay in the conversation (face the player and
+## hold); a member who leaves, or everyone when the group ends, resumes.
+var _group_held: Array = []
+func _group_members() -> Array:
+    if local_host==null or local_host.island_slice==null: return []
+    return ConversationGroup.npcs(local_host.island_slice)
+
+func _sync_group_avatars() -> void:
+    var members := _group_members()
+    if members.is_empty() and _group_held.is_empty(): return
+    for npc in inhabitants:
+        if members.has(npc.contestant):
+            if npc.talking_to != player: npc.interrupt(player)
+        elif _group_held.has(npc.contestant) and npc != partner:
+            npc.resume()
+    _group_held = members
 
 func set_economy(enabled: bool) -> void:
     economical = enabled
@@ -427,7 +445,9 @@ func _physics_process(delta: float) -> void:
         if _standalone:
             local_host.set_paused(dialogue_holds(),dialogue_holds())
             local_host.step(delta)
-        if local_host.island_slice!=null:local_host.sync_island_conversation(true)
+        if local_host.island_slice!=null:
+            local_host.sync_island_conversation(true)
+            _sync_group_avatars()
         # v9: the engine may close the exchange on its own (separation, wrap-up).
         if is_instance_valid(partner) and conversation_v9() and not local_host.in_conversation():
             _apply_talk_result({"ok":true, "event":{"type":"conversation_closed", "with":partner.contestant}})

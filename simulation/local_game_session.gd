@@ -299,6 +299,7 @@ func sync_island_conversation(physical := false) -> void:
         if _simulation.unavailable.has(me) or not _simulation._direct_presence(me,str(card.from)):
             _simulation._answer_invitation(me,"lapse","separated",_simulation._separation_by(me,str(card.from),false))
             _simulation.revision+=1
+    if physical and ConversationGroup.sync_presence(island_slice): _simulation.revision+=1
     if not island_slice.active(): return
     var live: Dictionary=island_slice.state.live
     var venue: CampSimulation=_simulation.camps[_simulation.roster[live.player].location]

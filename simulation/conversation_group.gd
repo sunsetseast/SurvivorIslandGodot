@@ -42,6 +42,7 @@ const PLAYER_LINES_YOU := {
     "claim_seen":"I saw you having a quiet strategy talk earlier.",
 }
 const FOLLOW_ON_MAX := 3
+const REQUEST_TICKS := 20  # live camp: how often nearby people may ask to join
 const OVERHEARD_PERCENT := 70
 const LINES := {
     "fo_agree":["I'm with you on that.", "Same as you, really.", "You're not wrong."],
@@ -325,6 +326,7 @@ static func _join(slice: ConversationSlice, id: String) -> void:
     var g: Dictionary = slice.state.group
     _event(slice, "join", id, "", _pick(slice, "join", id, {}, id))
     (g.members as Array).append(id)
+    _hold(slice, id)
     g.joined[id] = int(g.seq)  # no history: only events after this seq
     g.idle[id] = 0
     g.nearby.erase(id)
@@ -353,6 +355,40 @@ static func _player_row(slice: ConversationSlice, id: String) -> Dictionary:
     for row: Dictionary in ConversationObjectives.open_rows(slice.state, id):
         if str(row.recipient) == slice.player() and str(row.get("approach", "standard")) != "standard": return row
     return {}
+
+## A joiner stops its camp activity where it stands; the sim then holds every
+## member in place while the group lasts (SeasonSimulation: slice_engaged).
+static func _hold(slice: ConversationSlice, id: String) -> void:
+    var loc: String = str(slice.sim.roster[id].location)
+    if slice.sim.camps.has(loc) and slice.sim.camps[loc].people.has(id): slice.sim.camps[loc].interrupt(id, slice.sim.tick)
+
+## Live camp (physical island sessions), called on every physical sync:
+## a member no longer in direct presence of the player leaves; the player
+## walking away from every member leaves the group; and nearby contestants may
+## ask to join in real time, with the same perception and willingness as
+## during beats. Returns true when the group changed.
+static func sync_presence(slice: ConversationSlice) -> bool:
+    if not active(slice): return false
+    var g: Dictionary = slice.state.group
+    var me := slice.player()
+    var before := int(g.seq)
+    var present: Array = npcs(slice).filter(func(id: String) -> bool: return slice.sim._direct_presence(me, id))
+    if present.is_empty():
+        _event(slice, "leave", me, "", "")
+        _close(slice, "walked_away")
+        return true
+    for id: String in npcs(slice):
+        if id in present: continue
+        _event(slice, "leave", id, "", _pick(slice, "leave", "%d:%s" % [int(g.seq), id], {}, id))
+        (g.members as Array).erase(id)
+        g.joined.erase(id)
+        g.idle.erase(id)
+        if str((g.offer as Dictionary).get("from", "")) == id: g.offer = {}
+    if slice.sim.tick >= int(g.get("req_tick", 0)) + REQUEST_TICKS:
+        g["req_tick"] = slice.sim.tick
+        _perceive(slice)
+        _requests(slice)
+    return int(g.seq) != before
 
 static func leave(slice: ConversationSlice) -> Dictionary:
     if not active(slice): return {"ok":false, "reason":"no_group"}

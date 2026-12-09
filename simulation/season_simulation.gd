@@ -172,7 +172,9 @@ func advance_locations(physical_locations: Array[String]) -> void:
             if ruleset_version>=9 and activity.stage=="waiting" and tick>=int(activity.deadline):
                 if social_exchange.intentions.has(id): _profiles[id]["social_preference"]=SocialInitiative.preference(self,id)
                 elif _profiles[id].has("social_preference"): _profiles[id].erase("social_preference")
-        if person.controller == "ai" or ruleset_version >= 3 and performing:
+        if person.controller == "ai" and slice_engaged.is_valid() and bool(slice_engaged.call(id)):
+            camp.people[id].deadline = int(camp.people[id].deadline) + 1  # held in a group, like a 1:1 partner
+        elif person.controller == "ai" or ruleset_version >= 3 and performing:
             camp.schedule(id, tick, physical_locations.has(person.location), rng, conditions.get(id, {}), _profiles.get(id, {}))
         if ruleset_version >= 5 and traveling and activity.stage=="occupied" and not physical_locations.has(person.location):
             gathering_state.positions[id]=GatheringPaths.activity_point(activity.activity)

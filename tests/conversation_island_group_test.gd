@@ -61,6 +61,24 @@ func run() -> void:
     check(view.get("active", false) and view.participants.size() == 3 and view.participants[0].role == "self", "group view lists three participants")
     check(host.conversation_view().get("group", {}).get("id", -1) == view.get("id", -2), "conversation_view mirrors the group")
     check(not host.island_slice.active(), "the 1:1 slice exchange closed into the group")
+    # Live camp: the 1:1 partner is handed to the group and members are held
+    # in place by the sim while time passes (no beat needed).
+    var t0 := sim.tick
+    for i in 40: sim.advance("tonsai")
+    host.sync_island_conversation(true)
+    check(sim.tick > t0 and ConversationGroup.members(host.island_slice).has(peer) and ConversationGroup.members(host.island_slice).has(other), "partner and joiner stay in the group as time passes")
+    check(str(sim.camps.tonsai.people[peer].activity) == "" and str(sim.camps.tonsai.people[other].activity) == "", "the sim holds group members (no new activity)")
+    # A nearby contestant asks to join in real time from proximity and interest.
+    var free: Array = mates.filter(func(id: String) -> bool: return not id in [peer, other] and SocialInitiative.available(sim, id))
+    check(not free.is_empty(), "someone nearby is free")
+    var walker: String = free[0] if not free.is_empty() else third
+    for id: String in [me, peer, other]: sim.social_state.owners[walker].edges[id].scores = [950, 850, 500, 300]
+    sim.tick += ConversationGroup.REQUEST_TICKS
+    host.sync_island_conversation(true)
+    var asked: Array = session.group_view().get("events", []).filter(func(e: Dictionary) -> bool: return e.kind == "join_request")
+    check(not asked.is_empty(), "a nearby contestant asks to join without a player beat (%s)" % [session.group_view().get("events", []).map(func(e: Dictionary) -> String: return e.kind)])
+    if not asked.is_empty(): check(session.group_answer_join(str(asked[0].speaker), false).ok, "join request answered")
+    view = session.group_view()
     var before := (view.events as Array).size()
     var said := session.group_say("chat", "")
     check(said.ok, "group_say through the host: " + str(said))
@@ -84,7 +102,11 @@ func run() -> void:
     check(not left.is_empty() or not session.group_view().get("active", false), "that member leaves on its own")
     if session.group_view().get("active", false):
         check(not victim in ConversationGroup.members(host.island_slice), "left member is no longer a participant")
-        check(session.group_leave().ok, "player leaves")
+        # The player walks away from everyone: the group ends on the next sync.
+        sim.dynamics_observer = func(a: String, b: String, _l: String, m: String) -> bool: return not (m == "direct" and (a == me or b == me))
+        host.sync_island_conversation(true)
+        sim.dynamics_observer = func(_a: String, _b: String, _l: String, _m: String) -> bool: return true
+        check(not ConversationGroup.active(host.island_slice) and str(host.island_slice.state.group_archive.back().reason) == "walked_away", "walking away leaves the group")
     check(session.group_view().is_empty() and not host.conversation_view().has("group"), "group closed; view empty")
     check(host.island_slice.state.get("group_archive", []).size() == 1, "group archived once")
     check(resolved_count[0] >= 2, "host resolved signal fires for group commands")
