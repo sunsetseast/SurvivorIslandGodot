@@ -162,6 +162,9 @@ func group_say(key: String, to := "", subject := "") -> Dictionary:
 func group_answer_join(id: String, accept: bool) -> Dictionary:
     return group_send({"op":"answer_join","who":id,"accept":accept,"target":id})
 
+func group_listen() -> Dictionary:
+    return group_send({"op":"listen"})
+
 func group_leave() -> Dictionary:
     return group_send({"op":"leave"})
 

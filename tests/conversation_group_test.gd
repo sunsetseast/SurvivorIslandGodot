@@ -302,7 +302,7 @@ func _run() -> void:
     # repeats a family variant back to back.
     for family: String in ConversationGroup.LINES:
         for text: String in ConversationGroup.LINES[family]:
-            check(ConversationGroup.clean(ConversationSliceLines.render(text, {"subject":"Dana", "other":"Kip", "npc":"Lena"})), "template clean: %s" % text)
+            check(ConversationGroup.clean(ConversationSliceLines.render(text, {"subject":"Dana", "other":"Kip", "npc":"Lena", "name":"Theo"})), "template clean: %s" % text)
     for text: String in ConversationGroup.PLAYER_LINES.values():
         check(ConversationGroup.clean(ConversationSliceLines.render(text, {"subject":"Dana"})), "player template clean: %s" % text)
     t = scene()
@@ -326,6 +326,123 @@ func _run() -> void:
         if last_text.get(mark, "") == e.text: repeats += 1
         last_text[mark] = e.text
     check(repeats == 0, "no immediate same-kind repeat per speaker (%d)" % repeats)
+    s.close()
+    # 13. NPC-to-NPC follow-on, bounded per player turn, independent.
+    t = scene()
+    s = t.s
+    for m: String in [t.me, t.a]: edge(s, t.b, m, 800, 700); edge(s, t.c, m, 800, 700)
+    s.group_invite(t.b)
+    s.lab.sim.gathering_state.positions[t.c] = [1.0, 0.0, -1.0]
+    s.attach_presence()
+    s.group_invite(t.c)
+    edge(s, t.a, t.x, 650, 760)
+    edge(s, t.b, t.x, 300, 200)
+    edge(s, t.c, t.x, 650, 760)
+    var npc_lines := func(v: Dictionary, upd: int) -> Array: return v.events.filter(func(e: Dictionary) -> bool: return int(e.update) == upd and e.kind in ["agree", "challenge", "defend", "question", "clarify", "reference", "callback", "inconsistency", "private_request", "change_subject"] and str(e.to) != t.me and e.speaker != t.me and int(e.reply_to) > 0 and str(e.to) != "")
+    s.group_say("praise", "", t.x)
+    var v13: Dictionary = s.group_view()
+    var upd13 := int(v13.events.back().update)
+    var fo13: Array = v13.events.filter(func(e: Dictionary) -> bool: return int(e.update) == upd13 and e.speaker != t.me and e.kind in ["challenge", "defend", "question", "clarify", "reference", "callback", "inconsistency", "private_request", "change_subject"] or int(e.update) == upd13 and e.kind == "agree" and str(e.to) != t.me and str(e.to) != "")
+    var to_npc: Array = fo13.filter(func(e: Dictionary) -> bool: return str(e.to) in [t.a, t.b, t.c])
+    check(not to_npc.is_empty(), "an NPC answers another NPC (%s)" % [kinds(v13)])
+    check(fo13.size() <= ConversationGroup.FOLLOW_ON_MAX, "follow-on lines per player turn <= %d (%d)" % [ConversationGroup.FOLLOW_ON_MAX, fo13.size()])
+    var speakers13 := {}
+    for e: Dictionary in fo13: speakers13[e.speaker] = int(speakers13.get(e.speaker, 0)) + 1
+    check(speakers13.values().all(func(n: int) -> bool: return n == 1), "one follow-on line per NPC per round")
+    # 14. Listen: repeatable, each a bounded round, ends naturally.
+    var rounds := 0
+    var total := fo13.size()
+    while rounds < 20 and ConversationGroup.active(s.slice) and s.group_view().actions.any(func(x: Dictionary) -> bool: return x.action == "listen"):
+        var before14: int = s.group_view().events.size()
+        check(s.group_listen().ok, "listen accepted")
+        var new14: Array = s.group_view().events.slice(before14).filter(func(e: Dictionary) -> bool: return not e.kind in ["leave", "join", "join_request"])
+        check(new14.size() <= ConversationGroup.FOLLOW_ON_MAX, "listen round bounded (%d)" % new14.size())
+        total += new14.size()
+        rounds += 1
+    check(rounds < 20, "a long listen chain ends naturally (%d rounds, %d lines)" % [rounds, total])
+    check(total >= 2, "but not artificially short (%d lines)" % total)
+    if ConversationGroup.active(s.slice):
+        check(s.group_view().lull and s.group_listen().reason == "not_offered", "lull: listen not offered")
+        check(s.group_say("doubt", "", t.x).ok, "the player can still speak at a lull")
+        var stmts: Array = s.group_view().events.filter(func(e: Dictionary) -> bool: return e.speaker == t.me)
+        check(int(s.slice.state.group.topic.seq) == int(stmts.back().seq), "a new statement opens a fresh topic")
+    s.close()
+    # 15. Callback and inconsistency from a genuine earlier conversation.
+    t = scene()
+    s = t.s
+    for m: String in [t.me, t.a]: edge(s, t.b, m, 800, 750)
+    edge(s, t.a, t.b, 800, 750)
+    edge(s, t.a, t.me, 800, 750)
+    edge(s, t.a, t.x, 650, 760)
+    s.group_invite(t.b)
+    s.group_say("ask_view", "", t.x)
+    var first_view: Array = s.group_view().events.filter(func(e: Dictionary) -> bool: return e.speaker == t.a and e.kind == "statement")
+    check(not first_view.is_empty(), "a states a view in the first discussion (%s)" % [kinds(s.group_view())])
+    s.group_leave()
+    s.lab.sim.tick += 3000
+    edge(s, t.a, t.x, 300, 250)
+    open_with(s, t.a)
+    s.lab.sim.gathering_state.positions[t.b] = [0.0, 0.0, 1.5]
+    s.attach_presence()
+    s.group_invite(t.b)
+    s.group_say("ask_view", "", t.x)
+    var inc: Array = s.group_view().events.filter(func(e: Dictionary) -> bool: return e.kind == "inconsistency")
+    check(inc.size() == 1 and inc[0].speaker == t.b and inc[0].to == t.a, "inconsistency raised with the person who made the earlier claim (%s)" % [kinds(s.group_view())])
+    s.close()
+    t = scene()
+    s = t.s
+    for m: String in [t.me, t.a]: edge(s, t.b, m, 800, 750)
+    edge(s, t.a, t.b, 800, 750)
+    edge(s, t.a, t.me, 800, 750)
+    edge(s, t.a, t.x, 650, 760)
+    s.group_invite(t.b)
+    s.group_say("ask_view", "", t.x)
+    s.group_leave()
+    s.lab.sim.tick += 3000
+    open_with(s, t.a)
+    s.lab.sim.gathering_state.positions[t.b] = [0.0, 0.0, 1.5]
+    s.attach_presence()
+    s.group_invite(t.b)
+    s.group_say("ask_view", "", t.x)
+    var cbk: Array = s.group_view().events.filter(func(e: Dictionary) -> bool: return e.kind == "callback")
+    check(cbk.size() == 1 and cbk[0].speaker == t.b and cbk[0].to == t.a, "memory callback to the earlier speaker (%s)" % [kinds(s.group_view())])
+    s.close()
+    # 16. Privacy-seeking: a private-word request, never a new effect.
+    t = scene()
+    s = t.s
+    s.group_invite(t.b)
+    inject_row(s, t.b, "rivals_circle", t.x)
+    s.group_say("chat", "")
+    var pr: Array = s.group_view().events.filter(func(e: Dictionary) -> bool: return e.kind == "private_request")
+    check(pr.size() == 1 and pr[0].to == t.me and pr[0].get("privacy_note", "") == "wants_private_word", "privacy-seeker asks for a private word (%s)" % [kinds(s.group_view())])
+    s.close()
+    # 17. Overheard weighs less than direct for the same listener/source/claim.
+    for d in [1, 2, 100, 500, 550, 700]: check(ConversationGroup.overheard_weight(d) < d, "overheard < direct at %d" % d)
+    t = scene()
+    s = t.s
+    s.group_invite(t.b)
+    s.lab.sim.gathering_state.positions[t.c] = [2.0, 0.0, -1.5]
+    s.attach_presence()
+    edge(s, t.c, t.me, 900, 900)
+    s.group_say("praise", "", t.x)
+    var over: Array = told(s, t.c, int(s.slice.state.group.id)).filter(func(r2: Dictionary) -> bool: return r2.prop.pred == "says_trusts" and r2.source == t.me)
+    edge(s, t.c, t.me, 900, 900)
+    s.group_invite(t.c)
+    s.group_say("praise", "", t.x)
+    var direct: Array = told(s, t.c, int(s.slice.state.group.id)).filter(func(r2: Dictionary) -> bool: return r2.prop.pred == "says_trusts" and r2.source == t.me and r2.prop.heard_as == "participant")
+    check(not over.is_empty() and not direct.is_empty() and int(over[0].confidence) < int(direct[0].confidence) and over[0].prop.origin != direct[0].prop.origin, "same listener: overheard %s < direct %s" % [str(over.map(func(r3: Dictionary) -> int: return int(r3.confidence))), str(direct.map(func(r3: Dictionary) -> int: return int(r3.confidence)))])
+    s.close()
+    # 18. Dialogue: second person to the subject's face; small talk is not agreement.
+    t = scene()
+    s = t.s
+    s.group_invite(t.b)
+    s.group_say("doubt", t.b, t.b)
+    var own: Array = s.group_view().events.filter(func(e: Dictionary) -> bool: return e.speaker == t.me and e.kind == "statement" and str(e.to) == t.b)
+    check(not own.is_empty() and not str(own[0].text).contains(s.slice.name_of(t.b)) and str(own[0].text).contains("you"), "addressed subject is 'you' (%s)" % [own])
+    if ConversationGroup.active(s.slice):
+        var before18: int = s.group_view().events.size()
+        s.group_say("chat", "")
+        check(not s.group_view().events.slice(before18).any(func(e: Dictionary) -> bool: return e.kind == "agree" and int(e.reply_to) == before18 + 1), "small talk replies are never agreement")
     s.close()
     # 10. 1:1 preserved: no group state and no group key in the view.
     t = scene()

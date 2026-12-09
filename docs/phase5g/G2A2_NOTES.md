@@ -42,3 +42,19 @@ Branch `phase5g-g2a`. Synthetic M2 venue, seed 42. UI contract: `G2A2_UI_CONTRAC
 
 ## Island session
 `ConversationIslandSession` extends the Lab session and inherits the contract §1 methods (`group_view`, `group_say`, `group_invite`, `group_answer_join`, `group_leave`); it overrides only `group_send`, which sends the engine command `talk.group` through the host (`LocalGameSession.submit`), so receipts, the held clock and the `resolved` signal behave as for 1:1 commands. There is one implementation (`ConversationGroup`). `tests/conversation_island_group_test.gd` (in `ci/test-simulation.sh`) forms a group, plays a reaction and a departure on that session. Island 1:1 identity against 0362c92 is shown by a scripted island conversation whose line log, slice state, social state and conversation_view hash identically.
+
+## G2a closeout stage 1 (engine checkpoint)
+
+- D-G2A2-7 Credibility: overheard confidence = min(direct-1, direct*70/100) of the
+  same listener/source/claim (ordering-preserving; replaces flat -150). Provenance
+  and single-origin corroboration unchanged.
+- D-G2A2-8 Follow-on: after each player action, NPCs reply to each other (agree,
+  reference, challenge, defend, question, clarify, callback, inconsistency,
+  private_request, change_subject). Each candidate is computed from a snapshot of
+  that NPC's own profile, edges and told records (no cascade); at most
+  FOLLOW_ON_MAX=3 lines per action, one per NPC. `listen` buys one more bounded
+  round. Topic interest decays deterministically (-20-25n per round; new subject
+  100, same 60, small talk 40) and sets `lull`, which removes `listen`.
+- Small talk replies are kind `statement`, never `agree`. Lines addressed to the
+  subject use second-person families.
+- Pending: evidence tool transcripts for the new kinds (stage-1 budget stop).
