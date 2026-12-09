@@ -352,6 +352,20 @@ func _run() -> void:
     # 14. Listen: repeatable, each a bounded round, ends naturally.
     var rounds := 0
     var total := fo13.size()
+    # Save/reload mid-discussion keeps topic, interest, lull and follow-on state.
+    var saved14 := ConversationSliceSave.decode(ConversationSliceSave.encode(s))
+    check(saved14.ok, "mid-discussion save decodes (%s)" % str(saved14.get("reason", "")))
+    if saved14.ok:
+        var s4: ConversationSliceSession = saved14.session
+        var keys14 := func(x: ConversationSliceSession) -> String: return JSON.stringify([x.slice.state.group.get("topic"), x.slice.state.group.get("lull"), x.slice.state.group.get("pol"), x.slice.state.group.get("done")])
+        check(keys14.call(s4) == keys14.call(s) and str(s.slice.state.group.topic.get("interest", "")) != "", "topic/interest/lull/pol/done survive reload")
+        s4.group_listen()
+        var a14 := JSON.stringify(s4.group_view())
+        s4.close()
+        var s5: ConversationSliceSession = ConversationSliceSave.decode(ConversationSliceSave.encode(s)).session
+        s5.group_listen()
+        check(JSON.stringify(s5.group_view()) == a14, "listen after reload is deterministic")
+        s5.close()
     while rounds < 20 and ConversationGroup.active(s.slice) and s.group_view().actions.any(func(x: Dictionary) -> bool: return x.action == "listen"):
         var before14: int = s.group_view().events.size()
         check(s.group_listen().ok, "listen accepted")
