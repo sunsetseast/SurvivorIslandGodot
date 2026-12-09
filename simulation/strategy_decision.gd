@@ -75,14 +75,19 @@ static func opportunities(state: Dictionary, sim: SeasonSimulation, owner: Strin
     var today := sim.day()
     var edges: Dictionary = sim.social_state.owners[owner].edges
     var have := {}
-    for c: Dictionary in base: have[str(c.type) + ":" + str(c.recipient)] = true
+    # Dedup key is (type, recipient, approach): a base candidate only blocks an
+    # opportunity that carries the same approach (D-F55). A different approach
+    # to the same person is a different way of acting, not a duplicate; the
+    # ranking in ConversationObjectives.evaluate still keeps one live objective
+    # per (type, recipient), so alternatives never stack utility.
+    for c: Dictionary in base: have[str(c.type) + ":" + str(c.recipient) + ":" + str(c.get("approach", "standard"))] = true
     # Only people the owner can actually reach now (the initiative pool: same
     # camp, available); style changes whom among them, never adds reach.
     var reachable := {}
     for c: Dictionary in SocialInitiative.pool(sim, owner): reachable[str(c.id)] = true
     var add := func(type: String, to: String, ev: Array, approach: String) -> void:
         if to == owner or not reachable.has(to) or not edges.has(to): return
-        var key := type + ":" + to
+        var key := type + ":" + to + ":" + approach
         if have.has(key): return
         have[key] = true
         var c := {"type":type, "owner":owner, "recipient":to, "score":int(ConversationObjectives.TYPES[type].base), "evidence":ev, "approach":approach}

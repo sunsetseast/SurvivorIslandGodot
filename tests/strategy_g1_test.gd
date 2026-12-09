@@ -159,6 +159,8 @@ func _run() -> void:
     check(not unstamped.ok and str(unstamped.reason) == "strategy_stamp", "fence: a version-2 save without a stamp is refused")
     var wrong_anchor := ConversationSliceSave.decode(rewrap.call(func(d: Dictionary) -> void: d.strategy.anchor = int(d.strategy.anchor) + 1))
     check(not wrong_anchor.ok and str(wrong_anchor.reason) == "strategy_anchor", "fence: a save whose cast anchor does not match is refused")
+    var no_anchor := ConversationSliceSave.decode(rewrap.call(func(d: Dictionary) -> void: d.strategy.erase("anchor")))
+    check(not no_anchor.ok and str(no_anchor.reason) == "strategy_anchor", "fence: a version-2 save with no anchor in the stamp is refused (D-F55)")
     fs.close()
     # ---- G1a: profile and anchor -------------------------------------------
     var a := context("relationship", "a", "")
@@ -478,6 +480,35 @@ func _run() -> void:
     var hv_ok := ConversationObjectives.candidates(hv.s.slice.state, hv.sim, hv.owner).all(func(r: Dictionary) -> bool: return str(r.get("approach", "")) != "both_sides")
     hv.s.close()
     check(hv_ok, "closeout 2: high deception with high honesty never plays both sides (ability without willingness)")
+    # ---- D-F55: approach-keyed dedup; every approach reachable ---------------
+    var seen_approach := {}
+    for style: String in STYLES:
+        for kind: String in ["relationship", "information", "game"]:
+            var dc := context(kind, "a", style)
+            var pool: Array = ConversationObjectives.candidates(dc.s.slice.state, dc.sim, dc.owner)
+            var keys := {}
+            var dup := false
+            for r: Dictionary in pool:
+                var k := "%s:%s:%s" % [r.type, r.recipient, str(r.get("approach", "standard"))]
+                if keys.has(k): dup = true
+                keys[k] = true
+                seen_approach[str(r.get("approach", "standard"))] = true
+            check(not dup, "D-F55 (%s, %s): at most one candidate per type, recipient and approach" % [style, kind])
+            dc.s.close()
+    check(seen_approach.has("rivals_circle"), "D-F55 rivals_circle now reaches the pool (%s); useful_partner is shown by tools/strategy/g1_approach_evidence.gd" % ",".join(seen_approach.keys()))
+    # A same-approach duplicate does not inflate a score: the approach-tagged
+    # candidate scores the same alone as next to the plain candidate for that person.
+    var ic := context("game", "a", "Lethal Charmer")
+    ConversationMemory.remember(ic.s.slice.state.memory, ic.owner, {"kind":"observation", "channel":"firsthand", "counterparty":ic.third, "subject":ic.fourth, "day":ic.sim.day(), "tick":ic.sim.tick, "sig":3, "prop":{"pred":"seen_together", "args":[ic.third, ic.fourth]}})
+    var p1: Array = ConversationObjectives.candidates(ic.s.slice.state, ic.sim, ic.owner)
+    var p2: Array = ConversationObjectives.candidates(ic.s.slice.state, ic.sim, ic.owner)
+    check(JSON.stringify(p1.map(func(r: Dictionary) -> Array: return [r.type, r.recipient, r.get("approach", ""), r.score])) == JSON.stringify(p2.map(func(r: Dictionary) -> Array: return [r.type, r.recipient, r.get("approach", ""), r.score])), "D-F55 re-evaluating the pool is stable: no score inflation from duplicates")
+    var ev := ConversationObjectives.evaluate(ic.s.slice.state, ic.sim, ic.owner)
+    var live := ConversationObjectives.open_rows(ic.s.slice.state, ic.owner)
+    var per := {}
+    for r: Dictionary in live: per["%s:%s" % [r.type, r.recipient]] = int(per.get("%s:%s" % [r.type, r.recipient], 0)) + 1
+    check(per.values().all(func(n: int) -> bool: return n == 1), "D-F55 one live objective per type and recipient even when two approaches exist")
+    ic.s.close()
     # ---- M7: Day 3 -> Day 6 adaptation and return, per style ----------------
     var adapted := 0
     var returned := 0

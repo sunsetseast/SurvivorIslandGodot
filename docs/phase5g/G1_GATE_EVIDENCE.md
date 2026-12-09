@@ -4,12 +4,12 @@
 >
 > | Item | Status |
 > |---|---|
-> | 1 style-aware opportunities | done (D-F52): shared pool with approaches, style salience and timing; universal access tested; midpoint A 4, B 2, C 4 distinct of 6 (G1_GAP_REREVIEW.md) |
+> | 1 style-aware opportunities | done (D-F52): shared pool with approaches, style salience and timing; universal access tested; midpoint A 4, B 2, C 3 distinct of 6 (G1_GAP_REREVIEW.md) |
 > | 2 attribute effects | done for aggression, deception, memory under (a) and (d); honesty under (a) only, (d) is a documented G2 dependency |
 > | 3 strategic diversity comparisons | done: six styles x four profiles x three situations, plus wide-spread fixture (w): distinct of 6 = A 4, B 2, C 3 (same as midpoint); dominance (w) top 233 per mille, 14 of 17; see G1_GAP_REREVIEW.md §7 |
 > | 4 evaluate indexing and perf rerun | done (D-F54): behavior-identical (state, engine and decision-trace hashes equal at days 4/9/14); idle paired perf: day-39 boundary mean 1.95 vs baseline 1.81 ms, p95 5.93 vs 6.29; all-owner evaluate still above baseline at days 4/14 (+60%), see G1_GAP_REREVIEW.md §4; Web timing not run |
 > | 5 build stamp and version fence | done (D-F53), tested |
-> | Competitive vector | nudges added (initiative, confrontation), useful_partner and direct salience |
+> | Competitive vector | nudges added (initiative, confrontation), useful_partner and direct salience; useful_partner and rivals_circle revived by D-F55 (dedup keyed on approach), see G1_GAP_REREVIEW §8 |
 > | SS cool-down, wider autonomy | dropped (optional) |
 > | Listener-side detection, vote-intention rows | G2a items by design |
 >
@@ -171,3 +171,7 @@ Owner review of this gate report and approval of G1. Then, before G2a: (1) L1 st
 
 ## 10. Local verification (6831d08)
 Full `ci/test-simulation.sh` with Godot 4.7.2 headless: exit 0. Includes `conversation_m4_test` 66/0 (v8/v9 pinned hashes), `conversation_p0a_test` 21/0, `strategy_g1_test` 83/0, objectives, island 70/0, slice 78/0, slice flow 888/0, exchange initiative 184/0 and its report 26/0. Review evidence: `tools/strategy/stage_and_run.sh . tools/strategy/g1_review_evidence.gd` (REV_M1 to REV_M7 lines), `tools/strategy/p0a_evidence.gd` (post-G1 transcripts).
+
+## 11. Performance certification (outstanding)
+- All timings in this report are **desktop headless Godot 4.7.2 on a Linux box**. They are **not** Web export or mobile certification.
+- **Outstanding requirements for a future integrated checkpoint:** (1) Web export performance certification; (2) physical iPhone performance certification. Neither has been run; both are required before any milestone claims Web or mobile readiness.

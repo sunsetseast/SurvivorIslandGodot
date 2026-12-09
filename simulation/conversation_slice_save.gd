@@ -44,7 +44,7 @@ static func decode(raw: String) -> Dictionary:
     if envelope.get("status")!="valid": return {"ok":false,"reason":"engine_validation"}
     var sim := SeasonSimulation.restore(envelope.state,false,9,catalog)
     StrategyProfile.freeze(sim)
-    if value.version == ENVELOPE_VERSION and stamp.has("anchor") and int(stamp.anchor) != StrategyProfile.anchor_hash(sim): return {"ok":false,"reason":"strategy_anchor"}
+    if value.version == ENVELOPE_VERSION and (not stamp.has("anchor") or (stamp.anchor is not int and stamp.anchor is not float) or int(stamp.anchor) != StrategyProfile.anchor_hash(sim)): return {"ok":false,"reason":"strategy_anchor"}
     var state: Dictionary = data.slice
     if state.get("ruleset")!=10 or state.get("format")!=1 or state.get("memory") is not Dictionary or state.get("archive") is not Array or state.get("live") is not Dictionary or state.get("receipts") is not Dictionary: return {"ok":false,"reason":"slice_schema"}
     for lane: String in ["ledger","ring"]:
