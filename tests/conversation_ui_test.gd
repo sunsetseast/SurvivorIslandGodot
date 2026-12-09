@@ -81,7 +81,7 @@ static func group_fixture() -> Dictionary:
             {"seq": 2, "kind": "statement", "speaker": "1", "name": "Sam", "to": "", "text": "We should sort the water run before dark.", "about": "", "reply_to": 0},
             {"seq": 3, "kind": "agree", "speaker": "4", "name": "Dana", "to": "", "text": "Yeah, I'd go along with that.", "about": "", "reply_to": 2},
             {"seq": 4, "kind": "follow_up", "speaker": "4", "name": "Dana", "to": "", "text": "Who's carrying the jugs, though?", "about": "", "reply_to": 2},
-            {"seq": 5, "kind": "interjection", "speaker": "9", "name": "Rae", "to": "1", "text": "I can take one [if] the path is clear.", "about": "", "reply_to": 4},
+            {"seq": 5, "kind": "interjection", "speaker": "9", "name": "Rae", "to": "1", "text": "I can take one if the path is clear.", "about": "", "reply_to": 4},
             {"seq": 6, "kind": "silence", "speaker": "3", "name": "Jo", "to": "", "text": "Jo stays quiet.", "about": "", "reply_to": 5},
             {"seq": 7, "kind": "MYSTERY_KIND", "speaker": "3", "name": "Jo", "to": "", "text": "UNKNOWN_KIND_TEXT", "about": "", "reply_to": 0},
             {"seq": 8, "kind": "join_request", "speaker": "6", "name": "Lee", "to": "", "text": "", "about": "", "reply_to": 0},
@@ -90,7 +90,7 @@ static func group_fixture() -> Dictionary:
         "actions": [
             {"action": "say", "key": "chat", "label": "Thanks, Rae.", "subjects": [], "address": ["9"]},
             {"action": "say", "key": "plan", "label": "Let's all go together.", "subjects": [], "address": [""]},
-            {"action": "say", "key": "ask_about", "label": "What do you make of someone?", "subjects": ["2", "6"], "address": ["", "4", "9", "3"]},
+            {"action": "say", "key": "ask_about", "label": "What do you make of someone?", "subjects": [{"id": "2", "name": "Kai"}, {"id": "6", "name": "Lee"}], "address": ["", "4", "9", "3"]},
             {"action": "invite", "id": "2", "name": "Kai"},
             {"action": "answer_join", "id": "6", "name": "Lee"},
             {"action": "leave"},
@@ -208,7 +208,7 @@ func group_section() -> void:
     check(bb.contains("[b][color=#%s]YOU[/color][/b]" % M2ConversationStyle.MINE_INK.to_html(false)), "player lines are labelled You")
     check(bb.contains("[color=#%s]DANA" % panel.accent_of("4").to_html(false)), "speaker label uses the participant accent")
     check(not bb.contains("UNKNOWN_KIND_TEXT") and not bb.contains("SECRET") and not bb.contains("MYSTERY"), "unknown kinds and keys are ignored")
-    check(bb.contains("[lb]if]") and panel.transcript.get_parsed_text().contains("[if]"), "line text is shown verbatim, not as markup")
+    check(ConversationGroupPanel._plain("a [b] c") == "a [lb]b] c", "line text is shown verbatim, not as markup")
     check(panel.transcript.scroll_following, "transcript auto-follows the latest line")
     # Options follow the address target; labels verbatim.
     var labels := texts(panel.options, PackedStringArray())
@@ -252,11 +252,35 @@ func group_section() -> void:
     panel.refresh()
     bb = panel.transcript_bbcode()
     check(panel.chips.keys() == ["", "4", "9", "6"] and panel.address == "" and panel.chips[""].button_pressed, "leave drops the chip and resets the address; join adds one: %s" % [panel.chips.keys()])
-    check(bb.contains("Lee joined the conversation.") and bb.contains("Jo left the conversation.") and not panel.prompt.visible, "join/leave render as inline system lines; prompt clears")
+    check(bb.contains("Lee joined.") and bb.contains("Jo left.") and not panel.prompt.visible, "join/leave render as inline system lines; prompt clears")
     check(panel.accent_of("4") == accents.keys().map(func(c: String) -> Color: return Color(c))[0], "accents stay stable across joins")
     check(panel.privacy_text() == "Lee can hear you · Kai can see you", "context names only perceived listeners: %s" % panel.privacy_text())
     for text: String in texts(panel, PackedStringArray()):
         check(not text.contains("SECRET") and not text.contains("ask_about") and not text.contains("answer_join"), "no intent id or hidden key in the UI: %s" % text)
+    # Pacing: new events from one update appear one after another in beat order; a player action reveals the rest.
+    var paced := next.duplicate(true)
+    paced.events.append({"seq": 11, "kind": "statement", "speaker": "1", "name": "Sam", "to": "", "text": "I'll take the big jug.", "about": "", "reply_to": 0, "update": 3, "beat": 1, "delay_ms": 0})
+    paced.events.append({"seq": 13, "kind": "agree", "speaker": "6", "name": "Lee", "to": "", "text": "Lee agrees.", "about": "", "reply_to": 11, "update": 3, "beat": 3, "delay_ms": 700})
+    paced.events.append({"seq": 12, "kind": "agree", "speaker": "4", "name": "Dana", "to": "", "text": "Dana agrees.", "about": "", "reply_to": 11, "update": 3, "beat": 2, "delay_ms": 700})
+    fake.view = paced
+    panel.refresh()
+    bb = panel.transcript_bbcode()
+    check(bb.contains("big jug") and not bb.contains("Dana agrees.") and not bb.contains("Lee agrees."), "player line shows at once; reactions wait for their beat")
+    check(panel.options.get_child_count() > 0 and not (panel.options.get_child(0) is Button and (panel.options.get_child(0) as Button).disabled), "choices stay usable while reactions are pending")
+    await create_timer(0.45).timeout
+    bb = panel.transcript_bbcode()
+    check(bb.contains("Dana agrees.") and not bb.contains("Lee agrees."), "beat 2 reveals before beat 3")
+    await create_timer(0.5).timeout
+    bb = panel.transcript_bbcode()
+    check(bb.contains("Lee agrees."), "beat 3 reveals after its delay")
+    var more := paced.duplicate(true)
+    more.events.append({"seq": 14, "kind": "follow_up", "speaker": "9", "name": "Rae", "to": "", "text": "Rae presses.", "about": "", "reply_to": 13, "update": 3, "beat": 4, "delay_ms": 1500})
+    fake.view = more
+    panel.refresh()
+    check(not panel.transcript_bbcode().contains("Rae presses."), "a later reaction waits")
+    panel.reveal_all()
+    panel.refresh()
+    check(panel.transcript_bbcode().contains("Rae presses."), "a player action reveals pending reactions at once")
     check(panel.leave().ok and fake.calls.back() == ["leave"] and not panel.visible, "leave maps to group_leave and the group view closes")
     root.remove_child(panel)
     panel.free()

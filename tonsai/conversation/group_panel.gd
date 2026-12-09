@@ -33,6 +33,16 @@ var _view: Dictionary = {}
 var _group_id := -1
 var _accents: Dictionary = {}
 var _names: Dictionary = {}
+## Pacing: events up to `_shown_seq` are drawn; later ones are revealed one at a
+## time in `beat` order using the engine's `delay_ms` hint (shortened, capped).
+## Revealing never disables the choices, and any player action reveals the rest.
+const PACE_SCALE := 0.5
+const PACE_MIN_MS := 150
+const PACE_MAX_MS := 900
+var pacing := true
+var _shown_seq := -1
+var _pace_running := false
+var _pace_gen := 0
 var _styles := M2ConversationStyle
 
 func _init() -> void:
@@ -143,6 +153,9 @@ func refresh() -> bool:
         page = "home"
         picking = {}
         address = str(view.get("address", ""))
+        _shown_seq = -1
+        _pace_gen += 1
+        _pace_running = false
     _view = view
     visible = true
     _render()
@@ -240,13 +253,16 @@ func transcript_bbcode() -> String:
     var last := ""
     var me := self_id()
     for event: Dictionary in _view.get("events", []):
+        if _shown_seq >= 0 and int(event.get("seq", 0)) > _shown_seq:
+            continue
         var kind := str(event.get("kind", ""))
         var speaker := str(event.get("speaker", ""))
         var text := str(event.get("text", "")).strip_edges()
         if kind in SYSTEM_KINDS:
-            var who := str(event.get("name", name_of(speaker)))
-            if text.is_empty():
-                text = str({"join": "%s joined the conversation.", "leave": "%s left the conversation.", "join_request": "%s would like to join.", "declined": "%s won't be joining."}.get(kind, "")).replace("%s", who)
+            var who := str(event.get("name", "")) if not str(event.get("name", "")).is_empty() else name_of(speaker)
+            var cue := str({"join": "%s joined.", "leave": "%s left.", "join_request": "%s would like to join.", "declined": "%s won't be joining."}.get(kind, "")).replace("%s", who)
+            if not cue.is_empty() and not cue.trim_suffix(".") in text and not (not who.is_empty() and text.contains(who)):
+                text = cue if text.is_empty() else cue + " " + text
             if text.is_empty():
                 continue
             parts.append("[center][i][color=#%s]%s[/color][/i][/center]" % [_styles.DIM_INK.to_html(false), _plain(text)])
@@ -267,7 +283,61 @@ func transcript_bbcode() -> String:
         parts.append(("[color=#%s]%s[/color]" % [_styles.MINE_INK.to_html(false), _plain(text)]) if speaker == me else _plain(text))
     return "\n".join(parts)
 
+func _pending_events() -> Array:
+    var pending: Array = _view.get("events", []).filter(func(event: Dictionary) -> bool: return int(event.get("seq", 0)) > _shown_seq)
+    pending.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+        if int(a.get("update", 0)) != int(b.get("update", 0)):
+            return int(a.get("update", 0)) < int(b.get("update", 0))
+        if int(a.get("beat", 0)) != int(b.get("beat", 0)):
+            return int(a.get("beat", 0)) < int(b.get("beat", 0))
+        return int(a.get("seq", 0)) < int(b.get("seq", 0)))
+    return pending
+
+func _latest_seq() -> int:
+    var latest := 0
+    for event: Dictionary in _view.get("events", []):
+        latest = maxi(latest, int(event.get("seq", 0)))
+    return latest
+
+## Reveals everything already on screen at once, then paces only new events.
+func reveal_all() -> void:
+    _pace_gen += 1
+    _pace_running = false
+    _shown_seq = _latest_seq()
+
+func _pace_delay(event: Dictionary) -> float:
+    var hint := float(event.get("delay_ms", 0))
+    if hint <= 0.0:
+        return 0.0
+    return clampf(hint * PACE_SCALE, PACE_MIN_MS, PACE_MAX_MS) / 1000.0
+
+func _pace() -> void:
+    if _pace_running or not is_inside_tree():
+        return
+    _pace_running = true
+    var gen := _pace_gen
+    while gen == _pace_gen and is_inside_tree():
+        var pending := _pending_events()
+        if pending.is_empty():
+            break
+        var wait := _pace_delay(pending[0])
+        if wait > 0.0:
+            await get_tree().create_timer(wait).timeout
+            if gen != _pace_gen or not is_inside_tree():
+                break
+            pending = _pending_events()
+            if pending.is_empty():
+                break
+        _shown_seq = maxi(_shown_seq, int(pending[0].get("seq", 0)))
+        _render_transcript()
+    if gen == _pace_gen:
+        _pace_running = false
+
 func _render_transcript() -> void:
+    if _shown_seq < 0 or not pacing:
+        _shown_seq = _latest_seq()
+    elif not _pending_events().is_empty():
+        _pace()
     var text := transcript_bbcode()
     if transcript.text != text:
         transcript.text = text
@@ -294,6 +364,7 @@ func _answer(accept: bool) -> void:
     var request := pending_join()
     if request.is_empty():
         return
+    reveal_all()
     _result(source.group_answer_join(str(request.id), accept))
 
 func says_for_address() -> Array:
@@ -307,12 +378,16 @@ func _render_options() -> void:
     scroll.scroll_vertical = 0
     back_button.visible = page == "subject"
     if page == "subject":
-        for id: Variant in picking.get("subjects", []):
-            var label := name_of(str(id))
+        for entry: Variant in picking.get("subjects", []):
+            # Contract: subjects are {id, name}; a bare id is still accepted.
+            var sid := str(entry.get("id", "")) if entry is Dictionary else str(entry)
+            var label := str(entry.get("name", "")) if entry is Dictionary else ""
             if label.is_empty():
+                label = name_of(sid)
+            if sid.is_empty() or label.is_empty():
                 continue
-            var row := _button(options, label, "subject:" + str(id))
-            row.pressed.connect(_say.bind(str(picking.key), str(id)))
+            var row := _button(options, label, "subject:" + sid)
+            row.pressed.connect(_say.bind(str(picking.key), sid))
         return
     for action: Dictionary in says_for_address():
         var row := _button(options, str(action.get("label", "")), "say:" + str(action.get("key", "")))
@@ -332,6 +407,7 @@ func _render_options() -> void:
         options.add_child(empty)
 
 func _say(key: String, subject: String) -> void:
+    reveal_all()
     _result(source.group_say(key, address, subject))
 
 func leave() -> Dictionary:

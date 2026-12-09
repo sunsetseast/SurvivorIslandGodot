@@ -58,6 +58,7 @@ func _choose(key: String,subject := "") -> void:
         camp.hud.refresh()
         return
     if key=="leave" and group.signature()!="":
+        group.reveal_all()
         group.leave()
         return
     super._choose(key,subject)
