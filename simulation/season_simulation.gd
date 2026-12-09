@@ -50,6 +50,10 @@ var rng := RandomNumberGenerator.new()
 var _receipts: Dictionary = {}
 # Explicit M2 adapter; absent in ordinary v8/v9 seasons and never serialized.
 var slice_command := Callable()
+## Phase 5G G2a-2: group membership (unavailable for other initiatives) and the
+## group view; both unset unless a ConversationSlice is attached.
+var slice_engaged := Callable()
+var slice_group_view := Callable()
 var slice_view := Callable()
 ## v10 only (M4): objective self-evaluation at the initiative boundary.
 var slice_objectives := Callable()
@@ -248,6 +252,12 @@ func command(principal: String, request: Dictionary, observation: Dictionary) ->
             var choice: Dictionary = slice_command.call(request)
             if not choice.get("ok",false): return _result(id,false,str(choice.get("reason","invalid_choice")),choice)
             event = choice
+        "talk.group":
+            if not slice_command.is_valid(): return _result(id,false,"unknown_command")
+            if observation.get("location")!=roster[actor].location: return _result(id,false,"unavailable")
+            var group_choice: Dictionary = slice_command.call(request)
+            if not group_choice.get("ok",false): return _result(id,false,str(group_choice.get("reason","invalid_choice")),group_choice)
+            event = group_choice
         "talk.begin":
             if ruleset_version >= 5 and (gathering_state.routes.has(target) or gathering_state.actions.has(target) or CampGathering.held(gathering_state,target)!=""):
                 return _result(id,false,"busy")
@@ -1495,6 +1505,9 @@ func conversation_view(principal: String, include_knowledge := true) -> Dictiona
     var partner: String=str(live.get("partner",invitation.get("from","")))
     if not partner.is_empty(): result["familiarity"]=_familiarity(actor,partner)
     if slice_view.is_valid(): result["selection"] = slice_view.call()
+    if slice_group_view.is_valid():
+        var group_view: Dictionary = slice_group_view.call()
+        if not group_view.is_empty(): result["group"] = group_view
     result["knowledge"]=SocialExchange.projection(social_exchange,actor) if include_knowledge else {"history":[],"claims":[],"sightings":[],"expectations":[]}
     for list: Array in result.knowledge.values():
         for row: Dictionary in list: row.id=_ref(actor,int(row.id))

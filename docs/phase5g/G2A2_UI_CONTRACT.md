@@ -36,7 +36,7 @@ utilities or host truth.
   ],
   "privacy": "private" | "overheard" | "observed",  # recomputed on every arrival/leave
   "speaker": "9",                # id of the latest speaker ("" before anyone speaks)
-  "address": "" | "<id>",        # the player's current address target ("" = whole group)
+  "address": "" | "<id>",        # initial default only (the last address used); see §4
   "events": [ ... ],             # §3, ordered, only what the player perceived
   "join_requests": [ {"id":"6", "name":"Lee"} ],
   "actions": [ ... ]             # §4
@@ -50,8 +50,16 @@ Each event:
 ```
 {"seq": 12, "kind": "agree", "speaker": "4", "name": "Dana",
  "to": "" | "<id>", "text": "Yeah, I'd go along with that.",
- "about": "" | "<id>", "reply_to": 11}
+ "about": "" | "<id>", "reply_to": 11,
+ "update": 5, "beat": 2, "delay_ms": 900}
 ```
+- Pacing (deterministic, same on replay): `update` numbers the command that
+  produced the event (one `group_say`, `group_invite`, ... = one update);
+  `beat` is the 1-based order of the event inside that update; `delay_ms` is a
+  suggested pause before revealing it (0 for the player's own line, ~300 for
+  a silence cue, ~400 for join/leave, otherwise grows with line length, capped
+  at 2200). Reveal one update's events in `beat` order; the UI may shorten or
+  skip delays (e.g. tap to advance).
 - `seq`: strictly increasing within the group; `reply_to` is the `seq` this
   responds to (0 when none).
 - `to`: "" = addressed to the whole group, else one participant's id.
@@ -71,12 +79,20 @@ Each event:
 ## 4. Player actions (`actions` list) and methods
 Each action entry: `{"action": "...", ...}`. The UI shows what is listed and
 calls the matching method. Unlisted actions return `{ok:false}`.
-- `{"action":"say","key":"chat","label":"...", "subjects":[ids], "address":["", "<id>", ...]}`
+- `{"action":"say","key":"chat","label":"...", "subjects":[{"id":"4","name":"Dana"}, ...], "address":["", "<id>", ...]}`
   -> `session.group_say(key: String, to := "", subject := "")`
+  - `subjects`: `{id, name}` pairs; `name` is the public display name only.
   - `to`: "" for the whole group or one participant id from `address`.
+    **Address is UI-local**: the UI keeps its own selected target and passes
+    it on every call; the `to` argument is authoritative. `view.address` is
+    only the initial default (the last address used). There is no setter.
   - `subject`: required when `subjects` is non-empty (one of its ids).
 - `{"action":"invite","id":"6","name":"Lee"}` (someone nearby and available)
-  -> `session.group_invite(id: String)`
+  -> `session.group_invite(id: String)`. Failure reasons are only what the
+  player could observe: `declined` (they said no; a `declined` event is in
+  the stream), `busy` (visibly occupied, or the group is full), or
+  `not_present` (not here or out of reach). The NPC's private motive is never
+  returned.
 - `{"action":"answer_join","id":"6","name":"Lee"}`
   -> `session.group_answer_join(id: String, accept: bool)`
 - `{"action":"leave"}` -> `session.group_leave()` (always listed while active)

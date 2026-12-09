@@ -59,10 +59,12 @@ func attach_presence() -> void:
     var sim := lab.sim
     sim.slice_positions_known=true
     sim.social_physical_locations.assign([sim.roster[lab.player()].location])
-    sim.dynamics_observer = func(a: String,b: String,_location: String,_mode: String) -> bool:
+    sim.dynamics_observer = func(a: String,b: String,_location: String,mode: String) -> bool:
         var aa: Array = sim.gathering_state.positions.get(a,[])
         var bb: Array = sim.gathering_state.positions.get(b,[])
-        return aa.size()==3 and bb.size()==3 and CampGathering.distance(aa,bb)<=SeasonSimulation.REACH
+        # G2a-2: "group_sight" (seeing a group without hearing it) is the only
+        # mode with a wider range; every existing mode keeps REACH.
+        return aa.size()==3 and bb.size()==3 and CampGathering.distance(aa,bb)<=(ConversationTuning.SIGHT_METERS if mode=="group_sight" else SeasonSimulation.REACH)
     sim.social_observer = func(owner: String,_actor: String,_location: String,_tick: int,anchor: Array) -> bool:
         var point: Array=sim.gathering_state.positions.get(owner,[])
         return point.size()==3 and CampGathering.distance(point,anchor)<=SeasonSimulation.REACH
@@ -147,6 +149,36 @@ func later(ticks := 64) -> void:
             if not anchor.is_empty():lab.sim.gathering_state.positions[id]=anchor.duplicate()
     attach_presence()
 
+## Phase 5G G2a-2 group conversation (docs/phase5g/G2A2_UI_CONTRACT.md).
+func group_view() -> Dictionary:
+    return ConversationGroup.view(slice) if slice != null else {}
+
+func group_invite(id: String) -> Dictionary:
+    return group_send({"op":"invite","who":id,"target":id})
+
+func group_say(key: String, to := "", subject := "") -> Dictionary:
+    return group_send({"op":"say","key":key,"to":to,"subject":subject})
+
+func group_answer_join(id: String, accept: bool) -> Dictionary:
+    return group_send({"op":"answer_join","who":id,"accept":accept,"target":id})
+
+func group_leave() -> Dictionary:
+    return group_send({"op":"leave"})
+
+func group_send(request: Dictionary) -> Dictionary:
+    if slice == null: return {"ok":false,"reason":"no_conversation"}
+    request["kind"] = "talk.group"
+    if not request.has("target"): request["target"] = _group_target()
+    if str(request.target).is_empty(): return {"ok":false,"reason":"no_conversation"}
+    var result := send(request)
+    # An id that is not a present tribemate is, to the player, not here.
+    return {"ok":bool(result.ok),"reason":"not_present" if str(result.reason)=="invalid_target" else str(result.reason)}
+
+func _group_target() -> String:
+    var others := ConversationGroup.npcs(slice)
+    if not others.is_empty(): return str(others[0])
+    return str(slice.state.live.npc) if slice.active() else ""
+
 func history() -> Array:
     var rows: Array = []
     for exchange: Dictionary in slice.state.archive: rows.append_array(exchange.history)
@@ -167,6 +199,8 @@ func close() -> void:
         slice.sim.social_observer=Callable()
         slice.sim.slice_command=Callable()
         slice.sim.slice_view=Callable()
+        slice.sim.slice_engaged=Callable()
+        slice.sim.slice_group_view=Callable()
         slice.sim=null
     if lab!=null:lab.close()
     slice=null

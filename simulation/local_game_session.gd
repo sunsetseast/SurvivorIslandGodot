@@ -49,7 +49,7 @@ func submit(request: Dictionary) -> Dictionary:
         # A practical-request answer is one conversational beat (consistent with talk.act).
         for i in int(ConversationTuning.CLOCK_MODES.held.charge):
             _simulation.advance(_physical_location)
-    if fresh and (request.get("kind")=="talk.act" or island_slice!=null and request.get("kind")=="talk.choose") and _simulation.ruleset_version >= 9 and _clock_mode == "held":
+    if fresh and (request.get("kind")=="talk.act" or island_slice!=null and request.get("kind") in ["talk.choose","talk.group"]) and _simulation.ruleset_version >= 9 and _clock_mode == "held":
         # Held (OD1): world time moves only by acts. A beat charges a fixed slice;
         # an accepted spend_time span runs to completion at once.
         var ticks: int = int(ConversationTuning.CLOCK_MODES.held.charge)

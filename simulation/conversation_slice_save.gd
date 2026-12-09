@@ -53,6 +53,9 @@ static func decode(raw: String) -> Dictionary:
             if not sim.roster.has(owner) or state.memory[lane][owner] is not Array: return {"ok":false,"reason":"memory_owner"}
             for row: Variant in state.memory[lane][owner]:
                 if row is not Dictionary or row.get("owner")!=owner or row.get("kind") not in ConversationMemory.KINDS or row.get("channel") not in ConversationMemory.CHANNELS or row.get("visibility")!="owner" or row.get("prop") is not Dictionary: return {"ok":false,"reason":"memory_record"}
+    # G2a-2: an optional group (absent in older saves).
+    var group: Variant = state.get("group", {})
+    if group is not Dictionary or (not group.is_empty() and (group.get("members") is not Array or group.get("events") is not Array or group.members.any(func(m: Variant) -> bool: return not sim.roster.has(str(m))))): return {"ok":false,"reason":"group_schema"}
     var consistency := ConversationMemory.validate(state.memory)
     if not consistency.is_empty(): return {"ok":false,"reason":consistency}
     if not state.live.is_empty():
