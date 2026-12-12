@@ -25,7 +25,10 @@ func button_named(node: Node, key: String) -> Button:
         if found!=null:return found
     return null
 func run() -> void:
-    var cast:=OpeningFixture.catalog()
+    root.size=Vector2i(956,440)
+    var cast:=SurvivorContestantCatalog.new()
+    var fixture:=not cast.available
+    if fixture:cast=OpeningFixture.catalog()
     var config:=OpeningFixture.config(cast)
     var packet:=SurvivorOpeningHandoff.build(OpeningFixture.session(config,cast).result(),config,cast)
     var sim:=SeasonSimulation.new("a".repeat(32),"e".repeat(32),42)
@@ -103,6 +106,6 @@ func run() -> void:
     host.close_island_conversations()
     check(not sim.slice_engaged.is_valid() and not sim.slice_group_view.is_valid(),"session teardown releases group callbacks")
     venue.hud.touch.free()
-    DirAccess.remove_absolute(SurvivorContestantCatalog.PRIVATE_PATH)
+    if fixture:DirAccess.remove_absolute(SurvivorContestantCatalog.PRIVATE_PATH)
     print("consolidation_ui_test: %d checks, %d failures"%[checks,failures])
     quit(1 if failures else 0)

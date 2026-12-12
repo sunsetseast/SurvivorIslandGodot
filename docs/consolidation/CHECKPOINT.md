@@ -67,3 +67,9 @@ scroll viewport, preserving touch sizes and making overflow content reachable.
 Logical UI checks: 20/20. Export acceptance tools target only candidate storage;
 review continuation hashes include the active group instead of hashing empty
 1:1 state. These Web changes still require actual exported verification.
+
+### Final verification preparation
+Private build staging now includes the island-group and production-sheet checks.
+The sheet fixture preserves any staged private catalog and generates synthetic
+catalog data only when none exists. Both shell build scripts pass syntax checks;
+updated Web drivers pass Python compilation. UI logical checks remain 20/20.
