@@ -189,8 +189,20 @@ func _group_target() -> String:
 
 func history() -> Array:
     var rows: Array = []
-    for exchange: Dictionary in slice.state.archive: rows.append_array(exchange.history)
-    if slice.active(): rows.append_array(slice.state.live.history)
+    var segments: Array=[]
+    for exchange: Dictionary in slice.state.archive:segments.append({"id":int(exchange.id),"rows":exchange.history})
+    if slice.active():segments.append({"id":int(slice.state.live.id),"rows":slice.state.live.history})
+    var groups: Array=slice.state.get("group_archive",[]).duplicate()
+    if ConversationGroup.active(slice):groups.append(slice.state.group)
+    for g: Dictionary in groups:
+        var events: Array=[]
+        for e: Dictionary in g.events:
+            if str(e.text).is_empty():continue
+            var day:=int(LivingCampRules.calendar(maxi(0,simulation().calendar_seconds-(simulation().tick-int(e.tick))*LivingCampRules.STEP_SECONDS)).day)
+            events.append({"speaker":str(e.speaker),"name":str(e.name),"text":str(e.text),"npc":str(e.speaker)!=slice.player(),"day":day,"group":int(g.id)})
+        segments.append({"id":int(g.id),"rows":events})
+    segments.sort_custom(func(a: Dictionary,b: Dictionary)->bool:return a.id<b.id)
+    for segment: Dictionary in segments:rows.append_array(segment.rows)
     return rows
 
 static func fixture_catalog(entries: Array) -> SurvivorContestantCatalog:

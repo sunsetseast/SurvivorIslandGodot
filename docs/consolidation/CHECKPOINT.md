@@ -79,3 +79,9 @@ A hearing-only bystander previously received a visual group-membership memory
 listing all members. Visual group receipts now require at least two actually
 visible people and include only those visible people; statement hearing stays
 speaker-specific. Expanded synthetic group suite: 220/220.
+
+### Existing History integration
+The reused History adapter omitted all group events. It now projects actual
+current/archived group lines alongside 1:1 segments in exchange-ID order, with
+dates derived from the recorded ticks. It adds no memory store or journal.
+Production-sheet checks expanded to 22/22, including History after group exit.

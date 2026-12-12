@@ -94,6 +94,7 @@ func run() -> void:
     host.observe_talk(peer,1,true)
     before=sim.tick
     check(host.submit(request).ok and sim.tick==before+20,"group beat charges exactly one Held slice")
+    check(session.history().any(func(row: Dictionary)->bool:return row.has("group")),"ordinary History includes actual group events")
     var once:=host.island_slice.to_dict()
     host.observe_talk(peer,1,true)
     check(host.submit(request).ok and host.island_slice.to_dict()==once and sim.tick==before+20,"group beat replay has no duplicate effects/time")
@@ -101,6 +102,7 @@ func run() -> void:
     await process_frame
     check(not ConversationGroup.active(host.island_slice) and not host.in_conversation(),"ordinary End leaves group and releases clock")
     check(not panel.group.visible,"group sheet clears after leaving")
+    check(session.history().any(func(row: Dictionary)->bool:return row.has("group")),"group history remains accessible after leaving")
     panel.queue_free()
     await process_frame
     host.close_island_conversations()
