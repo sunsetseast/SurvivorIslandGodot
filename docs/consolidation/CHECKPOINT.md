@@ -85,3 +85,14 @@ The reused History adapter omitted all group events. It now projects actual
 current/archived group lines alongside 1:1 segments in exchange-ID order, with
 dates derived from the recorded ticks. It adds no memory store or journal.
 Production-sheet checks expanded to 22/22, including History after group exit.
+
+### Source regression and error guard
+The complete `ci/test-simulation.sh` runtime inventory at source checkpoint
+`d75c80e` completed with zero reported assertion failures (including pinned normal
+v8/v9 behavior, M1 hashes, 888 flow checks, initiative 184/report 26 and observation
+14). Its sandboxed editor import emitted socket errors; a separate import of the
+current focused source stage outside the sandbox succeeded without errors.
+The inherited appended 5B.4 test ran after an inverted grep, masking the earlier
+log guard's status. The candidate now uses an explicit final error check over
+ALL logs, after every test. No thresholds/assertions were relaxed. The original
+sandbox run is retained as evidence and is not represented as clean certification.

@@ -70,7 +70,6 @@ timeout 120 "$godot" --headless --path "$stage" --script res://conversation_m4_r
 # Phase 5E M3: NPC initiative. Both scripts carry a watchdog; timeout is a backstop.
 timeout 900 "$godot" --headless --path "$stage" --script res://exchange_initiative_test.gd 2>&1 | tee "$stage/exchange-initiative.log"
 timeout 1800 "$godot" --headless --path "$stage" --script res://exchange_initiative_report_test.gd 2>&1 | tee "$stage/exchange-initiative-report.log"
-! grep -Eq 'ERROR:|SCRIPT ERROR:' "$stage/"*.log
 
 "$godot" --headless --path "$stage" --script res://physical_object_observations_test.gd 2>&1 | tee "$stage/physical-observations.log"
-if grep -Eq "ERROR:|SCRIPT ERROR:" "$stage/physical-observations.log"; then exit 1; fi
+if grep -Eq "ERROR:|SCRIPT ERROR:" "$stage/"*.log; then exit 1; fi
