@@ -277,6 +277,7 @@ static func _invitable(slice: ConversationSlice) -> Array:
 ## Engine command `talk.group` (receipt-guarded by the slice). ops: invite,
 ## say, answer_join, leave.
 static func command(slice: ConversationSlice, request: Dictionary) -> Dictionary:
+    if active(slice) and slice.island_mode: sync_presence(slice)
     var op := str(request.get("op", ""))
     if active(slice):
         slice.state.group.update = int(slice.state.group.get("update", 0)) + 1
@@ -314,6 +315,9 @@ static func invite(slice: ConversationSlice, id: String) -> Dictionary:
 
 static func answer_join(slice: ConversationSlice, id: String, accept: bool) -> Dictionary:
     if not active(slice) or not id in slice.state.group.requests: return {"ok":false, "reason":"no_request"}
+    if accept and not SocialInitiative.sees(slice.sim,slice.player(),id,true):
+        slice.state.group.requests.erase(id)
+        return {"ok":false,"reason":"not_present"}
     slice.state.group.requests.erase(id)
     if not accept or npcs(slice).size() >= MAX_NPCS or not SocialInitiative.available(slice.sim, id):
         _event(slice, "declined", id, "", _pick(slice, "declined", id, {}, id))
@@ -372,7 +376,7 @@ static func sync_presence(slice: ConversationSlice) -> bool:
     var g: Dictionary = slice.state.group
     var me := slice.player()
     var before := int(g.seq)
-    var present: Array = npcs(slice).filter(func(id: String) -> bool: return slice.sim._direct_presence(me, id))
+    var present: Array = npcs(slice).filter(func(id: String) -> bool: return not slice.sim.unavailable.has(me) and not slice.sim.unavailable.has(id) and slice.sim._direct_presence(me, id))
     if present.is_empty():
         _event(slice, "leave", me, "", "")
         _close(slice, "walked_away")

@@ -143,7 +143,7 @@ func ruleset_version() -> int:
     return _simulation.ruleset_version
 
 func in_conversation() -> bool:
-    return _simulation.ruleset_version >= 9 and _simulation._live.has(_simulation.contestant_for(_principal))
+    return _simulation.ruleset_version >= 9 and (_simulation._live.has(_simulation.contestant_for(_principal)) or island_slice!=null and ConversationGroup.active(island_slice))
 
 ## UI_CONTRACT §2.1: the only conversation read surface (knowledge excluded, OD10).
 func conversation_view() -> Dictionary:
@@ -316,6 +316,8 @@ func close_island_conversations() -> void:
     _simulation.slice_command=Callable()
     _simulation.slice_view=Callable()
     _simulation.slice_objectives=Callable()
+    _simulation.slice_engaged=Callable()
+    _simulation.slice_group_view=Callable()
     _simulation.slice_npc_exchange=Callable()
     _simulation.slice_npc_record=Callable()
     island_slice.sim=null

@@ -453,7 +453,7 @@ func _physics_process(delta: float) -> void:
             local_host.sync_island_conversation(true)
             _sync_group_avatars()
         # v9: the engine may close the exchange on its own (separation, wrap-up).
-        if is_instance_valid(partner) and conversation_v9() and not local_host.in_conversation():
+        if is_instance_valid(partner) and conversation_v9() and (not local_host.in_conversation() or not _group_members().is_empty()):
             _apply_talk_result({"ok":true, "event":{"type":"conversation_closed", "with":partner.contestant}})
     # v9 never steers a walking player toward the partner (OD8: no movement lock).
     if is_instance_valid(partner) and (remote == null or remote.active) and (not conversation_v9() or player.get_real_velocity().length() < .1):

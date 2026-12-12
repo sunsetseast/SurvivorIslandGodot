@@ -69,6 +69,15 @@ func _choose(key: String,subject := "") -> void:
         return
     super._choose(key,subject)
 
+func _invite_group(id: String) -> void:
+    var result: Dictionary=session.group_invite(id)
+    status.text="They'd rather not join right now." if result.get("reason","")=="declined" else "They aren't available to join right now." if not result.ok else ""
+    if result.ok or result.get("reason","")=="declined":
+        page={"kind":"home"}
+        navigation.clear()
+        finished=false
+    refresh()
+
 func _cycle_clock() -> void:
     var modes: Array=camp.local_host.clock_modes()
     var mode: String=modes[(modes.find(camp.local_host.clock_mode())+1)%modes.size()]
@@ -93,6 +102,19 @@ func refresh() -> void:
         return
     super.refresh()
     scene_picker.hide();person_picker.hide()
+    if active and page.kind=="home" and not session.group_invitations().is_empty():
+        button(options,"Ask someone to join",func() -> void:_navigate({"kind":"group_invites","offset":0}),"group_invites")
+    elif active and page.kind=="group_invites":
+        _clear()
+        topic.text="Ask someone nearby to join"
+        var invites: Array=session.group_invitations()
+        var offset:=mini(int(page.get("offset",0)),maxi(0,invites.size()-1))
+        for invite: Dictionary in invites.slice(offset,offset+4):
+            button(options,"Ask "+str(invite.name)+" to join",_invite_group.bind(str(invite.id)),"group_invite:"+str(invite.id))
+        if offset+4<invites.size():button(options,"More people",func() -> void:page.offset=offset+4;refresh(),"group_invites_more")
+        if invites.is_empty():status.text="Nobody nearby is available to join right now."
+        more_button.hide()
+        back_button.show()
     if finished:
         _clear()
         topic.text="Conversation ended. You can review History or return to camp."
@@ -174,7 +196,7 @@ func _process(delta: float) -> void:
     if _poll<.2:return
     _poll=0
     var card: Dictionary={} if session.slice.active() else camp.local_host.conversation_view().get("invitation",{})
-    var signature:=JSON.stringify([camp.local_host.paused,session.slice.state.archive.size(),session.slice.state.live.get("id",0),session.slice.state.live.get("beats",0),card,session.slice.private_enough() if session.slice.active() else false,group.signature()])
+    var signature:=JSON.stringify([camp.local_host.paused,session.slice.state.archive.size(),session.slice.state.live.get("id",0),session.slice.state.live.get("beats",0),card,session.group_invitations() if session.slice.active() else [],session.slice.private_enough() if session.slice.active() else false,group.signature()])
     if signature!=_signature:
         _signature=signature
         refresh()

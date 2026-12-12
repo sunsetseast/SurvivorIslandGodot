@@ -44,3 +44,17 @@ UI-specific files taken from bc691a4; later engine files remain at aef1563 plus
 - Island group test now advances real simulation ticks instead of changing the
   tick counter directly, which created an invalid save fixture.
 - Private archive still absent; no private build/export/performance claim.
+
+## C3 playable integration checkpoint
+- Ordinary 1:1 sheet now lists eligible first-group invitations, using the
+  engine's existing projection and command path; subsequent expansion uses the
+  preserved Artisan panel. No new gameplay or independent NPC-only groups.
+- Groups participate in Relaxed/Held clock policy; fresh beats charge once,
+  replay charges zero. Camp partner handoff retains group holds.
+- Delayed join answers revalidate presence; physical group commands reconcile
+  departures before hearing/reactions. Session close clears new group callbacks.
+- Production-sheet synthetic test: 18 checks pass (logical landscape, ordinary
+  control entry, formation, expansion, clock, replay, stale join and End/cleanup).
+  Existing conversation UI test passes; updated island-group 64 checks pass.
+- Actual exported touch/occlusion/navigation and private-resource certification
+  remain C4 work, blocked by the missing approved private archive.

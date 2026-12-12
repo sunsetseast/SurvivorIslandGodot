@@ -153,6 +153,11 @@ func later(ticks := 64) -> void:
 func group_view() -> Dictionary:
     return ConversationGroup.view(slice) if slice != null else {}
 
+## Available first-group invitations use the same authoritative eligibility
+## as later expansion. This is a projection, never a UI-created membership.
+func group_invitations() -> Array:
+    return ConversationGroup.actions(slice).filter(func(a: Dictionary) -> bool: return a.action=="invite") if slice!=null else []
+
 func group_invite(id: String) -> Dictionary:
     return group_send({"op":"invite","who":id,"target":id})
 
