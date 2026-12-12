@@ -415,12 +415,12 @@ func transcript_bbcode() -> String:
             var head := "You" if mine else str(event.get("name", name_of(speaker)))
             var tail := ""
             if mine and to.is_empty():
-                tail = " → Everyone"
+                tail = " › Everyone"
             elif not to.is_empty():
-                tail = " → " + ("you" if to == me else name_of(to))
+                tail = " › " + ("you" if to == me else name_of(to))
                 if mine:
                     tail += " · heard by all"
-            var line := "[b][color=#%s]● %s[/color][color=#%s]%s[/color][/b]" % [color.to_html(false), _plain(head), dim, _plain(tail)]
+            var line := "[b][color=#%s]• %s[/color][color=#%s]%s[/color][/b]" % [color.to_html(false), _plain(head), dim, _plain(tail)]
             parts.append("[right]%s[/right]" % line if mine else line)
             last = key
         var body := _plain(text)

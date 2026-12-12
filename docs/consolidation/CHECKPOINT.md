@@ -108,3 +108,11 @@ C0/C4 remain blocked by the exact missing private archive recorded above. Do not
 repeat the audit or standalone suites. Restore and verify that archive outside
 Git, then perform the single final private build, matched camp measurements and
 exported browser/group/durable-save verification. Stop before push/publication.
+
+## Targeted C4 closeout (12 December 2026)
+Verified source 53b138d and its bundles/packages/evidence remain frozen. Follow-up
+branch candidate/performance-closeout changes only unsupported transcript glyphs
+and focused regression coverage. Existing approved Noto Sans covers chevrons and
+bullets; it does not cover the original right arrow/solid circle. No font assets,
+layout, strategic algorithms or save contracts change. Bounded rendered-camp
+comparison and final outcome: /workspace/performance-closeout/CLOSEOUT.md.

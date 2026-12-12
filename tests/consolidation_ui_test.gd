@@ -95,6 +95,12 @@ func run() -> void:
     before=sim.tick
     check(host.submit(request).ok and sim.tick==before+20,"group beat charges exactly one Held slice")
     check(session.history().any(func(row: Dictionary)->bool:return row.has("group")),"ordinary History includes actual group events")
+    panel.refresh()
+    panel.group.reveal_all()
+    var rendered:=panel.group.transcript_bbcode()
+    var font:=panel.group.transcript.get_theme_font("bold_font")
+    check(rendered.contains("Everyone") and not rendered.contains("→") and not rendered.contains("●"),"production group transcript uses supported address/separator glyphs")
+    check(font.has_char("›".unicode_at(0)) and font.has_char("•".unicode_at(0)) and font.has_char("·".unicode_at(0)),"production transcript font covers all separator glyphs")
     var once:=host.island_slice.to_dict()
     host.observe_talk(peer,1,true)
     check(host.submit(request).ok and host.island_slice.to_dict()==once and sim.tick==before+20,"group beat replay has no duplicate effects/time")
