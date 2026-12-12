@@ -101,12 +101,19 @@ static func anchor_hash(sim: SeasonSimulation) -> int:
     return int(sim.get_meta("strategy_anchor_hash"))
 
 static func freeze(sim: SeasonSimulation) -> Dictionary:
-    var ids: Array = sim.roster.keys()
+    var result:=roster_anchor(sim.roster)
+    sim.set_meta("strategy_anchor",result)
+    sim.set_meta("strategy_anchor_hash",hash(JSON.stringify(result)))
+    return result
+
+## Same calibration for codec validation without restoring a second simulation.
+static func roster_anchor(roster: Dictionary) -> Dictionary:
+    var ids: Array = roster.keys()
     ids.sort()
     var result := {}
     for attr: String in CHANNELS.values():
         var values: Array = []
-        for id: String in ids: values.append(_value(sim.roster[id].get("attributes", {}), attr))
+        for id: String in ids: values.append(_value(roster[id].get("attributes", {}), attr))
         values.sort()
         var n := values.size()
         var med10 := 50
@@ -114,8 +121,6 @@ static func freeze(sim: SeasonSimulation) -> Dictionary:
         var dev := 0
         for v: int in values: dev += absi(v * 10 - med10)
         result[attr] = {"median10":med10, "spread10":maxi(10, dev / maxi(1, n))}
-    sim.set_meta("strategy_anchor", result)
-    sim.set_meta("strategy_anchor_hash", hash(JSON.stringify(result)))
     return result
 
 ## Attribute-only channels for an attribute dictionary against an anchor.

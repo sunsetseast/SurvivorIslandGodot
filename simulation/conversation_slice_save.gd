@@ -12,11 +12,11 @@ const MAX_BYTES := 16*1024*1024
 ## and refuses a save stamped by a newer strategy build (downgrade protection).
 ## The engine snapshot (SaveCodec, v8/v9) is unchanged.
 const ENVELOPE_VERSION := 2
-const STRATEGY_BUILD := 1
+const STRATEGY_BUILD := ConversationCompatibility.BUILD
 
 static func encode(session: ConversationSliceSession) -> String:
     var sim := session.lab.sim
-    var payload := {"version":ENVELOPE_VERSION,"strategy":{"build":STRATEGY_BUILD,"anchor":StrategyProfile.anchor_hash(sim)},"ruleset":10,"engine":SaveCodec.encode(sim.snapshot(),maxi(1,sim.revision),maxi(1,sim.tick)),"slice":session.slice.to_dict(),
+    var payload := {"version":ENVELOPE_VERSION,"strategy":ConversationCompatibility.stamp(sim),"ruleset":10,"engine":SaveCodec.encode(sim.snapshot(),maxi(1,sim.revision),maxi(1,sim.tick)),"slice":session.slice.to_dict(),
         "live":sim._live.duplicate(true),"origins":sim._talk_origin.duplicate(true),"sequence":session.sequence,"selected":session.selected,"demo":session.demo,
         "catalog":session.catalog.all(),"definition":session.lab.scenario.duplicate(true),"roles":session.lab.roles.duplicate(true)}
     var text := JSON.stringify(payload,"",true)
@@ -44,7 +44,9 @@ static func decode(raw: String) -> Dictionary:
     if envelope.get("status")!="valid": return {"ok":false,"reason":"engine_validation"}
     var sim := SeasonSimulation.restore(envelope.state,false,9,catalog)
     StrategyProfile.freeze(sim)
-    if value.version == ENVELOPE_VERSION and (not stamp.has("anchor") or (stamp.anchor is not int and stamp.anchor is not float) or int(stamp.anchor) != StrategyProfile.anchor_hash(sim)): return {"ok":false,"reason":"strategy_anchor"}
+    if value.version == ENVELOPE_VERSION:
+        var fence:=ConversationCompatibility.validate_stamp(stamp,sim)
+        if not fence.is_empty(): return {"ok":false,"reason":fence}
     var state: Dictionary = data.slice
     if state.get("ruleset")!=10 or state.get("format")!=1 or state.get("memory") is not Dictionary or state.get("archive") is not Array or state.get("live") is not Dictionary or state.get("receipts") is not Dictionary: return {"ok":false,"reason":"slice_schema"}
     for lane: String in ["ledger","ring"]:
@@ -53,9 +55,8 @@ static func decode(raw: String) -> Dictionary:
             if not sim.roster.has(owner) or state.memory[lane][owner] is not Array: return {"ok":false,"reason":"memory_owner"}
             for row: Variant in state.memory[lane][owner]:
                 if row is not Dictionary or row.get("owner")!=owner or row.get("kind") not in ConversationMemory.KINDS or row.get("channel") not in ConversationMemory.CHANNELS or row.get("visibility")!="owner" or row.get("prop") is not Dictionary: return {"ok":false,"reason":"memory_record"}
-    # G2a-2: an optional group (absent in older saves).
-    var group: Variant = state.get("group", {})
-    if group is not Dictionary or (not group.is_empty() and (group.get("members") is not Array or group.get("events") is not Array or group.members.any(func(m: Variant) -> bool: return not sim.roster.has(str(m))))): return {"ok":false,"reason":"group_schema"}
+    var group_problem:=ConversationCompatibility.validate_groups(state,sim.snapshot())
+    if not group_problem.is_empty(): return {"ok":false,"reason":group_problem}
     var consistency := ConversationMemory.validate(state.memory)
     if not consistency.is_empty(): return {"ok":false,"reason":consistency}
     if not state.live.is_empty():

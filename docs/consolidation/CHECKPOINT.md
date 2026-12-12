@@ -29,3 +29,18 @@ Complete G2a diff applied from shared M5 foundation; only CI staging-list confli
 required manual reconciliation. Session/camp changes combined cleanly. Six Artisan
 UI-specific files taken from bc691a4; later engine files remain at aef1563 plus
 5B.4's physical observation/session changes. No workflows/assets changed.
+
+## C2 persistence checkpoint
+- Candidate root `user://conversation-consolidation-v10`; app namespace also
+  isolated. Old island files are never scanned or silently loaded.
+- Shared strategic compatibility build 2; island envelope version 2. Lab and
+  island codecs validate group membership, event order/references, joins,
+  requests, offers, pacing/topic state and bounded archives. Older Lab reads are
+  retained; old island archives require explicit backup import into empty slots.
+- Import re-encodes to fenced candidate format and preserves physical observations;
+  older M5 starts with empty observation knowledge. Backup census includes groups.
+- Focused synthetic Godot 4.7.2 checks pass: island group/persistence 64, group
+  engine 218, observations 14, existing island/save/recovery 70.
+- Island group test now advances real simulation ticks instead of changing the
+  tick counter directly, which created an invalid save fixture.
+- Private archive still absent; no private build/export/performance claim.

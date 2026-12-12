@@ -42,6 +42,19 @@ static func census(raw: String) -> Dictionary:
         var total:=0
         for owner: String in parser.data.physical_observations.get("owners",{}):total+=parser.data.physical_observations.owners[owner].size()
         counts["physical_locations"]=total
+    var state: Dictionary=parser.data.slice
+    if state.has("group"):
+        if state.group is not Dictionary or state.group.get("members",[]) is not Array or state.group.get("events",[]) is not Array:return {}
+        counts["group_members"]=state.group.get("members",[]).size()
+        counts["group_events"]=state.group.get("events",[]).size()
+    if state.has("group_archive"):
+        if state.group_archive is not Array:return {}
+        for row: Variant in state.group_archive:
+            if row is not Dictionary or row.get("events") is not Array:return {}
+        counts["group_archives"]=state.group_archive.size()
+        var total_events:=0
+        for row: Dictionary in state.group_archive:total_events+=row.events.size()
+        counts["group_archive_events"]=total_events
     return counts
 
 static func manifest(root := ROOT) -> Dictionary:

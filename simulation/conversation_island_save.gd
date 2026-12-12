@@ -3,7 +3,8 @@ extends LocalSaveProvider
 ## Separate M5 season envelopes; the proven M3 generation store owns files.
 ## Private catalog remains staged, never copied into a save or public build.
 const SETTING := "survivor_phase5e/island_v10"
-const ROOT := "user://conversation-island-v10"
+const ROOT := "user://conversation-consolidation-v10"
+const ENVELOPE_VERSION := 2
 var catalog: SurvivorContestantCatalog
 var live_session: LocalGameSession
 
@@ -18,12 +19,12 @@ func root_for(slot: int) -> String:
     return ROOT+"/"+store.storage_prefix.sha256_text().left(24)+"/slot-"+str(slot)
 
 static func encode(sim: SeasonSimulation, slice: ConversationSlice, poses: Dictionary = {}, observations: Dictionary = {}) -> String:
-    var payload := {"format":"survivor-island-v10","version":1,"ruleset":10,"engine":SaveCodec.encode(sim.snapshot(),maxi(1,sim.revision),maxi(1,int(Time.get_unix_time_from_system()))),"slice":slice.to_dict(),"command_receipts":sim._receipts.duplicate(true),"live":sim._live.duplicate(true),"origins":sim._talk_origin.duplicate(true),"anchors":sim._talk_anchor.duplicate(true),"poses":poses.duplicate(true)}
+    var payload := {"format":"survivor-island-v10","version":ENVELOPE_VERSION,"strategy":ConversationCompatibility.stamp(sim),"ruleset":10,"engine":SaveCodec.encode(sim.snapshot(),maxi(1,sim.revision),maxi(1,int(Time.get_unix_time_from_system()))),"slice":slice.to_dict(),"command_receipts":sim._receipts.duplicate(true),"live":sim._live.duplicate(true),"origins":sim._talk_origin.duplicate(true),"anchors":sim._talk_anchor.duplicate(true),"poses":poses.duplicate(true)}
     if not observations.is_empty(): payload["physical_observations"]=observations.duplicate(true)
     var text := JSON.stringify(payload,"",true)
     return JSON.stringify({"payload":text,"sha256":text.sha256_text()})
 
-func decode(raw: String) -> Dictionary:
+func decode(raw: String, allow_legacy := false) -> Dictionary:
     if raw.length()>ConversationSliceSave.MAX_BYTES:return {"ok":false,"reason":"supported_size_exceeded"}
     var parser:=JSON.new()
     if parser.parse(raw)!=OK or parser.data is not Dictionary:return {"ok":false,"reason":"json"}
@@ -31,10 +32,14 @@ func decode(raw: String) -> Dictionary:
     if outer.get("payload") is not String or outer.payload.sha256_text()!=outer.get("sha256"):return {"ok":false,"reason":"checksum"}
     if parser.parse(outer.payload)!=OK or parser.data is not Dictionary:return {"ok":false,"reason":"payload"}
     var data: Dictionary=ConversationLab.canonical(parser.data)
-    if data.get("format")!="survivor-island-v10" or data.get("ruleset")!=10 or data.get("version")!=1:return {"ok":false,"reason":"wrong_format"}
+    if data.get("format")!="survivor-island-v10" or data.get("ruleset")!=10 or data.get("version") not in [1,ENVELOPE_VERSION]:return {"ok":false,"reason":"wrong_format"}
+    if data.version==1 and not allow_legacy:return {"ok":false,"reason":"legacy_import_required"}
     var engine:=SaveCodec.decode(str(data.get("engine","")),catalog)
     if engine.get("status")!="valid" or int(engine.state.ruleset_version)!=9:return {"ok":false,"reason":"engine"}
     if data.has("physical_observations") and not PhysicalObjectObservations.valid(data.physical_observations,engine.state):return {"ok":false,"reason":"physical_observations"}
+    if data.version==ENVELOPE_VERSION:
+        var fence:=ConversationCompatibility.validate_anchor(data.get("strategy"),hash(JSON.stringify(StrategyProfile.roster_anchor(engine.state.roster))))
+        if not fence.is_empty():return {"ok":false,"reason":fence}
     var state: Variant=data.get("slice")
     if state is not Dictionary or state.get("ruleset")!=10 or state.get("format")!=1 or state.get("memory") is not Dictionary or state.get("archive") is not Array or state.get("live") is not Dictionary or state.get("receipts") is not Dictionary:return {"ok":false,"reason":"conversation"}
     for lane: String in ["ledger","ring"]:
@@ -43,6 +48,8 @@ func decode(raw: String) -> Dictionary:
             if not engine.state.roster.has(owner) or state.memory[lane][owner] is not Array:return {"ok":false,"reason":"memory_owner"}
             for row: Variant in state.memory[lane][owner]:
                 if row is not Dictionary or row.get("owner")!=owner or row.get("kind") not in ConversationMemory.KINDS or row.get("channel") not in ConversationMemory.CHANNELS or row.get("visibility")!="owner" or row.get("prop") is not Dictionary:return {"ok":false,"reason":"memory_record"}
+    var group_problem:=ConversationCompatibility.validate_groups(state,engine.state)
+    if not group_problem.is_empty():return {"ok":false,"reason":group_problem}
     var problem:=ConversationMemory.validate(state.memory)
     if not problem.is_empty():return {"ok":false,"reason":problem}
     if data.get("command_receipts",{}) is not Dictionary:return {"ok":false,"reason":"receipts"}
@@ -57,8 +64,8 @@ func decode(raw: String) -> Dictionary:
         if state.live.get("player")!=me or not engine.state.roster.has(npc) or engine.state.roster[npc].controller!="ai" or state.live.get("history") is not Array or state.live.get("expectations") is not Array or data.live.get(me,{}).get("partner")!=npc:return {"ok":false,"reason":"live"}
     return {"ok":true,"data":data,"engine":engine}
 
-func restore(raw: String) -> Dictionary:
-    var decoded:=decode(raw)
+func restore(raw: String, allow_legacy := false) -> Dictionary:
+    var decoded:=decode(raw,allow_legacy)
     if not decoded.ok:return decoded
     var data: Dictionary=decoded.data
     var sim:=SeasonSimulation.restore(decoded.engine.state,false,9,catalog)
@@ -129,7 +136,7 @@ func import_archive(text: String, slot: int, principal: String) -> Dictionary:
     var value: Dictionary=parser.data
     if value.get("format")!=ConversationSeasonStore.EXPORT_FORMAT or value.get("archive") is not String or value.archive.sha256_text()!=value.get("sha256"):return {"ok":false,"reason":"corrupt_export"}
     if ConversationSeasonStore.census(value.archive)!=ConversationLab.canonical(value.get("counts",{})):return {"ok":false,"reason":"incomplete_export"}
-    var loaded:=restore(value.archive)
+    var loaded:=restore(value.archive,true)
     if not loaded.ok:return loaded
     var host: LocalGameSession=loaded.session
     var controlled:=host._simulation.contestant_for(host._simulation.player_id)

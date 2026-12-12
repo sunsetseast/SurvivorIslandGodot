@@ -127,7 +127,7 @@ func _make_save_provider(store: LocalDataStore) -> LocalSaveProvider:
     return ConversationIslandSave.new(store,contestant_catalog) if _island_v10 else LocalSaveProvider.new(store)
 
 func _pathway_store(store: LocalDataStore) -> LocalDataStore:
-    if _island_v10:return LocalDataStore.new(store.storage_prefix+"-island-v10")
+    if _island_v10:return LocalDataStore.new(store.storage_prefix+"-consolidation-v10")
     return LocalDataStore.new(SeasonSimulation.test_pathway_prefix(store.storage_prefix, true)) if _v9_test_pathway else store
 
 func _exit_tree() -> void:
