@@ -26,7 +26,7 @@ func run() -> void:
     for npc: TonsaiNpc in camp.inhabitants:
         if npc==peer or not SocialInitiative.available(sim,npc.contestant):continue
         var p:=ConversationObjectives.profile(sim,npc.contestant)
-        if int(p.guard)<6 or int(p.candor)>=0:source=npc;break
+        if int(p.guard)<6 or int(p.candor)>=ConversationObjectives.CANDID_OPEN:source=npc;break
     check(source!=null,"actual cast has an available willing reporter for controlled coverage")
     if source==null:quit(1);return
     var recipient: TonsaiNpc

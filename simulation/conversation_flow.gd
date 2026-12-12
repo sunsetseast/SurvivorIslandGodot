@@ -84,7 +84,7 @@ static func npc_turn(slice: ConversationSlice, move: String, subject: String, op
             # One reaction beat, from the NPC's own state (same in every branch).
             var view := slice.npc_view_of(subject)
             # Oracle M4 #1: an NPC that would not disclose does not echo agreement.
-            if view == "trusts" and npc_stance(slice.sim, str(live.npc), subject) != "sincere": view = "noncommittal"
+            if view == "trusts" and npc_stance(slice.sim, str(live.npc), subject, "", slice.state.memory) != "sincere": view = "noncommittal"
             slice.say({"trusts":"ask_reason_agree", "seen":"ask_reason", "unknown":"ask_reason_unknown", "noncommittal":"ask_reason_noncommittal"}[view], {"subject":slice.name_of(subject)}, "ask_reason")
             slice.expect("trust_reason", subject)
             mark(live, "ask_reason")
@@ -241,7 +241,7 @@ static func _run_agenda_move(slice: ConversationSlice) -> void:
             var close: bool = int(e[0]) >= 600 and int(e[1]) >= 600 and int(e[3]) >= ConversationTuning.ACQUAINTED_FAMILIARITY
             var family := "reciprocate_early" if live.used.has("refused") else "reciprocate" if not other.is_empty() else "reciprocate_you" if close else "reciprocate_early"
             # M4 disclosure stance from the NPC's own profile and knowledge.
-            var stance := npc_stance(slice.sim, str(live.npc), other) if family == "reciprocate" else "sincere"
+            var stance := npc_stance(slice.sim, str(live.npc), other, "", slice.state.memory) if family == "reciprocate" else "sincere"
             # Withholding is non-committal and leaves no told claim; a false claim
             # names a plausible, low-cost cover (Oracle M4 #1, #5).
             if stance == "withheld": family = "reciprocate_withheld"
@@ -375,22 +375,9 @@ static func _cite_evidence(slice: ConversationSlice) -> bool:
 ## Disclosure stance (contract §4): candid owners say what they believe;
 ## guarded owners withhold; a deceptive, guarded owner protecting its game may
 ## misrepresent. Deterministic from attributes + style, never random.
-static func npc_stance(sim: SeasonSimulation, npc: String, other: String, listener := "") -> String:
-    if other.is_empty(): return "withheld"
-    var p := ConversationObjectives.profile(sim, npc)
-    var deception := int(sim.roster[npc].attributes.get("deception", 5))
-    if int(p.candor) >= 0: return "sincere"
-    # Concealment is cheaper than lying. False covers require a real protected
-    # relationship and a risky, guarded competitor. Concealment is the default
-    # unless protecting that relationship outweighs the cost of a false cover.
-    var trust:=int(sim.social_state.owners[npc].edges[other].scores[1]) if sim.social_state.owners[npc].edges.has(other) else 500
-    var recipient:=listener if not listener.is_empty() else sim.contestant_for(sim.player_id)
-    var listener_trust:=int(sim.social_state.owners[npc].edges[recipient].scores[1]) if sim.social_state.owners[npc].edges.has(recipient) else 500
-    var honesty:=int(sim.roster[npc].attributes.get("honesty",5))
-    var incentive:=trust>=600 and int(p.risk)>=0
-    var protection_value:=maxi(0,trust-listener_trust)+int(p.guard)*15+int(p.risk)*12+deception*10-honesty*15
-    # Early uncertainty makes a lie costly, but strong tactical reasons can
-    # outweigh it on Day 1. No day, identity, archetype or seed unlocks lying.
-    var cover_cost:=350+maxi(0,4-sim.day())*35
-    if deception>=7 and int(p.guard)>=4 and incentive and protection_value>cover_cost:return "false"
-    return "withheld" if int(p.guard) >= 2 else "sincere"
+static func npc_stance(sim: SeasonSimulation, npc: String, other: String, listener := "", memory: Dictionary = {}) -> String:
+    # Phase 5G G1: speaker-belief-only stance with separate willingness and
+    # ability channels (StrategyDecision.stance); the former candor/guard rule
+    # is retired here.
+    var recipient := listener if not listener.is_empty() else sim.contestant_for(sim.player_id)
+    return str(StrategyDecision.stance(sim, npc, other, recipient, memory).stance)

@@ -32,6 +32,18 @@ func answer_invitation(answer: String) -> Dictionary:
     if card.is_empty():return {"ok":false,"reason":"no_invitation"}
     return camp.answer_invitation(card.token,{"decline":"brush_off","defer":"later"}.get(answer,answer))
 
+## G2a-2: group commands go through the host (engine command talk.group).
+func group_send(request: Dictionary) -> Dictionary:
+    request["kind"]="talk.group"
+    if not request.has("target"):request["target"]=_group_target()
+    if str(request.target).is_empty():return {"ok":false,"reason":"no_conversation"}
+    request["id"]=GameStateData.new_id()
+    request["actor"]=slice.player()
+    host.observe_talk(str(request.target),1.0,true)
+    var result: Dictionary=host.submit(request)
+    var reason:=str(result.get("reason",""))
+    return {"ok":bool(result.get("ok",false)),"reason":"not_present" if reason=="invalid_target" else reason}
+
 func approach(_role: String) -> void:
     pass
 

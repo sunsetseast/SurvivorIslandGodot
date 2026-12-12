@@ -14,6 +14,9 @@ var _signature := ""
 var css_safe := Rect2()
 var _safe_insets := Vector4(10,10,10,10)
 var _safe_size := Vector2.ZERO
+## G2a: the group view renders in place of the 1:1 body inside the same sheet.
+var group := ConversationGroupPanel.new()
+var header_row: HBoxContainer
 
 func _ready() -> void:
     session=ConversationIslandSession.new(camp.local_host,camp)
@@ -24,6 +27,7 @@ func _ready() -> void:
     column.get_child(0).get_child(0).hide()
     column.get_child(column.get_child_count()-1).hide()
     var header: HBoxContainer=column.get_child(0)
+    header_row=header
     portrait.custom_minimum_size=Vector2(42,42)
     portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -33,13 +37,22 @@ func _ready() -> void:
     button(header,"Minimize",func() -> void:compact=true;refresh(),"minimize","pill")
     chip=button(root,"Conversation",func() -> void:compact=false;refresh(),"expand","pill")
     current.add_theme_font_size_override("normal_font_size",22)
+    group.source=session
+    group.visible=false
+    column.add_child(group)
+    column.move_child(group,body.get_index()+1)
+    group.acted.connect(refresh)
+    group.clock_pressed.connect(_cycle_clock)
+    group.history_pressed.connect(_show_history)
+    group.minimize_pressed.connect(func() -> void:compact=true;refresh())
+    group.end_pressed.connect(func() -> void:_choose("leave"))
     refresh()
 
 func _start(_id: String) -> void:
     pass
 
 func is_open() -> bool:
-    return finished or session.slice.active() or not camp.local_host.conversation_view().get("invitation",{}).is_empty()
+    return finished or session.slice.active() or group.signature()!="" or not camp.local_host.conversation_view().get("invitation",{}).is_empty()
 
 func _choose(key: String,subject := "") -> void:
     if finished:
@@ -49,6 +62,10 @@ func _choose(key: String,subject := "") -> void:
         navigation.clear()
         refresh()
         camp.hud.refresh()
+        return
+    if key=="leave" and group.signature()!="":
+        group.reveal_all()
+        group.leave()
         return
     super._choose(key,subject)
 
@@ -91,6 +108,14 @@ func refresh() -> void:
     if not path.is_empty() and ResourceLoader.exists(path):portrait.texture=load(path) as Texture2D
     else:portrait.texture=null
     chip.text="Conversation · "+session.slice.name_of(id)
+    group.clock_mode=camp.local_host.clock_mode()
+    var grouped: bool=not finished and page.kind!="history" and group.refresh()
+    group.visible=grouped
+    header_row.visible=not grouped
+    context.visible=not grouped
+    if grouped:
+        body.visible=false
+        chip.text="Conversation · "+group.summary()
     _layout()
 
 func _layout() -> void:
@@ -128,7 +153,7 @@ func _layout() -> void:
     column.position=Vector2(safe.end.x-width,maxf(safe.position.y+70,80))
     # Leave an uncovered lower strip where the camera thumb can acquire its
     # gesture while the conversation stays readable and the movement thumb lives.
-    column.size=Vector2(width,maxf(column.get_combined_minimum_size().y,safe.end.y-column.position.y-55))
+    column.size=Vector2(width,maxf(column.get_combined_minimum_size().y,safe.end.y-column.position.y-(20 if group.visible else 55)))
     var background: ColorRect=root.get_child(0)
     background.set_anchors_preset(Control.PRESET_TOP_LEFT)
     background.position=column.position-Vector2(6,0)
@@ -149,7 +174,7 @@ func _process(delta: float) -> void:
     if _poll<.2:return
     _poll=0
     var card: Dictionary={} if session.slice.active() else camp.local_host.conversation_view().get("invitation",{})
-    var signature:=JSON.stringify([camp.local_host.paused,session.slice.state.archive.size(),session.slice.state.live.get("id",0),session.slice.state.live.get("beats",0),card,session.slice.private_enough() if session.slice.active() else false])
+    var signature:=JSON.stringify([camp.local_host.paused,session.slice.state.archive.size(),session.slice.state.live.get("id",0),session.slice.state.live.get("beats",0),card,session.slice.private_enough() if session.slice.active() else false,group.signature()])
     if signature!=_signature:
         _signature=signature
         refresh()

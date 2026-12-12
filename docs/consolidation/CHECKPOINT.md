@@ -23,3 +23,9 @@ Reconcile engine diff from M5 onto 5B.4; apply only UI-specific files. Then shar
 save compatibility/group validation, first-group UI, targeted checks and one final
 private build. Investigate >10% matched camp mean/p95 increase over 5B.4; compare
 strategy separately with standalone G2a. Stop before any push/publication.
+
+## C1 source checkpoint
+Complete G2a diff applied from shared M5 foundation; only CI staging-list conflict
+required manual reconciliation. Session/camp changes combined cleanly. Six Artisan
+UI-specific files taken from bc691a4; later engine files remain at aef1563 plus
+5B.4's physical observation/session changes. No workflows/assets changed.
