@@ -72,6 +72,7 @@ func run() -> void:
         panel.refresh()
         await process_frame
         check(panel.group.visible and panel.css_safe.size.x<=size.x and panel.css_safe.size.y<=size.y,"group remains inside logical safe area "+str(size))
+        check(panel.column.position.x+panel.column.size.x<=panel.css_safe.end.x+.5 and panel.column.position.y+panel.column.size.y<=panel.css_safe.end.y+.5,"group sheet fits landscape bounds "+str(size)+" actual "+str(panel.column.get_rect()))
     var session:=panel.session as ConversationIslandSession
     # A pending request from someone who has since moved must not add them.
     var waiting:=session.group_invitations()

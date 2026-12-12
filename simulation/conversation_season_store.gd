@@ -31,16 +31,26 @@ static func census(raw: String) -> Dictionary:
     if parser.parse(raw) != OK or parser.data is not Dictionary or parser.data.get("payload") is not String: return {}
     if str(parser.data.payload).sha256_text() != str(parser.data.get("sha256", "")): return {}
     if parser.parse(parser.data.payload) != OK or parser.data is not Dictionary: return {}
-    var memory: Variant = parser.data.get("slice", {}).get("memory")
+    var state_value: Variant=parser.data.get("slice")
+    if state_value is not Dictionary:return {}
+    var memory: Variant = state_value.get("memory")
     if memory is not Dictionary: return {}
     var counts := {"seq":int(memory.get("seq", 0))}
     for lane: String in ["ledger", "ring", "digests", "beliefs"]:
         var n := 0
-        for owner: String in memory.get(lane, {}): n += memory[lane][owner].size()
+        var rows: Variant=memory.get(lane,{})
+        if rows is not Dictionary:return {}
+        for owner: Variant in rows:
+            if owner is not String or rows[owner] is not Array:return {}
+            n+=rows[owner].size()
         counts[lane] = n
     if parser.data.has("physical_observations"):
         var total:=0
-        for owner: String in parser.data.physical_observations.get("owners",{}):total+=parser.data.physical_observations.owners[owner].size()
+        var observations: Variant=parser.data.physical_observations
+        if observations is not Dictionary or observations.get("owners") is not Dictionary:return {}
+        for owner: Variant in observations.owners:
+            if owner is not String or observations.owners[owner] is not Dictionary:return {}
+            total+=observations.owners[owner].size()
         counts["physical_locations"]=total
     var state: Dictionary=parser.data.slice
     if state.has("group"):

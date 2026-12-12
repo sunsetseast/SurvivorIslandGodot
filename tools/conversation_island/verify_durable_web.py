@@ -29,7 +29,7 @@ with sync_playwright() as pw:
   page.evaluate("(()=>{window.originalFlush=window.survivorM3Flush;window.survivorM3Flush=()=>new Promise(r=>window.releaseFlush=r).then(()=>window.originalFlush());return true})()")
   tap('save');page.wait_for_function("window.releaseFlush && JSON.parse(window.survivorApp).save_busy");assert 'Saving' in app()['status'] and 'saved on this device' not in app()['status'];results['waits_for_real_flush']=True
   page.evaluate('window.releaseFlush()');page.wait_for_function("!JSON.parse(window.survivorApp).save_busy",timeout=60000);assert 'saved on this device' in app()['status']
-  rows=db_records();assert any('conversation-island-v10/' in str(row['key']) and 'gen-' in str(row['key']) and row['bytes']>1000 for row in rows);results['idb_records']=rows
+  rows=db_records();assert any('conversation-consolidation-v10/' in str(row['key']) and 'gen-' in str(row['key']) and row['bytes']>1000 for row in rows);results['idb_records']=rows
   c.close();launch();enter();assert island()['continuation_hash']==expected,'Cold process altered supported live continuation';results['cold_process_exact_continuation']=True;print('COLD PROCESS EXACT CONTINUATION PASSED',flush=True)
   with page.expect_download(timeout=60000) as download:
    tap('backup')

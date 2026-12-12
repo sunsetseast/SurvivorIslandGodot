@@ -145,6 +145,12 @@ func run() -> void:
         check(not provider.decode(envelope_text(bad)).ok,"invalid island group rejected: "+defect)
     # Legacy import is explicit, isolated and preserves observations without
     # touching the original archive or any legacy root.
+    var malformed:=data.duplicate(true)
+    malformed.slice.group="bad"
+    check(ConversationSeasonStore.census(envelope_text(malformed)).is_empty(),"malformed group rejected by backup census without a script error")
+    malformed=data.duplicate(true)
+    malformed.physical_observations={"owners":"bad"}
+    check(ConversationSeasonStore.census(envelope_text(malformed)).is_empty(),"malformed observation backup rejected safely")
     var legacy:=data.duplicate(true)
     legacy.version=1
     legacy.erase("strategy")

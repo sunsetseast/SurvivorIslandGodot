@@ -37,7 +37,7 @@ func decode(raw: String, allow_legacy := false) -> Dictionary:
     var engine:=SaveCodec.decode(str(data.get("engine","")),catalog)
     if engine.get("status")!="valid" or int(engine.state.ruleset_version)!=9:return {"ok":false,"reason":"engine"}
     if data.has("physical_observations") and not PhysicalObjectObservations.valid(data.physical_observations,engine.state):return {"ok":false,"reason":"physical_observations"}
-    if data.version==ENVELOPE_VERSION:
+    if data.version==ENVELOPE_VERSION or data.has("strategy"):
         var fence:=ConversationCompatibility.validate_anchor(data.get("strategy"),hash(JSON.stringify(StrategyProfile.roster_anchor(engine.state.roster))))
         if not fence.is_empty():return {"ok":false,"reason":fence}
     var state: Variant=data.get("slice")

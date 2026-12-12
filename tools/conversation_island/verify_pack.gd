@@ -18,6 +18,7 @@ func _initialize() -> void:
         if bool(ProjectSettings.get_setting(key,false)):failures.append("unexpected_entry_gate")
     var sha: String=ProjectSettings.get_setting("marooning_build/implementation_sha","")
     if args.is_empty() or sha!=args[0]:failures.append("source")
+    if ConversationIslandSave.ROOT!="user://conversation-consolidation-v10" or ConversationIslandSave.ENVELOPE_VERSION!=2 or ConversationCompatibility.BUILD!=2:failures.append("candidate_save_fence")
     var report: Dictionary={"source":sha,"catalog_entries":cast.all().size(),"portraits_loaded":portraits,"gameplay_styles":styles.size(),"island_gate":true,"other_experimental_entries":false,"passed":failures.is_empty(),"failures":failures}
     if args.size()>1:
         var file:=FileAccess.open(args[1],FileAccess.WRITE)

@@ -16,6 +16,7 @@ var _safe_insets := Vector4(10,10,10,10)
 var _safe_size := Vector2.ZERO
 ## G2a: the group view renders in place of the 1:1 body inside the same sheet.
 var group := ConversationGroupPanel.new()
+var group_scroll := ScrollContainer.new()
 var header_row: HBoxContainer
 
 func _ready() -> void:
@@ -39,8 +40,12 @@ func _ready() -> void:
     current.add_theme_font_size_override("normal_font_size",22)
     group.source=session
     group.visible=false
-    column.add_child(group)
-    column.move_child(group,body.get_index()+1)
+    group_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+    group_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    group_scroll.visible=false
+    column.add_child(group_scroll)
+    column.move_child(group_scroll,body.get_index()+1)
+    group_scroll.add_child(group)
     group.acted.connect(refresh)
     group.clock_pressed.connect(_cycle_clock)
     group.history_pressed.connect(_show_history)
@@ -133,6 +138,7 @@ func refresh() -> void:
     group.clock_mode=camp.local_host.clock_mode()
     var grouped: bool=not finished and page.kind!="history" and group.refresh()
     group.visible=grouped
+    group_scroll.visible=grouped
     header_row.visible=not grouped
     context.visible=not grouped
     if grouped:
@@ -186,7 +192,7 @@ func _layout() -> void:
     chip.size=Vector2(230,48)
 
 func _input(event: InputEvent) -> void:
-    if not root.visible:return
+    if not root.visible or group_scroll.visible:return
     if event is InputEventScreenTouch and event.pressed and not scroll.get_global_rect().has_point(event.position):return
     super._input(event)
 
@@ -201,7 +207,7 @@ func _process(delta: float) -> void:
         _signature=signature
         refresh()
     if _review:
-        var data: Dictionary={"build_sha":ProjectSettings.get_setting("marooning_build/implementation_sha",""),"ruleset":10,"active":session.slice.active(),"tick":session.simulation().tick,"player":{"position":[camp.player.position.x,camp.player.position.y,camp.player.position.z],"heading":camp.player.rendered_yaw(),"swimming":camp.player.swimming()},"participants":camp.inhabitants.map(func(npc)->Dictionary:return {"id":npc.contestant,"position":[npc.position.x,npc.position.y,npc.position.z],"available":SocialInitiative.available(session.simulation(),npc.contestant)}),"controls":_controls(root),"selection":session.slice.selection() if session.slice.active() else {},"history":session.history(),"continuation_hash":JSON.stringify(ConversationLab.canonical(session.slice.state.live),"",true).sha256_text(),"bounds":_css_rect(scroll),"dialogue":{"text":current.text,"bounds":_css_rect(current),"scroll":current.get_v_scroll_bar().value,"maximum":current.get_v_scroll_bar().max_value-current.get_v_scroll_bar().page},"history_scroll":{"value":history.get_v_scroll_bar().value,"maximum":history.get_v_scroll_bar().max_value-history.get_v_scroll_bar().page},"page":page.kind,"compact":compact,"finished":finished,"cloud":false,"season_store":ConversationIslandSave.ROOT,"layout_overflow":column.get_combined_minimum_size().y>column.size.y+.5,"gaps":session.slice.gaps}
+        var data: Dictionary={"build_sha":ProjectSettings.get_setting("marooning_build/implementation_sha",""),"ruleset":10,"active":session.slice.active(),"tick":session.simulation().tick,"player":{"position":[camp.player.position.x,camp.player.position.y,camp.player.position.z],"heading":camp.player.rendered_yaw(),"swimming":camp.player.swimming()},"participants":camp.inhabitants.map(func(npc)->Dictionary:return {"id":npc.contestant,"position":[npc.position.x,npc.position.y,npc.position.z],"available":SocialInitiative.available(session.simulation(),npc.contestant)}),"controls":_controls(root),"selection":session.slice.selection() if session.slice.active() else {},"history":session.history(),"continuation_hash":JSON.stringify(ConversationLab.canonical(session.slice.state.group if ConversationGroup.active(session.slice) else session.slice.state.live),"",true).sha256_text(),"group":session.group_view(),"bounds":_css_rect(group_scroll if group.visible else scroll),"dialogue":{"text":current.text,"bounds":_css_rect(current),"scroll":current.get_v_scroll_bar().value,"maximum":current.get_v_scroll_bar().max_value-current.get_v_scroll_bar().page},"history_scroll":{"value":history.get_v_scroll_bar().value,"maximum":history.get_v_scroll_bar().max_value-history.get_v_scroll_bar().page},"page":page.kind,"compact":compact,"finished":finished,"cloud":false,"season_store":ConversationIslandSave.ROOT,"layout_overflow":column.get_combined_minimum_size().y>column.size.y+.5,"gaps":session.slice.gaps}
         JavaScriptBridge.get_interface("window").conversationIsland=JSON.stringify(data)
 
 func _exit_tree() -> void:

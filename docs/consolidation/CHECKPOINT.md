@@ -58,3 +58,12 @@ UI-specific files taken from bc691a4; later engine files remain at aef1563 plus
   Existing conversation UI test passes; updated island-group 64 checks pass.
 - Actual exported touch/occlusion/navigation and private-resource certification
   remain C4 work, blocked by the missing approved private archive.
+
+### Focused follow-up
+Malformed backup census inputs now reject safely before full decode. Added
+negative tests (island group: 66/66). Logical layout testing reproduced a 2-pixel
+short-landscape overflow at 812x375; the group sheet now has a bounded outer
+scroll viewport, preserving touch sizes and making overflow content reachable.
+Logical UI checks: 20/20. Export acceptance tools target only candidate storage;
+review continuation hashes include the active group instead of hashing empty
+1:1 state. These Web changes still require actual exported verification.

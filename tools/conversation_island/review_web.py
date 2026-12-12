@@ -74,7 +74,7 @@ with sync_playwright() as driver:
   page.goto(a.base.rstrip('/')+'/?v10test=1&review');page.wait_for_function("window.survivorApp && JSON.parse(window.survivorApp).screen==='MAIN'");page.wait_for_timeout(1000)
   app_tap('continue');page.wait_for_function("window.conversationIsland && window.tonsaiMetrics && JSON.parse(window.survivorApp).screen==='SESSION'");page.wait_for_timeout(1500)
   assert state()['build_sha']==a.sha
-  assert app()['island_v10'] and state()['season_store'].startswith('user://conversation-island-v10') and not state()['cloud']
+  assert app()['island_v10'] and state()['season_store'].startswith('user://conversation-consolidation-v10') and not state()['cloud']
   print('LOADED ACTUAL ISLAND',flush=True)
   if state()['active']:tap('end')
   partner=begin();print('PHYSICAL TALK',partner,flush=True)
