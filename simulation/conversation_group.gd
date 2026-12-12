@@ -206,9 +206,12 @@ static func _perceive(slice: ConversationSlice) -> void:
             if role.is_empty() and _sees(slice, id, m): role = "observer"
         if role.is_empty(): continue
         nearby[id] = role
-        if not g.seen_by.has(id):
+        # Hearing one speaker does not reveal silent or occluded members.
+        # Keep the visual receipt separate from statement-specific hearing.
+        var visible: Array=(g.members as Array).filter(func(m: String)->bool:return _sees(slice,id,m))
+        if visible.size()>=2 and not g.seen_by.has(id):
             g.seen_by[id] = true
-            var who: Array = (g.members as Array).duplicate(); who.sort()
+            var who: Array = visible; who.sort()
             ConversationMemory.remember(slice.state.memory, id, {"kind":"observation", "class":"observation", "channel":"firsthand", "counterparty":me, "subject":"", "witnesses":who,
                 "place":location, "day":sim.day(), "tick":sim.tick, "sig":2, "prop":{"pred":"seen_group_talking", "args":who, "group":int(g.id)}})
     g.nearby = nearby

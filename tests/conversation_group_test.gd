@@ -153,6 +153,21 @@ func _run() -> void:
     check(not s.group_view().nearby.any(func(n: Dictionary) -> bool: return n.id == t.c), "privacy recomputed when c leaves earshot")
     s.close()
 
+    # Hearing-only perception never manufactures visual group membership.
+    t=scene()
+    s=t.s
+    var physical: Callable=s.lab.sim.dynamics_observer
+    var ear: String=t.c
+    s.lab.sim.dynamics_observer=func(a: String,b: String,l: String,mode: String)->bool:
+        if a==ear:return mode=="hearing"
+        return physical.call(a,b,l,mode)
+    s.group_invite(t.b)
+    s.group_say("doubt","",t.x)
+    var heard_group: Array=s.slice.state.memory.ring.get(ear,[])+s.slice.state.memory.ledger.get(ear,[])
+    check(not told(s,ear,int(s.slice.state.group.id)).is_empty(),"hearing-only bystander receives audible content")
+    check(not heard_group.any(func(row: Dictionary)->bool:return row.prop.get("pred","")=="seen_group_talking"),"hearing-only bystander gains no fabricated visual membership")
+    s.close()
+
     # 3. No history on join.
     t = scene()
     s = t.s

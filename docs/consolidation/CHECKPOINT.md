@@ -73,3 +73,9 @@ Private build staging now includes the island-group and production-sheet checks.
 The sheet fixture preserves any staged private catalog and generates synthetic
 catalog data only when none exists. Both shell build scripts pass syntax checks;
 updated Web drivers pass Python compilation. UI logical checks remain 20/20.
+
+### Group privacy correction
+A hearing-only bystander previously received a visual group-membership memory
+listing all members. Visual group receipts now require at least two actually
+visible people and include only those visible people; statement hearing stays
+speaker-specific. Expanded synthetic group suite: 220/220.
