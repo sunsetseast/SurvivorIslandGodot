@@ -96,3 +96,15 @@ The inherited appended 5B.4 test ran after an inverted grep, masking the earlier
 log guard's status. The candidate now uses an explicit final error check over
 ALL logs, after every test. No thresholds/assertions were relaxed. The original
 sandbox run is retained as evidence and is not represented as clean certification.
+
+## Resume point / C4 status
+Source implementation and focused verification complete; see VALIDATION.md.
+Matched G2a/candidate headless strategy comparison completed through day 39;
+boundary mean/p95 within 1% late-season, archive sizes/counts match, all round-trips
+pass. Five-sample all-owner batch is +11.27% at day 39 and remains an unresolved
+profiling observation. No loaded-camp or mobile performance acceptance claim.
+
+C0/C4 remain blocked by the exact missing private archive recorded above. Do not
+repeat the audit or standalone suites. Restore and verify that archive outside
+Git, then perform the single final private build, matched camp measurements and
+exported browser/group/durable-save verification. Stop before push/publication.
