@@ -24,3 +24,12 @@ Save fixture and Load fixture operate only under `user://physical-idol-fixture`,
 The components are authoritative physical possessions, with location inherited from their owner, even though the provisional possession panel supplies their presentation. Bags/stashes, dropping/planted caches and wearable rendering are future adapters. Fire destruction is deliberately unavailable in the playable fixture: no legitimate lit-fire authority exists. There is no arbitrary destroy button.
 
 Owner checks still required: physical readability at normal camera framing, partial geometry occlusion, empty/occupied examination parity, no automatic package markers, iPhone landscape safe areas/two-thumb controls, private delayed opening, note scroll/readability, transfer reach, save/reopen, suspend/resume and performance. Desktop/headless results do not establish iPhone acceptance. The fixed diagnostic panel is provisional; its mobile layout is not approved.
+
+
+## Prepared owner-review handoff
+
+The task chat now supplies a separate, owner-only HTTPS Site for candidate `ef0b6efcb8fa3a686ff0cf0dbaa0056e9c18b54c`. Sign in with the owning ChatGPT account on iPhone Safari and use landscape. Existing Sites and their save origins remain unchanged. The new Site has its own origin and the diagnostic save root remains isolated.
+
+First inspect an exposed package and the partially screened package, then compare the two hollow logs before examination. Read the discoverable clue if desired; independently examining the occupied log must work without it. Retrieve a closed package, walk elsewhere, and only then open it. Examine the separate stone object, read the note and inspect wrapping. Approach a contestant, refresh transfer choices and give one component. Save/load closed and opened states; check note knowledge, ownership, both steering modes, two-thumb input and Safari suspend/resume.
+
+The private URL and restricted asset links intentionally do not appear in this public document. See OWNER_REVIEW_EVIDENCE.md for verification and BASELINE_TRANSCRIPT_FAILURES.md for the unrelated baseline failure record. Do not treat delivery as owner acceptance or authorization for a next milestone.
