@@ -346,3 +346,13 @@ commands, physical occlusion/reach, gesture ownership, both landscape logical
 sizes, migration, exact continuation and explicit corrupted-generation recovery.
 Existing gathering physical/HUD suite also passed. Broad suites and final CI are
 pending; this entry does not claim private publication or iPhone acceptance.
+
+## Phase 5H.1 physical idol diagnostic (unmerged owner review)
+
+Base `a2f638ecc510d75f30fdbf8d72b7a99ef9d6b5c5`, branch `development/phase5h1-physical-idols`. Pinned engine `4.7.2.stable.official.ed1daf0bf`. See `docs/phase5h1/OWNER_TESTING.md` and `ARCHITECTURE.md`. No deployment or owner-device acceptance.
+
+Focused headless results: physical_idols_test 45 checks, physical_idols_camp_test 19, interaction_registry_test 23, object_interaction_test 31, conversation_island_information_test 11; zero failures. Tests exercise production ownership/contact/save paths. Expanded idol test includes generation corruption and explicit prior-generation recovery, malformed top-level/ownership/container/authenticity/lifecycle rejection, no duplicate opening and retained private memory. Lit-fire success uses injected trusted evidence only; real campfire destruction is deferred.
+
+`ci/test-simulation.sh` ran through existing exchange state/resolver/privacy/storage/engine suites, then stopped at six `conversation_ui_test` failures. Those same six failures were reproduced in a detached checkout of the exact baseline; affected UI/test sources are unchanged by this branch. Remaining tests after that stop are not implied passing. The initial run without writable XDG data directories failed on sandbox user-data permissions; rerun used temporary writable XDG directories.
+
+Tonsai stage preparation/import/navigation baking and targeted loaded-camp tests succeeded. Full Tonsai pipeline passed deck traffic, then was invalidated by editing the runner while it was active (shell read-offset error); this is not a game regression and no completed all-green build is claimed. Targeted scene checks were subsequently run independently. Separate diagnostic Web export succeeded with the checksum-verified matching single-threaded template. Headless Chromium at 956×440 launched the diagnostic camp, rendered the possession/save controls, and reported no page or console errors after 20 seconds. This is launch evidence, not end-to-end browser/mobile gameplay acceptance or a performance benchmark. No preview was published. Godot editor's denied debug TCP listener in the restricted sandbox is an environment diagnostic, not a game parse failure.

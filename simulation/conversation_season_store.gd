@@ -31,11 +31,13 @@ static func census(raw: String) -> Dictionary:
     if parser.parse(raw) != OK or parser.data is not Dictionary or parser.data.get("payload") is not String: return {}
     if str(parser.data.payload).sha256_text() != str(parser.data.get("sha256", "")): return {}
     if parser.parse(parser.data.payload) != OK or parser.data is not Dictionary: return {}
+    var idol_value: Variant=parser.data.get("physical_idols",{})
     var state_value: Variant=parser.data.get("slice")
     if state_value is not Dictionary:return {}
     var memory: Variant = state_value.get("memory")
     if memory is not Dictionary: return {}
     var counts := {"seq":int(memory.get("seq", 0))}
+    if not idol_value.is_empty():counts.physical_items=idol_value.get("items",{}).size()
     for lane: String in ["ledger", "ring", "digests", "beliefs"]:
         var n := 0
         var rows: Variant=memory.get(lane,{})

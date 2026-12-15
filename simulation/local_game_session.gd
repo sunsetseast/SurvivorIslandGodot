@@ -3,6 +3,7 @@ extends GameSession
 
 const MAX_STEPS := 4
 var island_object_observations: Dictionary = {"version":1,"owners":{}}
+var physical_idols: PhysicalIdols
 var island_poses: Dictionary = {}
 var island_npc_talk: Dictionary = {}
 var island_metrics := {"objective_calls":0,"objective_usec":0,"exchange_calls":0,"exchange_usec":0}
@@ -312,6 +313,10 @@ func sync_island_conversation(physical := false) -> void:
 
 
 func close_island_conversations() -> void:
+    if physical_idols!=null:
+        physical_idols.contact=Callable()
+        physical_idols.host=null
+        physical_idols=null
     if island_slice==null:return
     _simulation.slice_command=Callable()
     _simulation.slice_view=Callable()
