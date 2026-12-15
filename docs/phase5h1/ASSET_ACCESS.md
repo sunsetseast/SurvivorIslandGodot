@@ -1,5 +1,7 @@
 # Owner-review asset access
 
+Update: all seven original archives were subsequently supplied in three attachment packages and verified against their manifests. The earlier Library download blocker below is historical and resolved by those attachments. See [VISUAL_COMPLETE_REPORT.md](VISUAL_COMPLETE_REPORT.md) for the separate full-art candidate; the original ef0b6ef candidate remains frozen.
+
 The owner identified the original private Master Asset Library register, Complete File Inventory v3, and seven preferred ZIP archives in the task chat. Those private links and file-service identifiers remain out of this public repository.
 
 | Archive requiring manual attachment in this session | Intended source role |

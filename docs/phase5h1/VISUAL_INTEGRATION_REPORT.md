@@ -1,5 +1,7 @@
 # Original-idol visual candidate (package 01 only)
 
+Historical package-01 evidence is preserved below. Packages 02 and 03 are now verified and integrated in a separate candidate: see [VISUAL_COMPLETE_REPORT.md](VISUAL_COMPLETE_REPORT.md). The missing-archive statements below apply only to this earlier e111681 candidate.
+
 Visual code revision: `e111681e84d8e0415bcdd320163bddea8b6b47db`, branch `development/phase5h1-private-visual`. Gameplay base `ef0b6efcb8fa3a686ff0cf0dbaa0056e9c18b54c`, draft PR #40 and its private owner-review deployment remain unchanged. No simulation, persistence or strategic systems changed. This report is evidence only, not owner acceptance or complete seven-archive integration.
 
 ## Verified supplied sources and preservation
