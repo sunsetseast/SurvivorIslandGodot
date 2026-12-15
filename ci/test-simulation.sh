@@ -11,6 +11,7 @@ cp -R simulation persistence multiplayer "$stage/"
 mkdir -p "$stage/application/selection"
 cp application/selection/catalog.gd application/selection/setup.gd application/selection/season_configuration.gd "$stage/application/selection/"
 cp tests/conversation_island_test.gd tests/conversation_m4_report_test.gd tests/conversation_m4_test.gd tests/conversation_memory_test.gd tests/conversation_objectives_test.gd tests/conversation_authenticity_test.gd tests/conversation_long_memory_test.gd tests/conversation_persistence_test.gd tests/conversation_slice_test.gd tests/conversation_slice_layout_test.gd tests/conversation_slice_flow_test.gd tests/conversation_lab_layout_test.gd tests/conversation_lab_test.gd tests/exchange_engine_test.gd tests/exchange_initiative_test.gd tests/exchange_initiative_report_test.gd tests/conversation_ui_test.gd tests/exchange_state_test.gd tests/exchange_resolver_test.gd tests/exchange_privacy_test.gd tests/exchange_storage_test.gd tests/tribal_storage_test.gd tests/tribal_cooperation_test.gd tests/tribal_dynamics_test.gd tests/tribal_encounters_test.gd tests/tribal_integration_test.gd tests/social_followup_test.gd tests/social_continuation_test.gd tests/social_events_test.gd tests/social_test.gd tests/harvesting_test.gd tests/gathering_test.gd tests/equipment_water_test.gd tests/living_camp_test.gd tests/opening_test.gd tests/opening_fixture.gd tests/foundation_test.gd tests/season_compatibility_test.gd "$stage/"
+cp tests/physical_idols_test.gd "$stage/"
 cp tests/conversation_p0a_test.gd "$stage/"
 cp tests/strategy_g1_test.gd "$stage/"
 cp tests/consolidation_ui_test.gd tests/physical_object_observations_test.gd tests/conversation_group_test.gd tests/conversation_island_group_test.gd "$stage/"
@@ -73,3 +74,5 @@ timeout 1800 "$godot" --headless --path "$stage" --script res://exchange_initiat
 
 "$godot" --headless --path "$stage" --script res://physical_object_observations_test.gd 2>&1 | tee "$stage/physical-observations.log"
 if grep -Eq "ERROR:|SCRIPT ERROR:" "$stage/"*.log; then exit 1; fi
+
+"$godot" --headless --path "$stage" --script res://physical_idols_test.gd

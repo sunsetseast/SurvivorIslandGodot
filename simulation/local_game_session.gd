@@ -313,6 +313,10 @@ func sync_island_conversation(physical := false) -> void:
 
 
 func close_island_conversations() -> void:
+    if physical_idols!=null:
+        physical_idols.contact=Callable()
+        physical_idols.host=null
+        physical_idols=null
     if island_slice==null:return
     _simulation.slice_command=Callable()
     _simulation.slice_view=Callable()

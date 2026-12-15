@@ -23,8 +23,8 @@ static func fixture() -> Dictionary:
             result.items[id]={"kind":kind,"authentic":true,"origin":anchor,"owner":"","anchor":anchor if kind=="package" else "","container":anchor+"-package" if kind!="package" else "","life":"sealed" if kind=="package" else "contained"}
     result.anchors["empty"]={"position":[6.0,0.0,-45.0],"mode":"cavity","clue":""}
     result.anchors["clue-site"]={"position":[-6.0,0.0,-45.0],"mode":"exposed","clue":""}
-    result.items.clue={"kind":"clue","authentic":true,"origin":"cache-2","owner":"","anchor":"clue-site","container":"","life":"loose"}
-    return result
+    result.items["clue"]={"kind":"clue","authentic":true,"origin":"cache-2","owner":"","anchor":"clue-site","container":"","life":"loose"}
+    return ConversationLab.canonical(result)
 
 static func valid(value: Variant, roster: Dictionary) -> bool:
     if value is not Dictionary or value.size()!=5 or value.get("version")!=1 or value.get("fixture")!="tonsai-5h1" or value.get("rules") is not Dictionary or value.rules!=fixture().rules or value.get("anchors") is not Dictionary or value.get("items") is not Dictionary:return false
@@ -37,7 +37,7 @@ static func valid(value: Variant, roster: Dictionary) -> bool:
         if row is not Dictionary or row.size()!=7:return false
         var base: Dictionary=template.items[id]
         for field: String in ["kind","authentic","origin"]:
-            if row.get(field)!=base[field]:return false
+            if typeof(row.get(field))!=typeof(base[field]) or row.get(field)!=base[field]:return false
         if row.get("owner") is not String or row.get("anchor") is not String or row.get("container") is not String or row.get("life") not in ["sealed","contained","loose","owned","opened","destroyed"]:return false
         if not row.owner.is_empty() and not roster.has(row.owner):return false
         if row.life=="contained":
@@ -77,7 +77,7 @@ func reason(actor: String, target: String, operation: String, recipient := "") -
     if operation=="examine_cavity":
         if not state.anchors.has(target) or state.anchors[target].mode!="cavity":return "Unavailable"
     elif row.is_empty():return "Unavailable"
-    elif operation in ["open","read","transfer","burn"]:
+    elif operation in ["open","read","transfer","burn","examine_owned"]:
         if row.owner!=actor:return "Not possessed"
         if operation=="open" and (row.kind!="package" or row.life!="sealed"):return "Already opened"
         if operation=="read" and row.kind not in ["note","clue"]:return "No writing"
@@ -110,6 +110,7 @@ func act(actor: String, target: String, operation: String, recipient := "") -> D
             child.container="";child.owner=actor;child.life="owned"
         row.owner="";row.life="opened"
         remember(actor,target+":opened","Opened a package containing a stone object, a note and reusable wrapping.")
+    elif operation=="examine_owned":remember(actor,target+":examined",appearance(target))
     elif operation=="read":remember(actor,target+":read",note_text(target))
     elif operation=="transfer":row.owner=recipient
     elif operation=="burn":row.owner="";row.life="destroyed"
@@ -120,6 +121,9 @@ func act(actor: String, target: String, operation: String, recipient := "") -> D
 func note_text(id: String) -> String:
     if state.items[id].kind=="clue":return "Examine the hollow log beyond the stone screen. A clue is not required to examine any cavity."
     return "Congratulations. You found a hidden immunity idol. "+str(state.rules.label)+". "+str(state.rules.validity)
+
+func appearance(id: String) -> String:
+    return {"package":"An opaque tied package. Its contents cannot be seen.","idol":"A carved stone object with a cord. Appearance alone does not establish validity.","note":"A congratulatory rules note. Read it to learn its contents.","wrapping":"Reusable burlap wrapping and twine, separate from the stone object.","clue":"A written clue."}[state.items[id].kind]
 
 func genuine_idol(id: String) -> bool:
     var row: Dictionary=state.items.get(id,{})

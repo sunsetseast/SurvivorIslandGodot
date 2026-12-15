@@ -88,12 +88,15 @@ func refresh() -> void:
                 continue
             camp.interaction.register_physical(id,node,{"name":"Wrapped object" if authority.state.items[item].kind=="package" else "Written clue","category":"private_item","policy":IslandInteractionRegistry.Policy.UNFAMILIAR,"actions":[{"operation":"retrieve","target":id,"label":"Retrieve"}],"guard":guard,"execute":perform})
     for child in list.get_children():list.remove_child(child);child.queue_free()
+    list.add_child(camp.hud._button("Refresh nearby transfer choices",refresh))
     list.add_child(camp.hud._label("5H.1 diagnostic · private possessions",16))
     message=camp.hud._label("Temporary geometry / no season validity",14)
     message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;message.custom_minimum_size.x=245;list.add_child(message)
     for id: String in authority.inventory(owner):
         var row: Dictionary=authority.state.items[id]
         list.add_child(camp.hud._label("Wrapped package" if row.kind=="package" else str(row.kind).capitalize(),16))
+        list.add_child(camp.hud._button("Examine possession",func() -> void:
+            if authority.act(owner,id,"examine_owned").ok:message.text=authority.appearance(id)))
         if row.kind=="package":list.add_child(camp.hud._button("Open privately",func() -> void: authority.act(owner,id,"open")))
         if row.kind in ["note","clue"]:list.add_child(camp.hud._button("Read",func() -> void:
             if authority.act(owner,id,"read").ok:message.text=authority.note_text(id)))
