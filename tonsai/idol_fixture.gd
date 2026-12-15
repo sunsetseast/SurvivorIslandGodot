@@ -7,6 +7,7 @@ var nodes: Dictionary={}
 var panel: PanelContainer
 var list: VBoxContainer
 var message: Label
+var art: IdolArtView
 
 func _ready() -> void:
     authority=camp.local_host.physical_idols
@@ -34,6 +35,8 @@ func _ready() -> void:
     scroll.custom_minimum_size=Vector2(270,230)
     panel.add_child(scroll)
     list=VBoxContainer.new();scroll.add_child(list)
+    if IdolArtView.available():
+        art=IdolArtView.new();art.camp=camp;camp.hud.add_child(art)
     refresh()
 
 func box(parent: Node3D, at: Vector3, size: Vector3, color: Color, collision: bool) -> void:
@@ -91,16 +94,18 @@ func refresh() -> void:
     for child in list.get_children():list.remove_child(child);child.queue_free()
     list.add_child(camp.hud._button("Refresh nearby transfer choices",refresh))
     list.add_child(camp.hud._label("5H.1 diagnostic · private possessions",16))
-    message=camp.hud._label("Temporary geometry / no season validity",14)
+    message=camp.hud._label("Diagnostic rules are not configured." if art!=null else "Temporary geometry / no season validity",14)
     message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;message.custom_minimum_size.x=245;list.add_child(message)
     for id: String in authority.inventory(owner):
         var row: Dictionary=authority.state.items[id]
         list.add_child(camp.hud._label("Wrapped package" if row.kind=="package" else str(row.kind).capitalize(),16))
         list.add_child(camp.hud._button("Examine possession",func() -> void:
-            if authority.act(owner,id,"examine_owned").ok:message.text=authority.appearance(id)))
+            if authority.act(owner,id,"examine_owned").ok:message.text=authority.appearance(id)
+            if art!=null:art.open_item(id)))
         if row.kind=="package":list.add_child(camp.hud._button("Open package",func() -> void: authority.act(owner,id,"open")))
         if row.kind in ["note","clue"]:list.add_child(camp.hud._button("Read",func() -> void:
-            if authority.act(owner,id,"read").ok:message.text=authority.note_text(id)))
+            if authority.act(owner,id,"read").ok:message.text=authority.note_text(id)
+            if art!=null:art.open_item(id,true)))
         for npc: TonsaiNpc in camp.inhabitants:
             if npc.global_position.distance_to(camp.player.global_position)>PhysicalIdols.REACH:continue
             var recipient:=npc.contestant
