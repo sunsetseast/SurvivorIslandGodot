@@ -13,6 +13,9 @@ var viewport_box: SubViewportContainer
 var text_scroll: ScrollContainer
 var _model: Node3D
 var _item := ""
+var detail_button: Button
+var _primary_key := ""
+var _detail_active := false
 
 static func available() -> bool:
     return bool(ProjectSettings.get_setting("private_idol_art/enabled",false)) and FileAccess.file_exists("res://private_idol_art/catalog.json")
@@ -42,7 +45,11 @@ func _ready() -> void:
     var key:=DirectionalLight3D.new();key.rotation_degrees=Vector3(-35,-30,0);key.light_energy=1.7;world.add_child(key)
     var fill:=DirectionalLight3D.new();fill.rotation_degrees=Vector3(-15,145,0);fill.light_energy=.45;world.add_child(fill)
     camera=Camera3D.new();camera.fov=38;world.add_child(camera)
-    column.add_child(camp.hud._button("Close examination",close))
+    var buttons:=HBoxContainer.new();column.add_child(buttons)
+    detail_button=camp.hud._button("View cord",_toggle_detail)
+    detail_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;buttons.add_child(detail_button)
+    var dismiss:=camp.hud._button("Close",close)
+    dismiss.size_flags_horizontal=Control.SIZE_EXPAND_FILL;buttons.add_child(dismiss)
     get_viewport().size_changed.connect(layout)
     camp.local_host.physical_idols.changed.connect(_ownership_changed)
     close()
@@ -54,6 +61,7 @@ func _ownership_changed() -> void:
 
 func close() -> void:
     _item=""
+    if detail_button!=null:detail_button.hide()
     panel.hide()
     view.render_target_update_mode=SubViewport.UPDATE_DISABLED
     if is_instance_valid(_model):_model.queue_free();_model=null
@@ -82,26 +90,22 @@ func open_item(id: String, reading := false) -> bool:
     if authority==null or id not in authority.inventory(owner):return false
     var kind: String=authority.state.items[id].kind
     if reading and not authority.knows(owner,id+":read"):return false
-    var key: String=str(catalog.get("items",{}).get(id,catalog.get("kinds",{}).get(kind,"")))
+    var mappings: Dictionary=catalog.get("read_kinds",{}) if reading else catalog.get("kinds",{})
+    var key: String=str(mappings.get(kind,"")) if reading else str(catalog.get("items",{}).get(id,mappings.get(kind,"")))
     if key.is_empty() or not catalog.get("assets",{}).has(key):return false
     if not _show_asset(key):return false
     _item=id
+    _primary_key=key;_detail_active=false
+    detail_button.visible=catalog.assets[key].has("detail")
+    detail_button.text="View cord"
     caption.text=authority.note_text(id) if reading else authority.appearance(id)
     return true
 
 func _show_asset(key: String) -> bool:
     close()
-    var path: String=str(catalog.assets[key].get("path",""))
-    if not path.begins_with("res://private_idol_art/") or not ResourceLoader.exists(path):return false
-    var scene:=load(path) as PackedScene
-    if scene==null:return false
-    _model=scene.instantiate() as Node3D
+    _model=IdolArtAssets.instantiate(catalog,key)
     if _model==null:return false
     world.add_child(_model)
-    var rotation: Array=catalog.assets[key].get("rotation_degrees",[0,0,0])
-    _model.rotation_degrees=Vector3(float(rotation[0]),float(rotation[1]),float(rotation[2]))
-    var tint: String=str(catalog.assets[key].get("jewel",""))
-    if not tint.is_empty():apply_accent(_model,Color(tint))
     var bounds:=GatheringVisual.mesh_bounds(_model,Transform3D.IDENTITY)
     if bounds.size.length()<.001:close();return false
     # Frame the original metre-scale object by moving the camera, never rescale masters.
@@ -113,6 +117,18 @@ func _show_asset(key: String) -> bool:
     panel.show();layout()
     view.render_target_update_mode=SubViewport.UPDATE_ONCE
     return true
+
+func _toggle_detail() -> void:
+    var id:=_item
+    if id.is_empty():return
+    var owner:=camp.local_host._simulation.contestant_for(camp.local_host._principal)
+    if id not in camp.local_host.physical_idols.inventory(owner):close();return
+    var detail:=not _detail_active
+    var key: String=str(catalog.assets[_primary_key].detail) if detail else _primary_key
+    if not _show_asset(key):return
+    _item=id;_detail_active=detail
+    caption.text="Jute cord presentation" if detail else camp.local_host.physical_idols.appearance(id)
+    detail_button.show();detail_button.text="View idol" if detail else "View cord"
 
 static func apply_accent(node: Node, tint: Color) -> int:
     var changed:=0
