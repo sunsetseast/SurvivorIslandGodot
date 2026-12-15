@@ -363,6 +363,8 @@ func execute(id: String, descriptor: Dictionary) -> void:
     for current: Dictionary in options(id):
         if current.operation!=descriptor.operation or current.target!=descriptor.target or current.get("mode","")!=descriptor.get("mode","") or not current.reason.is_empty(): continue
         if current.operation=="examine":
+            var examination: Variant=registry._entries[id].get("examine")
+            if examination is Callable and not examination.call(_owner,id):return
             registry.discover(_owner,id,true)
         elif registry._entries[id].get("execute") is Callable:
             registry._entries[id].execute.call(_owner,id,current.operation)

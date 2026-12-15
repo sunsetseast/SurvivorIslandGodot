@@ -54,7 +54,7 @@ func evidence(actor: String, target: String, operation: String, recipient: Strin
         var other:=camp.gathering.actor(recipient)
         if other==null:return {}
         point=other.global_position
-    elif operation in ["retrieve","examine_cavity"]:
+    elif operation in ["retrieve","examine_item","examine_cavity"]:
         var key:=target if nodes.has(target) else str(authority.state.items.get(target,{}).get("anchor",""))
         if not nodes.has(key):return {}
         point=nodes[key].global_position
@@ -86,7 +86,8 @@ func refresh() -> void:
             if item.is_empty():
                 camp.interaction.registry.unregister(id)
                 continue
-            camp.interaction.register_physical(id,node,{"name":"Wrapped object" if authority.state.items[item].kind=="package" else "Written clue","category":"private_item","policy":IslandInteractionRegistry.Policy.UNFAMILIAR,"actions":[{"operation":"retrieve","target":id,"label":"Retrieve"}],"guard":guard,"execute":perform})
+            camp.interaction.register_physical(id,node,{"name":"Wrapped object" if authority.state.items[item].kind=="package" else "Written clue","category":"private_item","policy":IslandInteractionRegistry.Policy.UNFAMILIAR,"examine":examine,"actions":[{"operation":"retrieve","target":id,"label":"Retrieve"}],"guard":guard,"execute":perform})
+            if authority.knows(owner,item+":examined"):camp.interaction.registry.discover(owner,id,true)
     for child in list.get_children():list.remove_child(child);child.queue_free()
     list.add_child(camp.hud._button("Refresh nearby transfer choices",refresh))
     list.add_child(camp.hud._label("5H.1 diagnostic · private possessions",16))
@@ -115,3 +116,6 @@ func guard(actor: String, id: String, operation: String) -> String:
 
 func perform(actor: String, id: String, operation: String) -> void:
     authority.act(actor,id if operation=="examine_cavity" else item_at(id),operation)
+
+func examine(actor: String, id: String) -> bool:
+    return authority.act(actor,item_at(id),"examine_item").ok

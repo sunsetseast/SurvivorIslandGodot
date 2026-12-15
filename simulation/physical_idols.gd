@@ -82,14 +82,14 @@ func reason(actor: String, target: String, operation: String, recipient := "") -
         if operation=="open" and (row.kind!="package" or row.life!="sealed"):return "Already opened"
         if operation=="read" and row.kind not in ["note","clue"]:return "No writing"
         if operation=="burn" and row.kind not in ["note","wrapping","clue"]:return "Not eligible"
-    elif operation=="retrieve":
+    elif operation in ["retrieve","examine_item"]:
         if row.life not in ["sealed","loose"] or row.owner!="" or row.anchor=="":return "Unavailable"
         if state.anchors[row.anchor].mode=="cavity" and not knows(actor,row.anchor):return "Examine the cavity"
     else:return "Unavailable"
     if not contact.is_valid():return "Physical presence unavailable"
     var evidence: Dictionary=contact.call(actor,target,operation,recipient)
     if not evidence.get("safe",false):return "Stand on safe ground"
-    if operation in ["retrieve","examine_cavity","transfer"] and (not evidence.get("visible",false) or float(evidence.get("distance",INF))>REACH):return "Move within physical reach"
+    if operation in ["retrieve","examine_item","examine_cavity","transfer"] and (not evidence.get("visible",false) or float(evidence.get("distance",INF))>REACH):return "Move within physical reach"
     if operation=="transfer" and (recipient==actor or not host._simulation.roster.has(recipient)):return "Recipient unavailable"
     if operation=="burn" and not evidence.get("lit_fire",false):return "A legitimate lit fire is required"
     return ""
@@ -99,6 +99,7 @@ func act(actor: String, target: String, operation: String, recipient := "") -> D
     if not denied.is_empty():return {"ok":false,"reason":denied}
     var row: Dictionary=state.items.get(target,{})
     if operation=="examine_cavity":remember(actor,target,"Examined a natural cavity.")
+    elif operation=="examine_item":remember(actor,target+":examined",appearance(target))
     elif operation=="retrieve":
         row.owner=actor;row.anchor=""
         if row.kind!="package":row.life="owned"
