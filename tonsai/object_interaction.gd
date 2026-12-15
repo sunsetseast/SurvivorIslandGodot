@@ -96,6 +96,7 @@ func _process(delta: float) -> void:
     # of total island population. Four labels are reused, never allocated here.
     var candidates := registry.nearby(_owner,camp.player.global_position)
     for id: String in candidates.slice(0,8):
+        if registry._entries[id].get("category","") == "private_item":continue
         if not visible_object(id): continue
         registry.observe(_owner,id,camp.local_host.current_tick(),true)
         if camp.local_host.island_slice!=null and registry._entries[id].category in ["tools","baskets","facility"]:
@@ -112,7 +113,7 @@ func _process(delta: float) -> void:
         registry.selected=""
     if not registry.selected.is_empty() and not _visible.has(registry.selected):_visible.push_front(registry.selected)
     var highlighted := registry.selected if registry.selected in _visible else _focus
-    _ring.visible=not blocked() and not highlighted.is_empty()
+    _ring.visible=not blocked() and not highlighted.is_empty() and registry._entries[highlighted].get("category","") not in ["private_item","natural_cavity"]
     if _ring.visible:_ring.global_position=registry._entries[highlighted].position+Vector3.UP*.025
     var label_rects: Array[Rect2] = []
     for i in _labels.size():
@@ -372,6 +373,7 @@ func execute(id: String, descriptor: Dictionary) -> void:
         return
 
 func locate(id: String) -> bool:
+    if registry._entries.get(id,{}).get("category","") in ["private_item","natural_cavity"]:return false
     var record := registry.locate(_owner,id)
     if record.is_empty(): return false
     _locator=record

@@ -111,6 +111,10 @@ func _ready() -> void:
         interaction = IslandObjectInteraction.new()
         interaction.camp = self
         add_child(interaction)
+        if local_host.physical_idols!=null:
+            var idols:=TonsaiIdolFixture.new()
+            idols.camp=self
+            add_child(idols)
     loaded = true
     if local_host != null:
         local_host.bind_social_observer(_social_witness)

@@ -3,6 +3,7 @@ extends GameSession
 
 const MAX_STEPS := 4
 var island_object_observations: Dictionary = {"version":1,"owners":{}}
+var physical_idols: PhysicalIdols
 var island_poses: Dictionary = {}
 var island_npc_talk: Dictionary = {}
 var island_metrics := {"objective_calls":0,"objective_usec":0,"exchange_calls":0,"exchange_usec":0}
