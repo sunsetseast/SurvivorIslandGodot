@@ -69,6 +69,9 @@ func run() -> void:
         var bad:=idols.state.duplicate(true)
         bad.items["cache-2-idol"][change]="forged"
         check(not PhysicalIdols.valid(bad,sim.roster),"reject malformed "+change)
+    for field: String in ["version","fixture","rules","anchors","items"]:
+        var malformed:=idols.state.duplicate(true);malformed[field]=false
+        check(not PhysicalIdols.valid(malformed,sim.roster),"reject malformed top-level "+field)
     var bad:=idols.state.duplicate(true);bad.anchors["cache-2"].clue=""
     check(not PhysicalIdols.valid(bad,sim.roster),"fully concealed fixture must retain associated clue")
     check(store.write(1,host.checkpoint(),1).status=="valid","final generation persisted")

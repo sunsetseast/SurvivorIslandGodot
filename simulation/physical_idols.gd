@@ -27,7 +27,7 @@ static func fixture() -> Dictionary:
     return ConversationLab.canonical(result)
 
 static func valid(value: Variant, roster: Dictionary) -> bool:
-    if value is not Dictionary or value.size()!=5 or value.get("version")!=1 or value.get("fixture")!="tonsai-5h1" or value.get("rules") is not Dictionary or value.rules!=fixture().rules or value.get("anchors") is not Dictionary or value.get("items") is not Dictionary:return false
+    if value is not Dictionary or value.size()!=5 or not GameStateData.integer(value.get("version"),1,1) or value.get("fixture") is not String or value.get("fixture")!="tonsai-5h1" or value.get("rules") is not Dictionary or value.rules!=fixture().rules or value.get("anchors") is not Dictionary or value.get("items") is not Dictionary:return false
     # Diagnostic placements are immutable; future season placement needs its own explicit schema.
     var template:=fixture()
     if value.anchors!=template.anchors or value.items.size()!=template.items.size():return false

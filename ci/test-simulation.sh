@@ -73,6 +73,5 @@ timeout 900 "$godot" --headless --path "$stage" --script res://exchange_initiati
 timeout 1800 "$godot" --headless --path "$stage" --script res://exchange_initiative_report_test.gd 2>&1 | tee "$stage/exchange-initiative-report.log"
 
 "$godot" --headless --path "$stage" --script res://physical_object_observations_test.gd 2>&1 | tee "$stage/physical-observations.log"
+"$godot" --headless --path "$stage" --script res://physical_idols_test.gd 2>&1 | tee "$stage/physical-idols.log"
 if grep -Eq "ERROR:|SCRIPT ERROR:" "$stage/"*.log; then exit 1; fi
-
-"$godot" --headless --path "$stage" --script res://physical_idols_test.gd

@@ -9,3 +9,7 @@ Targeted assessment: 5B.4 FRAMEWORK; M5 save/session/observation extension; Conv
 Private idol/presentation collection is absent from checkout. Explicit temporary geometric packages, logs and partial stone screen; no masters changed or private files staged. No configured Tribal validity, NPC hunting, fire destruction UI, bag/stash implementation or deployment.
 
 Next: finish fixture launcher, tests, parse checks and integrated build. Device/rendered evidence outstanding. Do not treat this checkpoint as acceptance.
+
+Implementation checkpoint superseding the in-progress notes: playable native launcher and separate unpublished synthetic-cast Web artifact now exist. Lifecycle tests: 43 pass; real loaded fixture: 19 pass; existing registry 23, object interactions 31, information privacy 11 pass. Browser launch at 956×440 succeeds without page/console errors. See VALIDATION for exact limits and the six unchanged baseline transcript UI failures. Full suite is not green; owner-device acceptance remains outstanding. No merges, deployments, infrastructure edits or delegation.
+
+Resume by checking this branch and working tree, then OWNER_TESTING and ARCHITECTURE. Next action is owner review of the physical loop and explicit resolution of the baseline transcript-test mismatch; do not start NPC hunting, counterfeits, Tribal rules or subsequent milestones. Private artwork integration requires authorized source access. Keep existing saves/checkpoints intact.

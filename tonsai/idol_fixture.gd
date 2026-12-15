@@ -97,7 +97,7 @@ func refresh() -> void:
         list.add_child(camp.hud._label("Wrapped package" if row.kind=="package" else str(row.kind).capitalize(),16))
         list.add_child(camp.hud._button("Examine possession",func() -> void:
             if authority.act(owner,id,"examine_owned").ok:message.text=authority.appearance(id)))
-        if row.kind=="package":list.add_child(camp.hud._button("Open privately",func() -> void: authority.act(owner,id,"open")))
+        if row.kind=="package":list.add_child(camp.hud._button("Open package",func() -> void: authority.act(owner,id,"open")))
         if row.kind in ["note","clue"]:list.add_child(camp.hud._button("Read",func() -> void:
             if authority.act(owner,id,"read").ok:message.text=authority.note_text(id)))
         for npc: TonsaiNpc in camp.inhabitants:

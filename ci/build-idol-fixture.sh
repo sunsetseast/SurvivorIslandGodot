@@ -2,14 +2,14 @@
 # Build a separate unpublished diagnostic artifact from an already verified Tonsai stage.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-godot="${GODOT_BIN:-/usr/local/bin/godot}"
+godot="${GODOT_BIN:-${XDG_BIN_HOME:-$HOME/.local/bin}/godot-4.7.2}"
 test "$("$godot" --version)" = "4.7.2.stable.official.ed1daf0bf"
 test -f build/tonsai-project/tonsai/generated/navigation.res
 stage="$PWD/build/idol-fixture-project"
 output="$PWD/build/idol-fixture"
 test ! -e "$stage"
 mkdir -p "$stage" "$output"
-cp -R build/tonsai-project/. "$stage/"
+tar -C build/tonsai-project --exclude=./private_cast --exclude=./private_brand --exclude=./.godot -cf - . | tar -C "$stage" -xf -
 # Never inherit private catalogs/branding into a diagnostic artifact.
 test ! -d "$stage/private_cast"
 test ! -d "$stage/private_brand"
