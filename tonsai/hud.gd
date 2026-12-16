@@ -42,6 +42,8 @@ var condition_detail := false
 var _water_completion := 0
 var _period := ""
 
+var fixture_diagnostics := false
+var inspection_open := false
 var gather_button: Button
 var place_button: Button
 
@@ -160,16 +162,17 @@ func _layout() -> void:
     eat_button.position = rest_button.position + Vector2(157, 0)
     fruit_button.position = rest_button.position + Vector2(314, 0)
     tribe_water_button.position = drink_button.position + Vector2(157, 0)
-    quality_button.position = Vector2(safe.end.x - 147, safe.position.y)
-    reset_button.position = quality_button.position - Vector2(157, 0)
-    sensitivity_button.position = reset_button.position - Vector2(157, 0)
     run_button.position = Vector2(safe.end.x - 147, safe.end.y - 54)
     dive_button.position = run_button.position
-    sky_button.position = quality_button.position + Vector2(0, 58)
-    steering_button.position = reset_button.position + Vector2(0, 58)
-    controller_button.position = sensitivity_button.position + Vector2(0, 58)
-    diagnostics_button.position = controller_button.position + Vector2(0, 58)
-    trace_button.position = diagnostics_button.position + Vector2(157, 0)
+    if not fixture_diagnostics:
+        quality_button.position = Vector2(safe.end.x - 147, safe.position.y)
+        reset_button.position = quality_button.position - Vector2(157, 0)
+        sensitivity_button.position = reset_button.position - Vector2(157, 0)
+        sky_button.position = quality_button.position + Vector2(0, 58)
+        steering_button.position = reset_button.position + Vector2(0, 58)
+        controller_button.position = sensitivity_button.position + Vector2(0, 58)
+        diagnostics_button.position = controller_button.position + Vector2(0, 58)
+        trace_button.position = diagnostics_button.position + Vector2(157, 0)
     diagnostics.position = safe.position + Vector2(0, 76)
     nearby_button.position = Vector2(safe.end.x - 147, safe.end.y - 112)
     var width := minf(445.0, safe.size.x - 24.0)
@@ -203,7 +206,7 @@ func _button(value: String, action: Callable) -> Button:
 
 func refresh() -> void:
     if conversation != null: conversation.refresh() # engineering hookup (UI_CONTRACT §1)
-    var docked := _conversation_docked()
+    var docked := _conversation_docked() or inspection_open
     if camp.island_panel!=null:
         for button: BaseButton in [quality_button,reset_button,sensitivity_button,steering_button,controller_button,diagnostics_button,trace_button]:button.visible=not docked
         if not camp._review:

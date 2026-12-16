@@ -120,7 +120,7 @@ func act(actor: String, target: String, operation: String, recipient := "") -> D
     return {"ok":true}
 
 func note_text(id: String) -> String:
-    if state.items[id].kind=="clue":return "Examine the hollow log beyond the stone screen. A clue is not required to examine any cavity."
+    if state.items[id].kind=="clue":return "Examine the hollow stump beyond the fallen roots. A clue is not required to examine any cavity."
     return "Congratulations. You found a hidden immunity idol. "+str(state.rules.label)+". "+str(state.rules.validity)
 
 func appearance(id: String) -> String:
