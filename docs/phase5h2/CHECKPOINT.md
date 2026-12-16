@@ -1,0 +1,11 @@
+# Phase 5H.2 checkpoint
+
+Base: PR #41 draft head `7f103718ad32ad2b0cfb4aa4fb7f99141fa7c72b`, compatible documentation-only successor to functional checkpoint `4e5f04560afda48e138c154ad0a214ef378ad7fc`. Separate branch `development/phase5h2-environmental-hunting`.
+
+Scope: distributed authored Tonsai placements, physical clues, cavity/dig/uncover operations using PhysicalIdols, and separate assisted/unassisted review modes. Existing private artwork and temporary usable UI are reused. No later NPC hunting or UI redesign.
+
+Survey: existing generated Tonsai layout contains twelve natural landmarks, trails, surface candidates and camp facilities. Actual terrain/navmesh/capsule survey found reachable clear ground beside all twelve. Existing metadata alone does not prove physical reach: candidate approaches must satisfy the current 0.85 m authority. New authored ground placements will be validated against actual scene contact, collision and paths. Masters remain unchanged. Private survey artifacts stay outside source control.
+
+Compatibility decision: placement state v2 has an immutable, seeded authored catalog manifest. A new envelope version explicitly fences it from historical diagnostic v1 and no-idol saves. Existing saves never gain idols automatically. The review profile demonstrates one of each of five methods; this is not a season count/distribution policy.
+
+Next: implementation, focused native/rendered/touch validation, separate owner-only candidate. Preserve prior evidence and deployments. Owner review pending.
