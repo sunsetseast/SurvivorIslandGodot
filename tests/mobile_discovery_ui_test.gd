@@ -49,8 +49,13 @@ func run() -> void:
     for npc in camp.inhabitants:npc.delay=10000
     for child in camp.get_children():
         if child is TonsaiIdolFixture:fixture=child
+    var saves: Array[int]=[0,0]
+    fixture.add_testing_action("Save fixture",func() -> void:saves[0]+=1,true)
+    fixture.add_testing_action("Load fixture",func() -> void:saves[1]+=1,true)
     check(not fixture.panel.visible and not fixture.testing.visible,"exploration starts without empty diagnostic panels")
     check(camp.interaction._bounds["cache-1"].size.z<.4,"partial cover is separate from package pick bounds")
+    var shortcut_pressed: Array[bool]=[false]
+    find_button(fixture.testing,"Go to discovery area").pressed.connect(func() -> void:shortcut_pressed[0]=true)
     for dims: Vector2i in [Vector2i(956,440),Vector2i(844,390),Vector2i(812,375)]:
         root.size=dims;root.content_scale_size=dims;await frames(5)
         camp.hud.touch._resize();camp.hud._layout();fixture._layout()
@@ -60,14 +65,22 @@ func run() -> void:
         check(scroll.get_v_scroll_bar().max_value>scroll.get_v_scroll_bar().page,"long testing menu actually overflows")
         var before:=camp.player.sensitivity
         var yaw:=camp.player.yaw
-        var point:=find_button(fixture.testing,"Go to discovery area").get_global_rect().get_center()
-        touch(point,true)
-        for i in 8:
-            drag(point-Vector2(0,float(i+1)*16));await frames(1)
-        touch(point-Vector2(0,128),false);await frames(4)
+        shortcut_pressed[0]=false
+        for pass_index in 2:
+            var swipe_point:=fixture.testing.scroll.get_global_rect().get_center()
+            touch(swipe_point,true)
+            for i in 8:
+                drag(swipe_point-Vector2(0,float(i+1)*12));await frames(1)
+            touch(swipe_point-Vector2(0,96),false);await frames(4)
         check(scroll.scroll_vertical>40,"real touch drag scrolls testing menu "+str(dims))
+        check(not shortcut_pressed[0],"scroll never activates the testing shortcut")
         check(camp.player.sensitivity==before,"scroll never activates settings")
         check(is_equal_approx(camp.player.yaw,yaw) and camp.hud.touch.look_finger<0,"scroll does not claim camera")
+        for label: String in ["Save fixture","Load fixture"]:
+            var pinned:=find_button(fixture.testing,label)
+            check(fixture.testing.get_global_rect().encloses(pinned.get_global_rect()),"save/load remain visible after scrolling "+str(dims))
+            await tap(pinned)
+        check(saves[0]>0 and saves[0]==saves[1],"pinned save/load taps activate exactly once")
         var controller_before:=camp.player.controller_b
         await tap(camp.hud.controller_button)
         check(camp.player.controller_b!=controller_before,"existing controller preference activates after scrolling")

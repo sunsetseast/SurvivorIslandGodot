@@ -18,7 +18,7 @@ func start() -> void:
     provider=FixtureSave.new(LocalDataStore.new("physical-idol-fixture"),cast)
     if generated:DirAccess.remove_absolute(SurvivorContestantCatalog.PRIVATE_PATH)
     show_camp(host)
-func show_camp(host: LocalGameSession) -> void:
+func show_camp(host: LocalGameSession, notice := "") -> void:
     camp=load("res://tonsai/camp.tscn").instantiate()
     camp.session=host;provider.live_session=host
     root.add_child(camp)
@@ -26,14 +26,15 @@ func show_camp(host: LocalGameSession) -> void:
     for child in camp.get_children():
         if child is TonsaiIdolFixture:fixture=child
     var status:=fixture.testing_status
+    if not notice.is_empty():status.text=notice
     fixture.add_testing_action("Save fixture",func() -> void:
         var previous:=provider.inspect(1)
         var result:=provider.write(1,host.checkpoint(),int(previous.get("save_revision",0)))
-        status.text=str(result.status))
+        status.text="Saved" if result.status=="valid" else "Save failed: "+str(result.status),true)
     fixture.add_testing_action("Load fixture",func() -> void:
         var previous:=provider.inspect(1)
         if previous.status!="valid":status.text=str(previous.status);return
         var result:=provider.restore(previous.raw)
         if not result.ok:status.text=str(result.reason);return
         camp.queue_free();host.close_island_conversations()
-        call_deferred("show_camp",result.session))
+        call_deferred("show_camp",result.session,"Loaded"),true)

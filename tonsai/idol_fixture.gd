@@ -14,6 +14,7 @@ var possessions_button: Button
 var testing_button: Button
 var testing: IslandActionPanel
 var testing_status: Label
+var _save_row: HBoxContainer
 var _selected_item := ""
 var _giving := false
 var _notice := ""
@@ -104,8 +105,16 @@ func open_testing() -> void:
     if art!=null:art.close()
     testing.scroll.scroll_vertical=0;testing.show();_layout()
 
-func add_testing_action(label: String, action: Callable) -> void:
-    testing.body.add_child(IslandActionPanel.button(label,action))
+func add_testing_action(label: String, action: Callable, pinned := false) -> void:
+    var button:=IslandActionPanel.button(label,action)
+    if not pinned:
+        testing.body.add_child(button);return
+    if _save_row==null:
+        testing_status.reparent(testing.footer)
+        _save_row=HBoxContainer.new();testing.footer.add_child(_save_row)
+        testing.footer.show()
+    button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    _save_row.add_child(button)
 
 func go_to_discovery() -> void:
     camp.gathering.release_press();camp.hud.touch.cancel()
