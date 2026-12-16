@@ -86,7 +86,7 @@ func open_possessions() -> void:
 func open_testing() -> void:
     panel.hide();camp.interaction.clear_selection()
     if art!=null:art.close()
-    testing.show();_layout()
+    testing.scroll.scroll_vertical=0;testing.show();_layout()
 
 func add_testing_action(label: String, action: Callable) -> void:
     testing.body.add_child(IslandActionPanel.button(label,action))
@@ -97,7 +97,7 @@ func go_to_discovery() -> void:
     camp.player.global_position=camp.gathering.ground([-1.5,0,-42.5])+Vector3.UP*.05
     camp.player.velocity=Vector3.ZERO
     camp.player.yaw=0;camp.player.pitch=-.25
-    camp.player.set_heading(PI);camp.player.reset_camera()
+    camp.player.set_heading(PI);camp.player.sync_camera();camp.player.reset_camera()
 
 func _render_possessions() -> void:
     panel.clear_body()
@@ -190,13 +190,13 @@ func refresh() -> void:
         if anchor.mode=="cavity":
             var actions: Array=[{"operation":"examine_cavity","target":id,"label":"Examine cavity"}]
             if authority.knows(owner,id) and not item.is_empty():actions.append({"operation":"retrieve","target":id,"label":"Retrieve wrapped object"})
-            camp.interaction.register_physical(id,node,{"name":"Hollow log","category":"natural_cavity","actions":actions,"guard":guard,"execute":perform})
+            camp.interaction.register_physical(id,node,{"name":"Hollow log","category":"natural_cavity","anchor_offset":Vector3(0,.31,.35),"actions":actions,"guard":guard,"execute":perform})
             # Actual contents appear only through examination, never a hidden locator.
             var contents:=node.get_node_or_null("Contents")
             if contents!=null:contents.queue_free();node.remove_child(contents)
             if authority.knows(owner,id) and not item.is_empty():
                 var prop:=Node3D.new();prop.name="Contents";node.add_child(prop)
-                if not _place_art("package",prop,.08):
+                if not _place_art("package",prop,.16):
                     box(prop,Vector3(0,.15,0),Vector3(.22,.17,.22),Color("a08a63"),false)
         else:
             node.visible=not item.is_empty()

@@ -1,0 +1,136 @@
+extends SceneTree
+var checks:=0
+var failures:=0
+var camp: TonsaiCamp
+var fixture: TonsaiIdolFixture
+var host: LocalGameSession
+var owner: String
+var finger:=100
+func check(ok: bool, label: String) -> void:
+    checks+=1
+    if not ok:failures+=1;printerr("FAIL: ",label)
+func _initialize() -> void:call_deferred("run")
+func frames(count := 3) -> void:
+    for i in count:await physics_frame
+func touch(point: Vector2, pressed: bool, id := 100, canceled := false) -> void:
+    var event:=InputEventScreenTouch.new();event.index=id;event.position=point;event.pressed=pressed;event.canceled=canceled
+    root.push_input(event,true)
+func drag(point: Vector2, id := 100) -> void:
+    var event:=InputEventScreenDrag.new();event.index=id;event.position=point;root.push_input(event,true)
+func tap(button: Button) -> void:
+    check(button!=null and button.is_visible_in_tree(),"tap target visible: "+(button.text if button!=null else "missing"))
+    if button==null:return
+    var point:=button.get_global_rect().get_center()
+    touch(point,true);await frames(2);touch(point,false);await frames(3)
+func find_button(parent: Node, text: String) -> Button:
+    for child in parent.get_children():
+        if child is Button and child.text==text:return child
+        var found:=find_button(child,text)
+        if found!=null:return found
+    return null
+func fits(panel: IslandActionPanel, label: String) -> void:
+    var rect:=Rect2(Vector2.ZERO,Vector2(root.size))
+    check(rect.encloses(panel.get_global_rect()),label+" fits viewport")
+    check(panel.get_global_rect().encloses(panel.close_button.get_global_rect()),label+" close always visible")
+func run() -> void:
+    root.size=Vector2i(956,440);root.content_scale_size=root.size
+    var cast:=SurvivorContestantCatalog.new("res://diagnostics/idol_cast.json")
+    var config:=OpeningFixture.config(cast)
+    var packet:=SurvivorOpeningHandoff.build(OpeningFixture.session(config,cast).result(),config,cast)
+    var sim:=SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
+    sim.configure(config,cast);sim.initialize_opening(packet,9)
+    host=LocalGameSession.new(sim,sim.player_id);host.enable_island_conversations()
+    host.physical_idols=PhysicalIdols.new(host,PhysicalIdols.fixture())
+    owner=sim.contestant_for(sim.player_id)
+    camp=load("res://tonsai/camp.tscn").instantiate();camp.session=host;root.add_child(camp)
+    await frames(30)
+    for npc in camp.inhabitants:npc.delay=10000
+    for child in camp.get_children():
+        if child is TonsaiIdolFixture:fixture=child
+    check(not fixture.panel.visible and not fixture.testing.visible,"exploration starts without empty diagnostic panels")
+    for dims: Vector2i in [Vector2i(956,440),Vector2i(844,390),Vector2i(812,375)]:
+        root.size=dims;root.content_scale_size=dims;await frames(5)
+        camp.hud.touch._resize();camp.hud._layout();fixture._layout()
+        await tap(fixture.testing_button)
+        fixture._layout();await frames(5);fits(fixture.testing,"testing "+str(dims))
+        var scroll:=fixture.testing.scroll
+        check(scroll.get_v_scroll_bar().max_value>scroll.get_v_scroll_bar().page,"long testing menu actually overflows")
+        var before:=camp.player.sensitivity
+        var yaw:=camp.player.yaw
+        var point:=find_button(fixture.testing,"Go to discovery area").get_global_rect().get_center()
+        touch(point,true)
+        for i in 8:
+            drag(point-Vector2(0,float(i+1)*16));await frames(1)
+        touch(point-Vector2(0,128),false);await frames(4)
+        check(scroll.scroll_vertical>40,"real touch drag scrolls testing menu "+str(dims))
+        check(camp.player.sensitivity==before,"scroll never activates settings")
+        check(is_equal_approx(camp.player.yaw,yaw) and camp.hud.touch.look_finger<0,"scroll does not claim camera")
+        await tap(fixture.testing.close_button)
+        check(not fixture.testing.visible,"fixed close dismisses after scrolling")
+        await tap(fixture.possessions_button)
+        await frames(3);fixture._layout();fits(fixture.panel,"empty belongings "+str(dims))
+        check(fixture.panel.scroll.get_v_scroll_bar().max_value<=fixture.panel.scroll.get_v_scroll_bar().page,"empty belongings never needs scrolling")
+        await tap(fixture.panel.close_button)
+    root.size=Vector2i(956,440);root.content_scale_size=root.size;await frames(5)
+    var point: Vector3=fixture.nodes["cache-2"].global_position
+    camp.player.set_process(false);camp.player.set_physics_process(false)
+    camp.player.global_position=point+Vector3(0,.03,.65)
+    camp.player.camera.global_position=point+Vector3(0,1.5,2.5);camp.player.camera.look_at(point+Vector3.UP*.2)
+    await frames(3)
+    var interaction:=camp.interaction;interaction._owner=owner
+    print("CAVITY_UI_PROBE ",interaction.blocked()," ",interaction.visible_object("cache-2")," ",camp.player.camera.global_position," ",interaction.anchor("cache-2"))
+    interaction._select("cache-2");interaction._process(.3)
+    await frames(4)
+    await tap(find_button(interaction.panel,"Inspect"));interaction._process(.3);await frames(3)
+    fits(interaction.panel,"one-action cavity")
+    check(interaction.panel.scroll.get_v_scroll_bar().max_value<=interaction.panel.scroll.get_v_scroll_bar().page,"one cavity action fully visible without scroll")
+    await tap(find_button(interaction.panel,"Examine cavity"));interaction._process(.3);await frames(4)
+    check(host.physical_idols.knows(owner,"cache-2"),"UI examination discovers actual contents")
+    check(interaction.panel.scroll.get_v_scroll_bar().max_value<=interaction.panel.scroll.get_v_scroll_bar().page,"two cavity actions fully visible without scroll")
+    await tap(find_button(interaction.panel,"Retrieve wrapped object"));interaction._process(.3);await frames(3)
+    check("cache-2-package" in host.physical_idols.inventory(owner),"UI retrieves actual wrapped package")
+    check("cache-2-idol" not in host.physical_idols.inventory(owner),"retrieval remains opaque")
+    camp.player.global_position+=Vector3(0,0,2);await frames(3)
+    await tap(fixture.possessions_button)
+    await tap(find_button(fixture.panel,"Wrapped package"))
+    await tap(find_button(fixture.panel,"Open package"))
+    check(host.physical_idols.inventory(owner).size()==3,"delayed UI opening yields independent components")
+    await tap(find_button(fixture.panel,"Rules note"))
+    await tap(find_button(fixture.panel,"Read note"))
+    check(host.physical_idols.knows(owner,"cache-2-note:read"),"UI reading records private knowledge")
+    check(fixture.art.panel.visible,"original note presents after UI reading")
+    await tap(find_button(fixture.art.panel,"Back"))
+    check(fixture.panel.visible and not fixture.art.panel.visible,"art back returns to selected possession")
+    await tap(fixture.panel.close_button)
+    var npc: TonsaiNpc=camp.inhabitants[0]
+    npc.global_position=camp.player.global_position+Vector3(.4,0,0)
+    npc.set_physics_process(false)
+    await frames(3)
+    await tap(fixture.possessions_button)
+    await tap(find_button(fixture.panel,"Give…"))
+    await tap(find_button(fixture.panel,"Give to "+npc.display_name))
+    check(host.physical_idols.state.items["cache-2-note"].owner==npc.contestant,"UI transfers note independently")
+    check(host.physical_idols.state.items["cache-2-idol"].owner==owner,"note transfer preserves separate idol ownership")
+    check(host.physical_idols.knows(owner,"cache-2-note:read"),"note transfer retains prior private knowledge")
+    await tap(fixture.panel.close_button)
+    await tap(fixture.testing_button)
+    var scroll:=fixture.testing.scroll
+    var spot:=find_button(fixture.testing,"Go to discovery area").get_global_rect().get_center()
+    touch(spot,true,401);drag(spot-Vector2(0,60),401);await frames(2)
+    touch(spot-Vector2(0,60),false,401,true);await frames(2)
+    check(scroll._finger<0 and camp.hud.touch.look_finger<0,"canceled UI swipe clears both ownership paths")
+    await tap(fixture.testing.close_button)
+    # Both independent owners remain available outside the compact action sheet.
+    camp.player.set_process(true);camp.player.set_physics_process(true);camp.player.sync_camera()
+    var start:=camp.player.global_position;var yaw:=camp.player.yaw
+    var left:=Vector2(100,root.size.y-65);var right:=Vector2(460,240)
+    touch(left,true,301);drag(left+Vector2(0,-35),301)
+    touch(right,true,302);drag(right+Vector2(50,0),302)
+    await frames(20)
+    check(camp.player.global_position.distance_to(start)>.1,"ordinary left-finger movement preserved")
+    check(not is_equal_approx(camp.player.yaw,yaw),"independent right-finger camera preserved")
+    touch(right+Vector2(50,0),false,302);touch(left,false,301);await frames(3)
+    check(camp.hud.touch.move_finger<0 and camp.hud.touch.look_finger<0,"both touch owners release")
+    camp.free();host.close_island_conversations()
+    print("Mobile discovery UI: ",checks," checks; ",failures," failures")
+    quit(1 if failures else 0)

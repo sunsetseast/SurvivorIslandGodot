@@ -8,6 +8,15 @@ var _start_y := 0.0
 var _start_scroll := 0
 var _dragging := false
 
+func _ready() -> void:
+    visibility_changed.connect(func() -> void:
+        if not is_visible_in_tree():cancel_touch())
+
+func _notification(what: int) -> void:
+    if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+        cancel_touch()
+
+
 func _input(event: InputEvent) -> void:
     if not is_visible_in_tree():
         return

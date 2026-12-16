@@ -22,7 +22,7 @@ static func build(parent: Node3D, camp: TonsaiCamp, hollow := true) -> void:
             quad(surface,point(5,segment,false),point(5,segment+1,false),point(5,segment,true),point(5,segment+1,true),0,segment)
     # Solid back end; the open front is physically accessible to the examining actor.
     for segment in 20:
-        surface.set_uv(Vector2(.5,.5));surface.add_vertex(Vector3(0,.31,-.45))
+        surface.set_uv(Vector2(.5,.5));surface.add_vertex(Vector3(0,.31,-.40))
         surface.set_uv(Vector2(0,0));surface.add_vertex(point(0,segment,false))
         surface.set_uv(Vector2(1,0));surface.add_vertex(point(0,segment+1,false))
     surface.generate_normals();surface.index()
@@ -44,7 +44,7 @@ static func point(ring: int, segment: int, inner: bool) -> Vector3:
     var angle:=float(segment)*TAU/20.0
     var ripple:=1.0+.065*sin(angle*3.0+.7)+.035*cos(angle*7.0)
     var radius: float=(.20 if inner else .30)*ripple
-    var z: float=-.45+float(ring)*.18
+    var z: float=-.40+float(ring)*.14
     if ring==5:z+=.028*sin(angle*5.0)+.012*cos(angle*3.0)
     return Vector3(cos(angle)*radius,.31+sin(angle)*radius*.88,z)
 
