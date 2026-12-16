@@ -22,14 +22,16 @@ func _input(event: InputEvent) -> void:
     if not is_visible_in_tree():
         return
     if event is InputEventScreenTouch:
+        # Match CampTouch: keep every 32-bit identifier distinct from -1.
+        var id: int=event.index & 0xffffffff
         if event.pressed and not event.canceled and _finger < 0:
             var bar := get_v_scroll_bar()
             if bar.max_value <= bar.page or not get_global_rect().has_point(event.position):
                 return
-            _finger = event.index
+            _finger = id
             _start_y = _local_y(event.position)
             _start_scroll = scroll_vertical
-        elif event.index == _finger and (not event.pressed or event.canceled):
+        elif id == _finger and (not event.pressed or event.canceled):
             if event.canceled:
                 cancel_touch()
                 return
@@ -39,7 +41,7 @@ func _input(event: InputEvent) -> void:
             # release so it can clear GUI touch focus for this finger.
             _finger = -1
             _dragging = false
-    elif event is InputEventScreenDrag and event.index == _finger:
+    elif event is InputEventScreenDrag and (event.index & 0xffffffff) == _finger:
         var travel := _start_y - _local_y(event.position)
         if not _dragging:
             if absf(travel) < 8.0:
