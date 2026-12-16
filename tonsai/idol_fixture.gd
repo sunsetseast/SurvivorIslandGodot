@@ -62,6 +62,7 @@ func _ready() -> void:
     if IdolArtView.available():
         art=IdolArtView.new();art.camp=camp;camp.hud.add_child(art)
         art.dismissed.connect(open_possessions)
+        art.panel.visibility_changed.connect(_inspection_changed)
     camp.interaction.target_selected.connect(func(_id: String) -> void:
         panel.hide();testing.hide()
         if art!=null:art.close())
@@ -71,13 +72,20 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
     var blocked:=camp.player.locked or camp.hud._conversation_docked() or camp.hud.dialog.visible
     var viewing:=art!=null and art.panel.visible
-    if camp.hud.inspection_open!=viewing:
-        camp.hud.inspection_open=viewing;camp.hud.refresh()
     possessions_button.visible=not blocked and not viewing
     testing_button.visible=not blocked and not viewing
     if blocked:
         panel.hide();testing.hide()
         if art!=null:art.close()
+
+func _inspection_changed() -> void:
+    if not is_inside_tree() or not camp.hud.is_inside_tree():return
+    var viewing:=art!=null and art.panel.visible
+    camp.hud.inspection_open=viewing
+    var blocked:=camp.player.locked or camp.hud._conversation_docked() or camp.hud.dialog.visible
+    possessions_button.visible=not blocked and not viewing
+    testing_button.visible=not blocked and not viewing
+    camp.hud.refresh()
 
 func _layout() -> void:
     var safe:=IslandActionPanel.surface(_ui,camp.hud.touch.safe)

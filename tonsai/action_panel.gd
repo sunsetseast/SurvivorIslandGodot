@@ -9,6 +9,7 @@ var close_button: Button
 var back_button: Button
 var scroll: SurvivorMenuScroll
 var body: VBoxContainer
+var footer: VBoxContainer
 var _safe := Rect2()
 var _width := 300.0
 var _top := 64.0
@@ -31,6 +32,9 @@ func _init(title := "") -> void:
     scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL;column.add_child(scroll)
     body=VBoxContainer.new();body.add_theme_constant_override("separation",4)
     body.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(body)
+    footer=VBoxContainer.new();footer.add_theme_constant_override("separation",4)
+    column.add_child(footer);footer.hide()
+    footer.minimum_size_changed.connect(_queue_measure)
     body.minimum_size_changed.connect(_queue_measure)
     scroll.minimum_size_changed.connect(_queue_measure)
     visibility_changed.connect(func() -> void:
@@ -48,6 +52,11 @@ static func button(label: String, action: Callable) -> Button:
 func clear_body() -> void:
     scroll.cancel_touch()
     for child in body.get_children():body.remove_child(child);child.queue_free()
+    clear_footer()
+
+func clear_footer() -> void:
+    for child in footer.get_children():footer.remove_child(child);child.queue_free()
+    footer.hide()
 
 func layout_in(safe: Rect2, width := 300.0, top := 64.0, bottom := 74.0) -> void:
     _safe=safe;_width=width;_top=top;_bottom=bottom
@@ -65,7 +74,8 @@ func _settle_measure() -> void:
 
 func _measure() -> void:
     if _safe.size==Vector2.ZERO:return
-    var available:=maxf(100,_safe.size.y-_top-_bottom-64)
+    var fixed:=footer.get_combined_minimum_size().y+4 if footer.visible else 0.0
+    var available:=maxf(24,_safe.size.y-_top-_bottom-64-fixed)
     # Fix width before measuring wrapped text. No mandatory scroll for short lists.
     scroll.custom_minimum_size.x=minf(_width,_safe.size.x)-20
     body.size.x=scroll.custom_minimum_size.x

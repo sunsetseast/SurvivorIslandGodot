@@ -92,6 +92,11 @@ func run() -> void:
     check(camp.interaction.panel.visible,"ordinary spring inspection visible")
     check(camp.interaction.options("spring").size()==2,"ordinary spring has two contextual actions")
     check(camp.interaction.panel.scroll.get_v_scroll_bar().max_value<=camp.interaction.panel.scroll.get_v_scroll_bar().page,"two disabled ordinary actions fit 812x375 without scroll")
+    camp.interaction.details.text="Detailed contents\n".repeat(12)
+    camp.interaction.panel.layout_in(camp.interaction.layout_surface(Vector2(812,375)))
+    await frames(5)
+    for action in camp.interaction.panel.footer.get_children():
+        check(camp.interaction.panel.get_global_rect().encloses(action.get_global_rect()),"short-list actions stay pinned even with long details")
     camp.interaction.clear_selection()
     root.size=Vector2i(956,440);root.content_scale_size=root.size;await frames(5)
     var point: Vector3=fixture.nodes["cache-2"].global_position

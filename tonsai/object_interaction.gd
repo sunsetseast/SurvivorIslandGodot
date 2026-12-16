@@ -260,6 +260,7 @@ func _inspect() -> void:
         var selection_signature: String="selection:"+id
         if _signature==selection_signature:return
         _signature=selection_signature
+        panel.clear_footer()
         details.text=str(row.name)
         details.hide()
         for child in actions.get_children():
@@ -293,6 +294,7 @@ func _inspect() -> void:
     var signature := text+JSON.stringify(descriptors)
     if signature==_signature: return
     _signature=signature
+    panel.clear_footer()
     details.text=text.strip_edges()
     details.visible=not details.text.is_empty()
     for child in actions.get_children():
@@ -312,7 +314,9 @@ func _inspect() -> void:
             button.button_up.connect(func() -> void:camp.gathering.release_press())
         else:
             button.pressed.connect(func() -> void:execute(id,captured))
-        actions.add_child(button)
+        if descriptors.size()<=2:
+            panel.footer.add_child(button);panel.footer.show()
+        else:actions.add_child(button)
 
 func clear_selection() -> void:
     camp.gathering.release_press()
