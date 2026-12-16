@@ -1,0 +1,7 @@
+# Phase 5H.1A mobile refinement checkpoint
+
+Separate branch `development/phase5h1a-mobile-refinement`, based on eeb0afe. Owner iPhone testing rejected acceptance: permanently empty possession panel, clipped shared inspection action, touch scrolling unusable, and crude box cavities. Original candidate/PR #40/art masters/private Sites remain preserved. No authority, save schema or season-rule changes.
+
+Diagnosis: shared world and possession panels used plain ScrollContainer despite touch-to-mouse emulation being disabled; existing SurvivorMenuScroll already handles this in account menus. World actions also executed on touch down before a scroll could cancel a press. Fixed short content height budget and large duplicated status text caused clipping. Reuse existing touch scroller and theme, compact common action panel with fixed close, release activation except continuous harvest. Possessions are a dismissible owner-only list/detail view; testing menu hosts existing settings callbacks and fixture save/load plus optional diagnostic relocation.
+
+In progress: provisional irregular fallen-root shell with approved coastal bark/fern reuse, equivalent empty/occupied geometry; focused headless and actual rendered multitouch/swipe verification at 956×440, 844×390, 812×375. No owner-device acceptance, final screenshots or private delivery yet. Next: import private staged copy, fix genuine parse/geometry/input defects, run focused tests and capture exact-head evidence before private handoff.

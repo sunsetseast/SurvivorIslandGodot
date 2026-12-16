@@ -1,6 +1,7 @@
 class_name IslandObjectInteraction
 extends Node
 ## Adapts existing physical props. Never owns inventory, equipment or quantities.
+signal target_selected(id: String)
 var camp: TonsaiCamp
 var registry := IslandInteractionRegistry.new()
 var _nodes: Dictionary = {}
@@ -20,7 +21,7 @@ var queries := 0
 var processing_usec := 0
 var samples := 0
 var _ui: Control
-var panel: PanelContainer
+var panel: IslandActionPanel
 var details: Label
 var actions: VBoxContainer
 var assist: Button
@@ -48,18 +49,14 @@ func _ready() -> void:
     _ui.theme=camp.hud.theme
     camp.hud.add_child(_ui)
     camp.hud.touch.world_tapped.connect(select_at)
-    panel = PanelContainer.new()
+    panel = IslandActionPanel.new("Interact")
     panel.theme = camp.hud.theme
     _ui.add_child(panel)
-    var scroll := ScrollContainer.new()
-    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    panel.add_child(scroll)
-    actions = VBoxContainer.new()
-    actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    scroll.add_child(actions)
-    details = camp.hud._label("", 17)
-    details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    actions=panel.body
+    details = camp.hud._label("",14)
+    details.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     actions.add_child(details)
+    panel.dismissed.connect(clear_selection)
     panel.hide()
     assist = camp.hud._button("Inspect focus", func() -> void:
         if not _focus.is_empty(): _select(_focus))
@@ -134,12 +131,10 @@ func _process(delta: float) -> void:
             label_rects.append(rect)
     assist.visible = not blocked() and not _focus.is_empty() and registry.selected.is_empty()
     assist.position = Vector2(safe.end.x-170,safe.end.y-172)
-    var panel_height := minf(210,safe.size.y-206)
-    panel.get_child(0).custom_minimum_size = Vector2(0,maxf(80,panel_height-24))
-    panel.size = Vector2(270,panel_height)
-    panel.position = Vector2(safe.end.x-panel.size.x,safe.position.y+122)
     panel.visible = not blocked() and not registry.selected.is_empty()
-    if panel.visible: _inspect()
+    if panel.visible:
+        _inspect()
+        panel.layout_in(safe)
     locator.visible = not blocked() and not _locator.is_empty() and Time.get_ticks_msec()<_locator_until
     locator.position = Vector2(safe.position.x+170,safe.end.y-54)
     if locator.visible:
@@ -149,6 +144,9 @@ func _process(delta: float) -> void:
         var forward := -camp.player.camera.global_basis.z.dot(offset)
         var bearing := "Ahead" if forward>absf(side) else "Behind" if -forward>absf(side) else "Right" if side>0 else "Left"
         locator.text = "%s · last seen %dm · Dismiss" % [bearing,roundi(distance)]
+    if panel.visible:
+        for label: Label in _labels:
+            if label.visible and label.get_rect().intersects(panel.get_rect()):label.hide()
     processing_usec += Time.get_ticks_usec()-start
     samples += 1
 
@@ -242,6 +240,7 @@ var _mouse_time := 0
 
 func _select(id: String) -> void:
     if registry.select(_owner,id):
+        target_selected.emit(id)
         camp.gathering.release_press()
         _signature=""
         _inspected=""
@@ -256,20 +255,22 @@ func _inspect() -> void:
     var id := registry.selected
     var row := registry.describe(_owner,id,true)
     if row.is_empty(): return
+    panel.heading.text=str(row.name)
     if _inspected!=id:
         var selection_signature: String="selection:"+id
         if _signature==selection_signature:return
         _signature=selection_signature
         details.text=str(row.name)
+        details.hide()
         for child in actions.get_children():
             if child!=details:actions.remove_child(child);child.queue_free()
-        actions.add_child(camp.hud._button("Inspect",func() -> void:
+        actions.add_child(IslandActionPanel.button("Inspect",func() -> void:
             _inspected=id;_signature="";_inspect()))
-        actions.add_child(camp.hud._button("Clear selection",func() -> void:
-            registry.selected="";panel.hide()))
         return
     var descriptors := options(id)
-    var text := str(row.name)+"\n"+str(registry._entries[id].get("availability","Observed available"))
+    var text := ""
+    var availability:=str(registry._entries[id].get("availability",""))
+    if availability!="Observed available":text=availability
     var seen:=registry.locate(_owner,id)
     if not seen.is_empty() and not str(seen.get("carrier","")).is_empty():
         var cast: Dictionary=camp.session.view("tonsai").cast
@@ -284,7 +285,7 @@ func _inspect() -> void:
         for type: String in counts: text += "\n%s ×%d" % [type.replace("_"," "),counts[type]]
     var source: Dictionary = camp.gathering.projection.get("sources",{}).get(id,{})
     if not source.is_empty(): text += "\n"+("Ready to harvest" if source.active else "Depleted · regrows at dawn")
-    if row.name=="Unfamiliar object": text="Unfamiliar object\nMove closer and deliberately examine it."
+    if row.name=="Unfamiliar object": text="Examine within reach to identify it."
     var task: Dictionary=camp.gathering.projection.get("actions",{}).get(_owner,{})
     if not task.is_empty() and task.target==id:text+="\nWorking · %ds" % ceili(maxf(0,float(task.deadline)-camp.local_host.current_tick())/4)
     if row.category=="items": text += "\nLoose resource · carry to stockpile"
@@ -293,19 +294,29 @@ func _inspect() -> void:
     var signature := text+JSON.stringify(descriptors)
     if signature==_signature: return
     _signature=signature
-    details.text=text
+    details.text=text.strip_edges()
+    details.visible=not details.text.is_empty()
     for child in actions.get_children():
         if child!=details: actions.remove_child(child);child.queue_free()
     for descriptor: Dictionary in descriptors:
-        var button := camp.hud._button(str(descriptor.label)+( "\n"+str(descriptor.reason) if not descriptor.reason.is_empty() else ""),func() -> void: pass)
-        button.custom_minimum_size=Vector2(245,44)
-        button.disabled=not descriptor.reason.is_empty()
         var captured := descriptor.duplicate(true)
-        button.button_down.connect(func() -> void: execute(id,captured))
-        button.button_up.connect(func() -> void: camp.gathering.release_press())
+        var button := IslandActionPanel.button(str(descriptor.label),func() -> void: pass)
+        button.disabled=not descriptor.reason.is_empty()
+        if descriptor.operation=="harvest":
+            button.button_down.connect(func() -> void:execute(id,captured))
+            button.button_up.connect(func() -> void:camp.gathering.release_press())
+        else:
+            button.pressed.connect(func() -> void:execute(id,captured))
         actions.add_child(button)
-    actions.add_child(camp.hud._button("Close inspection",func() -> void:
-        camp.gathering.release_press();registry.selected="";panel.hide()))
+        if not descriptor.reason.is_empty():
+            var reason:=camp.hud._label(str(descriptor.reason),13)
+            reason.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+            actions.add_child(reason)
+
+func clear_selection() -> void:
+    camp.gathering.release_press()
+    registry.selected="";_signature="";_inspected="";panel.hide()
+
 
 func options(id: String) -> Array[Dictionary]:
     var result: Array[Dictionary] = []

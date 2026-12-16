@@ -1,0 +1,56 @@
+class_name IslandActionPanel
+extends PanelContainer
+## Shared compact presentation for contextual actions and temporary menus.
+## Commands and item knowledge remain in the existing authorities.
+signal dismissed
+var heading: Label
+var close_button: Button
+var scroll: SurvivorMenuScroll
+var body: VBoxContainer
+
+func _init(title := "") -> void:
+    add_theme_stylebox_override("panel",IslandTheme.surface(Color("#291c12ed"),Color("#8d673b"),10))
+    var column:=VBoxContainer.new();column.add_theme_constant_override("separation",4);add_child(column)
+    var header:=HBoxContainer.new();column.add_child(header)
+    heading=Label.new();heading.text=title;heading.add_theme_font_size_override("font_size",17)
+    heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+    heading.mouse_filter=Control.MOUSE_FILTER_IGNORE;header.add_child(heading)
+    close_button=button("Close",func() -> void:hide();dismissed.emit())
+    close_button.custom_minimum_size.x=64;header.add_child(close_button)
+    scroll=SurvivorMenuScroll.new();scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL;column.add_child(scroll)
+    body=VBoxContainer.new();body.add_theme_constant_override("separation",4)
+    body.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(body)
+    visibility_changed.connect(func() -> void:
+        if not visible:scroll.cancel_touch())
+
+static func button(label: String, action: Callable) -> Button:
+    var result:=Button.new();result.text=label;result.theme_type_variation="CompactButton"
+    result.focus_mode=Control.FOCUS_NONE;result.custom_minimum_size=Vector2(0,44)
+    result.add_theme_font_size_override("font_size",16)
+    result.add_theme_constant_override("outline_size",1)
+    result.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    result.pressed.connect(action)
+    return result
+
+func clear_body() -> void:
+    scroll.cancel_touch()
+    for child in body.get_children():body.remove_child(child);child.queue_free()
+
+func layout_in(safe: Rect2, width := 300.0, top := 64.0, bottom := 74.0) -> void:
+    var available:=maxf(100,safe.size.y-top-bottom-64)
+    # Fix width before measuring wrapped text. No mandatory scroll for short lists.
+    scroll.custom_minimum_size=Vector2(minf(width,safe.size.x)-20,0)
+    body.size.x=scroll.custom_minimum_size.x
+    scroll.custom_minimum_size.y=minf(maxf(body.get_combined_minimum_size().y,1),available)
+    size=Vector2(minf(width,safe.size.x),0)
+    position=Vector2(safe.end.x-size.x,safe.position.y+top)
+
+static func surface(control: Control, safe: Rect2) -> Rect2:
+    var css:=control.get_viewport_rect().size
+    if OS.has_feature("web"):
+        var window:=JavaScriptBridge.get_interface("window")
+        css=Vector2(float(window.innerWidth),float(window.innerHeight))
+    control.scale=control.get_viewport_rect().size/css;control.size=css
+    return Rect2(safe.position/control.scale,safe.size/control.scale).intersection(Rect2(Vector2.ZERO,css)).grow(-12)

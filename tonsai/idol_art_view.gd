@@ -2,6 +2,7 @@ class_name IdolArtView
 extends Control
 ## Optional owner-private presentation adapter. Never discovers or owns items.
 ## The runtime catalog and artwork are staged outside public source control.
+signal dismissed
 var camp: TonsaiCamp
 var catalog: Dictionary={}
 var panel: PanelContainer
@@ -28,7 +29,7 @@ func _ready() -> void:
     var column:=VBoxContainer.new();panel.add_child(column)
     caption=camp.hud._label("",16)
     caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    text_scroll=ScrollContainer.new()
+    text_scroll=SurvivorMenuScroll.new()
     text_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
     text_scroll.add_child(caption);column.add_child(text_scroll)
     viewport_box=SubViewportContainer.new()
@@ -46,9 +47,9 @@ func _ready() -> void:
     var fill:=DirectionalLight3D.new();fill.rotation_degrees=Vector3(-15,145,0);fill.light_energy=.45;world.add_child(fill)
     camera=Camera3D.new();camera.fov=38;world.add_child(camera)
     var buttons:=HBoxContainer.new();column.add_child(buttons)
-    detail_button=camp.hud._button("View cord",_toggle_detail)
+    detail_button=IslandActionPanel.button("View cord",_toggle_detail)
     detail_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;buttons.add_child(detail_button)
-    var dismiss:=camp.hud._button("Close",close)
+    var dismiss:=IslandActionPanel.button("Back",func() -> void:close();dismissed.emit())
     dismiss.size_flags_horizontal=Control.SIZE_EXPAND_FILL;buttons.add_child(dismiss)
     get_viewport().size_changed.connect(layout)
     camp.local_host.physical_idols.changed.connect(_ownership_changed)
