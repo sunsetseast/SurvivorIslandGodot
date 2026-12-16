@@ -34,7 +34,9 @@ func fits(panel: IslandActionPanel, label: String) -> void:
     check(panel.get_global_rect().encloses(panel.close_button.get_global_rect()),label+" close always visible")
 func run() -> void:
     root.size=Vector2i(956,440);root.content_scale_size=root.size
-    var cast:=SurvivorContestantCatalog.new("res://diagnostics/idol_cast.json")
+    var cast:=SurvivorContestantCatalog.new("res://diagnostics/idol_cast.json") if FileAccess.file_exists("res://diagnostics/idol_cast.json") else SurvivorContestantCatalog.new()
+    var generated:=not cast.available
+    if generated:cast=OpeningFixture.catalog()
     var config:=OpeningFixture.config(cast)
     var packet:=SurvivorOpeningHandoff.build(OpeningFixture.session(config,cast).result(),config,cast)
     var sim:=SeasonSimulation.new("a".repeat(32),"b".repeat(32),42)
@@ -48,6 +50,7 @@ func run() -> void:
     for child in camp.get_children():
         if child is TonsaiIdolFixture:fixture=child
     check(not fixture.panel.visible and not fixture.testing.visible,"exploration starts without empty diagnostic panels")
+    check(camp.interaction._bounds["cache-1"].size.z<.4,"partial cover is separate from package pick bounds")
     for dims: Vector2i in [Vector2i(956,440),Vector2i(844,390),Vector2i(812,375)]:
         root.size=dims;root.content_scale_size=dims;await frames(5)
         camp.hud.touch._resize();camp.hud._layout();fixture._layout()
@@ -65,12 +68,31 @@ func run() -> void:
         check(scroll.scroll_vertical>40,"real touch drag scrolls testing menu "+str(dims))
         check(camp.player.sensitivity==before,"scroll never activates settings")
         check(is_equal_approx(camp.player.yaw,yaw) and camp.hud.touch.look_finger<0,"scroll does not claim camera")
+        var controller_before:=camp.player.controller_b
+        await tap(camp.hud.controller_button)
+        check(camp.player.controller_b!=controller_before,"existing controller preference activates after scrolling")
+        await tap(camp.hud.controller_button)
+        check(camp.player.controller_b==controller_before,"both controller modes retained")
         await tap(fixture.testing.close_button)
         check(not fixture.testing.visible,"fixed close dismisses after scrolling")
         await tap(fixture.possessions_button)
         await frames(3);fixture._layout();fits(fixture.panel,"empty belongings "+str(dims))
         check(fixture.panel.scroll.get_v_scroll_bar().max_value<=fixture.panel.scroll.get_v_scroll_bar().page,"empty belongings never needs scrolling")
+        check(fixture.panel.size.y<135,"empty belongings shrinks to its content after wrapping")
         await tap(fixture.panel.close_button)
+    # Disabled ordinary two-action list must also fit the smallest landscape.
+    var spring: Vector3=camp.destinations[&"spring"]
+    camp.player.set_process(false);camp.player.set_physics_process(false)
+    camp.player.global_position=spring+Vector3(0,.03,3)
+    camp.player.camera.global_position=spring+Vector3(0,2,5);camp.player.camera.look_at(spring+Vector3.UP*.45)
+    await frames(3)
+    camp.interaction._owner=owner;camp.interaction._select("spring")
+    camp.interaction._inspected="spring";camp.interaction._signature="";camp.interaction._process(.3)
+    await frames(5)
+    check(camp.interaction.panel.visible,"ordinary spring inspection visible")
+    check(camp.interaction.options("spring").size()==2,"ordinary spring has two contextual actions")
+    check(camp.interaction.panel.scroll.get_v_scroll_bar().max_value<=camp.interaction.panel.scroll.get_v_scroll_bar().page,"two disabled ordinary actions fit 812x375 without scroll")
+    camp.interaction.clear_selection()
     root.size=Vector2i(956,440);root.content_scale_size=root.size;await frames(5)
     var point: Vector3=fixture.nodes["cache-2"].global_position
     camp.player.set_process(false);camp.player.set_physics_process(false)
@@ -79,7 +101,10 @@ func run() -> void:
     await frames(3)
     var interaction:=camp.interaction;interaction._owner=owner
     print("CAVITY_UI_PROBE ",interaction.blocked()," ",interaction.visible_object("cache-2")," ",camp.player.camera.global_position," ",interaction.anchor("cache-2"))
-    interaction._select("cache-2");interaction._process(.3)
+    var screen:=camp.player.camera.unproject_position(point+Vector3.UP*.60)
+    touch(screen,true);await frames(1);touch(screen,false);await frames(4)
+    interaction._process(.3)
+    check(interaction.registry.selected=="cache-2","real world touch selects actual cavity geometry")
     await frames(4)
     await tap(find_button(interaction.panel,"Inspect"));interaction._process(.3);await frames(3)
     fits(interaction.panel,"one-action cavity")
@@ -98,9 +123,12 @@ func run() -> void:
     await tap(find_button(fixture.panel,"Rules note"))
     await tap(find_button(fixture.panel,"Read note"))
     check(host.physical_idols.knows(owner,"cache-2-note:read"),"UI reading records private knowledge")
-    check(fixture.art.panel.visible,"original note presents after UI reading")
-    await tap(find_button(fixture.art.panel,"Back"))
-    check(fixture.panel.visible and not fixture.art.panel.visible,"art back returns to selected possession")
+    if fixture.art!=null:
+        check(fixture.art.panel.visible,"original note presents after UI reading")
+        await tap(find_button(fixture.art.panel,"Back"))
+        check(fixture.panel.visible and not fixture.art.panel.visible,"art back returns to selected possession")
+    else:
+        check(fixture.panel.visible and "Congratulations" in fixture._notice,"public fallback shows authoritative readable note")
     await tap(fixture.panel.close_button)
     var npc: TonsaiNpc=camp.inhabitants[0]
     npc.global_position=camp.player.global_position+Vector3(.4,0,0)
@@ -119,6 +147,14 @@ func run() -> void:
     touch(spot,true,401);drag(spot-Vector2(0,60),401);await frames(2)
     touch(spot-Vector2(0,60),false,401,true);await frames(2)
     check(scroll._finger<0 and camp.hud.touch.look_finger<0,"canceled UI swipe clears both ownership paths")
+    touch(spot,true,402);await frames(1)
+    scroll._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+    check(scroll._finger<0,"focus loss cancels UI scroll ownership")
+    touch(spot,false,402,true);await frames(1)
+    touch(spot,true,403);await frames(1)
+    scroll.get_viewport().size_changed.emit()
+    check(scroll._finger<0,"resize cancels UI scroll ownership")
+    touch(spot,false,403,true);await frames(1)
     await tap(fixture.testing.close_button)
     # Both independent owners remain available outside the compact action sheet.
     camp.player.set_process(true);camp.player.set_physics_process(true);camp.player.sync_camera()
@@ -132,5 +168,6 @@ func run() -> void:
     touch(right+Vector2(50,0),false,302);touch(left,false,301);await frames(3)
     check(camp.hud.touch.move_finger<0 and camp.hud.touch.look_finger<0,"both touch owners release")
     camp.free();host.close_island_conversations()
+    if generated:DirAccess.remove_absolute(SurvivorContestantCatalog.PRIVATE_PATH)
     print("Mobile discovery UI: ",checks," checks; ",failures," failures")
     quit(1 if failures else 0)

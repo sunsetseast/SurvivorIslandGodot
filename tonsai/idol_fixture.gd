@@ -16,6 +16,7 @@ var testing: IslandActionPanel
 var testing_status: Label
 var _selected_item := ""
 var _giving := false
+var _notice := ""
 
 
 func _ready() -> void:
@@ -36,12 +37,16 @@ func _ready() -> void:
             if not _place_art("clue" if id=="clue-site" else "package",node,.02):
                 box(node,Vector3(0,.1,0),Vector3(.24,.18,.2),Color("a08a63"),false)
         if anchor.mode=="partial":
-            var root:=Node3D.new();node.add_child(root)
-            root.position=Vector3(.10,0,-.30);root.rotation.y=PI*.5
+            var root:=Node3D.new();root.name="PartialCover";add_child(root)
+            root.position=node.position+Vector3(.10,0,-.35)
             DiscoveryCavity.build(root,camp,false)
     _ui=Control.new();_ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
     _ui.theme=camp.hud.theme;camp.hud.add_child(_ui)
     panel=IslandActionPanel.new("Belongings");_ui.add_child(panel);list=panel.body;panel.hide()
+    panel.back_requested.connect(func() -> void:
+        if _giving:_giving=false
+        else:_selected_item=""
+        _notice="";_render_possessions();_layout())
     possessions_button=IslandActionPanel.button("Belongings",open_possessions)
     possessions_button.custom_minimum_size.x=118;_ui.add_child(possessions_button)
     testing_button=IslandActionPanel.button("Testing",open_testing)
@@ -106,18 +111,20 @@ func _render_possessions() -> void:
     possessions_button.text="Belongings"+(" · %d" % items.size() if not items.is_empty() else "")
     if _selected_item not in items:_selected_item=""
     panel.heading.text="Belongings"
+    panel.back_button.visible=not _selected_item.is_empty()
+    if not _notice.is_empty():
+        var notice:=camp.hud._label(_notice,14)
+        notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;list.add_child(notice)
     if _selected_item.is_empty():
         if items.is_empty():
             var empty:=camp.hud._label("You are carrying no private items.",14)
             empty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;list.add_child(empty)
         for id: String in items:
             list.add_child(IslandActionPanel.button(_item_name(id),func() -> void:
-                _selected_item=id;_giving=false;_render_possessions();_layout()))
+                _selected_item=id;_giving=false;_notice="";_render_possessions();_layout()))
         return
     var id:=_selected_item
     panel.heading.text=_item_name(id)
-    list.add_child(IslandActionPanel.button("All belongings",func() -> void:
-        _selected_item="";_giving=false;_render_possessions();_layout()))
     if _giving:
         var found:=false
         for npc: TonsaiNpc in camp.inhabitants:
@@ -126,28 +133,32 @@ func _render_possessions() -> void:
             var recipient:=npc.contestant
             list.add_child(IslandActionPanel.button("Give to "+npc.display_name,func() -> void:
                 var result:=authority.act(owner,id,"transfer",recipient)
-                if not result.ok:testing_status.text=str(result.reason)
+                _notice="" if result.ok else str(result.reason)
                 _giving=false;_render_possessions();_layout()))
         if not found:
             var hint:=camp.hud._label("Approach a contestant, then choose Give again.",14)
             hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;list.add_child(hint)
-        list.add_child(IslandActionPanel.button("Back",func() -> void:_giving=false;_render_possessions();_layout()))
         return
     list.add_child(IslandActionPanel.button("Examine",func() -> void:_owned_action(id,"examine_owned")))
     var kind: String=authority.state.items[id].kind
     if kind=="package":list.add_child(IslandActionPanel.button("Open package",func() -> void:
-        if authority.act(owner,id,"open").ok:_selected_item=""
+        var result:=authority.act(owner,id,"open")
+        _notice="" if result.ok else str(result.reason)
+        if result.ok:_selected_item=""
         _render_possessions();_layout()))
     if kind in ["note","clue"]:list.add_child(IslandActionPanel.button("Read note" if kind=="note" else "Read clue",func() -> void:_owned_action(id,"read")))
     list.add_child(IslandActionPanel.button("Give…",func() -> void:_giving=true;_render_possessions();_layout()))
 
 func _owned_action(id: String, operation: String) -> void:
     var owner:=camp.local_host._simulation.contestant_for(camp.local_host._principal)
-    if not authority.act(owner,id,operation).ok:return
+    _notice=""
+    var result:=authority.act(owner,id,operation)
+    if not result.ok:
+        _notice=str(result.reason);_render_possessions();_layout();return
     if art!=null and art.open_item(id,operation=="read"):
         panel.hide();return
-    var text:=camp.hud._label(authority.note_text(id) if operation=="read" else authority.appearance(id),14)
-    text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;list.add_child(text);_layout()
+    _notice=authority.note_text(id) if operation=="read" else authority.appearance(id)
+    _render_possessions();_layout()
 
 func _item_name(id: String) -> String:
     return {"package":"Wrapped package","idol":"Carved stone object","note":"Rules note","wrapping":"Wrapping and twine","clue":"Written clue"}[authority.state.items[id].kind]
@@ -166,6 +177,7 @@ func evidence(actor: String, target: String, operation: String, recipient: Strin
     var body:=camp.gathering.actor(actor)
     if body==null:return {}
     var point:=body.global_position
+    var height:=.2
     if operation=="transfer":
         var other:=camp.gathering.actor(recipient)
         if other==null:return {}
@@ -174,7 +186,8 @@ func evidence(actor: String, target: String, operation: String, recipient: Strin
         var key:=target if nodes.has(target) else str(authority.state.items.get(target,{}).get("anchor",""))
         if not nodes.has(key):return {}
         point=nodes[key].global_position
-    var query:=PhysicsRayQueryParameters3D.create(body.global_position+Vector3.UP*.6,point+Vector3.UP*.2,1|4)
+        if authority.state.anchors[key].mode=="cavity":height=.67
+    var query:=PhysicsRayQueryParameters3D.create(body.global_position+Vector3.UP*.6,point+Vector3.UP*height,1|4)
     query.exclude=[body.get_rid()]
     var hit:=camp.get_world_3d().direct_space_state.intersect_ray(query)
     return {"safe":camp.gathering.safe(body),"visible":hit.is_empty(),"distance":body.global_position.distance_to(point),"lit_fire":false}
@@ -190,13 +203,13 @@ func refresh() -> void:
         if anchor.mode=="cavity":
             var actions: Array=[{"operation":"examine_cavity","target":id,"label":"Examine cavity"}]
             if authority.knows(owner,id) and not item.is_empty():actions.append({"operation":"retrieve","target":id,"label":"Retrieve wrapped object"})
-            camp.interaction.register_physical(id,node,{"name":"Hollow log","category":"natural_cavity","anchor_offset":Vector3(0,.31,.35),"actions":actions,"guard":guard,"execute":perform})
+            camp.interaction.register_physical(id,node,{"name":"Hollow stump","category":"natural_cavity","anchor_offset":Vector3(0,.66,0),"actions":actions,"guard":guard,"execute":perform})
             # Actual contents appear only through examination, never a hidden locator.
             var contents:=node.get_node_or_null("Contents")
             if contents!=null:contents.queue_free();node.remove_child(contents)
             if authority.knows(owner,id) and not item.is_empty():
                 var prop:=Node3D.new();prop.name="Contents";node.add_child(prop)
-                if not _place_art("package",prop,.16):
+                if not _place_art("package",prop,.49):
                     box(prop,Vector3(0,.15,0),Vector3(.22,.17,.22),Color("a08a63"),false)
         else:
             node.visible=not item.is_empty()

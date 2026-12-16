@@ -3,15 +3,24 @@ extends PanelContainer
 ## Shared compact presentation for contextual actions and temporary menus.
 ## Commands and item knowledge remain in the existing authorities.
 signal dismissed
+signal back_requested
 var heading: Label
 var close_button: Button
+var back_button: Button
 var scroll: SurvivorMenuScroll
 var body: VBoxContainer
+var _safe := Rect2()
+var _width := 300.0
+var _top := 64.0
+var _bottom := 74.0
+var _measure_pending := false
 
 func _init(title := "") -> void:
     add_theme_stylebox_override("panel",IslandTheme.surface(Color("#291c12ed"),Color("#8d673b"),10))
     var column:=VBoxContainer.new();column.add_theme_constant_override("separation",4);add_child(column)
     var header:=HBoxContainer.new();column.add_child(header)
+    back_button=button("Back",func() -> void:back_requested.emit())
+    back_button.custom_minimum_size.x=56;back_button.hide();header.add_child(back_button)
     heading=Label.new();heading.text=title;heading.add_theme_font_size_override("font_size",17)
     heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -22,6 +31,8 @@ func _init(title := "") -> void:
     scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL;column.add_child(scroll)
     body=VBoxContainer.new();body.add_theme_constant_override("separation",4)
     body.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(body)
+    body.minimum_size_changed.connect(_queue_measure)
+    scroll.minimum_size_changed.connect(_queue_measure)
     visibility_changed.connect(func() -> void:
         if not visible:scroll.cancel_touch())
 
@@ -39,13 +50,28 @@ func clear_body() -> void:
     for child in body.get_children():body.remove_child(child);child.queue_free()
 
 func layout_in(safe: Rect2, width := 300.0, top := 64.0, bottom := 74.0) -> void:
-    var available:=maxf(100,safe.size.y-top-bottom-64)
+    _safe=safe;_width=width;_top=top;_bottom=bottom
+    _measure()
+    _queue_measure()
+
+func _queue_measure() -> void:
+    if _measure_pending or not is_inside_tree() or not visible:return
+    _measure_pending=true
+    call_deferred("_settle_measure")
+
+func _settle_measure() -> void:
+    _measure_pending=false
+    if visible:_measure()
+
+func _measure() -> void:
+    if _safe.size==Vector2.ZERO:return
+    var available:=maxf(100,_safe.size.y-_top-_bottom-64)
     # Fix width before measuring wrapped text. No mandatory scroll for short lists.
-    scroll.custom_minimum_size=Vector2(minf(width,safe.size.x)-20,0)
+    scroll.custom_minimum_size.x=minf(_width,_safe.size.x)-20
     body.size.x=scroll.custom_minimum_size.x
     scroll.custom_minimum_size.y=minf(maxf(body.get_combined_minimum_size().y,1),available)
-    size=Vector2(minf(width,safe.size.x),0)
-    position=Vector2(safe.end.x-size.x,safe.position.y+top)
+    size=Vector2(minf(_width,_safe.size.x),0)
+    position=Vector2(_safe.end.x-size.x,_safe.position.y+_top)
 
 static func surface(control: Control, safe: Rect2) -> Rect2:
     var css:=control.get_viewport_rect().size

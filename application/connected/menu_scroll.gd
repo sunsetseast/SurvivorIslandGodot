@@ -9,6 +9,7 @@ var _start_scroll := 0
 var _dragging := false
 
 func _ready() -> void:
+    get_viewport().size_changed.connect(cancel_touch)
     visibility_changed.connect(func() -> void:
         if not is_visible_in_tree():cancel_touch())
 

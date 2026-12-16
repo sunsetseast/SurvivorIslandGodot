@@ -289,7 +289,6 @@ func _inspect() -> void:
     var task: Dictionary=camp.gathering.projection.get("actions",{}).get(_owner,{})
     if not task.is_empty() and task.target==id:text+="\nWorking · %ds" % ceili(maxf(0,float(task.deadline)-camp.local_host.current_tick())/4)
     if row.category=="items": text += "\nLoose resource · carry to stockpile"
-    if id=="spring": text += "\nUnlimited fresh water · timed refill"
     if id=="fire": text += "\nFire building is not available"
     var signature := text+JSON.stringify(descriptors)
     if signature==_signature: return
@@ -298,6 +297,12 @@ func _inspect() -> void:
     details.visible=not details.text.is_empty()
     for child in actions.get_children():
         if child!=details: actions.remove_child(child);child.queue_free()
+    var reasons: Array[String]=[]
+    for descriptor: Dictionary in descriptors:
+        if not descriptor.reason.is_empty() and str(descriptor.reason) not in reasons:reasons.append(str(descriptor.reason))
+    if not reasons.is_empty():
+        var reason:=camp.hud._label("\n".join(reasons),13)
+        reason.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;actions.add_child(reason)
     for descriptor: Dictionary in descriptors:
         var captured := descriptor.duplicate(true)
         var button := IslandActionPanel.button(str(descriptor.label),func() -> void: pass)
@@ -308,10 +313,6 @@ func _inspect() -> void:
         else:
             button.pressed.connect(func() -> void:execute(id,captured))
         actions.add_child(button)
-        if not descriptor.reason.is_empty():
-            var reason:=camp.hud._label(str(descriptor.reason),13)
-            reason.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-            actions.add_child(reason)
 
 func clear_selection() -> void:
     camp.gathering.release_press()
