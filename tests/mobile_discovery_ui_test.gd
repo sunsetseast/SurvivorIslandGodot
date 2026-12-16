@@ -125,8 +125,10 @@ func run() -> void:
     check(host.physical_idols.knows(owner,"cache-2-note:read"),"UI reading records private knowledge")
     if fixture.art!=null:
         check(fixture.art.panel.visible,"original note presents after UI reading")
+        check(not fixture.possessions_button.visible and not fixture.testing_button.visible and camp.interaction.blocked(),"item view hides overlapping shortcuts and world focus")
         await tap(find_button(fixture.art.panel,"Back"))
         check(fixture.panel.visible and not fixture.art.panel.visible,"art back returns to selected possession")
+        check(fixture.possessions_button.visible and not camp.hud.inspection_open,"dismissing item view restores contextual controls")
     else:
         check(fixture.panel.visible and "Congratulations" in fixture._notice,"public fallback shows authoritative readable note")
     await tap(fixture.panel.close_button)

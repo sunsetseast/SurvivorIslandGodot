@@ -70,8 +70,11 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
     var blocked:=camp.player.locked or camp.hud._conversation_docked() or camp.hud.dialog.visible
-    possessions_button.visible=not blocked
-    testing_button.visible=not blocked
+    var viewing:=art!=null and art.panel.visible
+    if camp.hud.inspection_open!=viewing:
+        camp.hud.inspection_open=viewing;camp.hud.refresh()
+    possessions_button.visible=not blocked and not viewing
+    testing_button.visible=not blocked and not viewing
     if blocked:
         panel.hide();testing.hide()
         if art!=null:art.close()

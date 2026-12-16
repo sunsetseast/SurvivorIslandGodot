@@ -71,7 +71,7 @@ func _ready() -> void:
         _labels.append(label)
 
 func blocked() -> bool:
-    return camp.player.locked or is_instance_valid(camp.partner) or camp.local_host.paused or camp.hud.dialog.visible or camp.hud._conversation_docked()
+    return camp.hud.inspection_open or camp.player.locked or is_instance_valid(camp.partner) or camp.local_host.paused or camp.hud.dialog.visible or camp.hud._conversation_docked()
 
 func _process(delta: float) -> void:
     _poll += delta

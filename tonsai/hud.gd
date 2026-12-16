@@ -43,6 +43,7 @@ var _water_completion := 0
 var _period := ""
 
 var fixture_diagnostics := false
+var inspection_open := false
 var gather_button: Button
 var place_button: Button
 
@@ -205,7 +206,7 @@ func _button(value: String, action: Callable) -> Button:
 
 func refresh() -> void:
     if conversation != null: conversation.refresh() # engineering hookup (UI_CONTRACT §1)
-    var docked := _conversation_docked()
+    var docked := _conversation_docked() or inspection_open
     if camp.island_panel!=null:
         for button: BaseButton in [quality_button,reset_button,sensitivity_button,steering_button,controller_button,diagnostics_button,trace_button]:button.visible=not docked
         if not camp._review:
