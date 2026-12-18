@@ -1,4 +1,6 @@
 extends SceneTree
+class ReviewSave extends ConversationIslandSave:
+    func root_for(slot: int) -> String:return "user://h2-placement-regression/slot-"+str(slot)
 var failures:=0
 var checks:=0
 func check(ok: bool,label: String) -> void:
@@ -27,7 +29,9 @@ func run() -> void:
     var idols:=PhysicalIdols.new(host,state);host.physical_idols=idols
     var contact: Dictionary={"safe":true,"visible":true,"distance":.3,"lit_fire":false}
     idols.contact=func(_a: String,_t: String,_o: String,_r: String)->Dictionary:return contact
-    var save:=ConversationIslandSave.new(LocalDataStore.new("idol-h2-test"),cast)
+    var save:=ReviewSave.new(LocalDataStore.new("idol-h2-test"),cast)
+    save.erase(1);save.live_session=host
+    check(save.write(1,host.checkpoint(),0).status=="valid","initial placement recovery generation")
     for id: String in state.placement.selected:
         var mode: String=state.anchors[id].mode
         var parcel:=id+"-package"
@@ -75,6 +79,19 @@ func run() -> void:
     check(reload.ok and reload.session.physical_idols.state==idols.state,"complete lifecycle save/load continuity")
     if reload.ok:reload.session.close_island_conversations()
     check(JSON.parse_string(JSON.parse_string(raw).payload).version==4,"new envelope explicitly fenced")
+    var envelope: Dictionary=JSON.parse_string(JSON.parse_string(raw).payload)
+    envelope.version=3
+    var text:=JSON.stringify(envelope,"",true)
+    check(not save.decode(JSON.stringify({"payload":text,"sha256":text.sha256_text()})).ok,"old envelope cannot smuggle new placements")
+    check(save.write(1,host.checkpoint(),1).status=="valid","complete lifecycle generation")
+    var manifest:=ConversationSeasonStore.manifest(save.root_for(1))
+    var damaged:=FileAccess.open(save.root_for(1)+"/gen-"+str(int(manifest.active))+".json",FileAccess.WRITE)
+    damaged.store_string("damaged");damaged.close()
+    check(save.inspect(1).status=="corrupt","new placement checksum corruption rejected")
+    var recovered:=save.recover_slot(1,int(manifest.previous))
+    check(recovered.ok and recovered.session.physical_idols.state==state,"explicit recovery retains exact seeded placements")
+    if recovered.ok:recovered.session.close_island_conversations()
+    save.erase(1)
     for field: String in ["placement","anchors","rules","items","version","fixture"]:
         var bad:=state.duplicate(true);bad[field]=false
         check(not PhysicalIdols.valid(bad,sim.roster),"malformed "+field+" rejected")

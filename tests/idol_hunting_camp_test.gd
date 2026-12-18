@@ -39,7 +39,7 @@ func run() -> void:
         var operation: String={"cavity":"examine_cavity","buried":"dig","covered":"uncover"}.get(mode,"examine_item")
         var target:=id if mode in IdolPlacement.HIDDEN else hunting.item_at(id)
         var found:=false
-        for k in 16:
+        for k in range(2,18):
             var angle:=TAU*k/16
             var at: Vector3=camp.gathering.ground([node.position.x+sin(angle)*.70,0,node.position.z+cos(angle)*.70])+Vector3.UP*.03
             var query:=PhysicsShapeQueryParameters3D.new();var capsule:=CapsuleShape3D.new();capsule.radius=.24;capsule.height=1.7
@@ -54,6 +54,18 @@ func run() -> void:
             found=true;approaches[id]=[at.x,at.y,at.z];break
         check(found,"clear navigable reachable/LOS approach "+id)
         if not found:continue
+        if actor==owner:
+            camp.player.yaw=0;camp.player.pitch=-.4;camp.player.sync_camera()
+            for j in 8:await physics_frame
+            camp.interaction._owner=owner
+            var point:=camp.player.camera.unproject_position(node.global_position+Vector3.UP*(.60 if mode=="cavity" else .08))
+            camp.interaction.clear_selection()
+            # Shared repeated-tap disambiguation, including nearby camp resources.
+            for tap in 16:
+                camp.interaction.select_at(point)
+                if registry.selected==id:break
+            if registry.selected!=id:print("PICK_FAILURE ",id," visible=",camp.interaction.visible_object(id)," selected=",registry.selected," point=",point)
+            check(registry.selected==id,"physical screen selection from reachable side approach "+id)
         camp.interaction.registry.selected=id
         check(idol.act(actor,target,operation).ok,"real physical operation "+id)
         if mode in IdolPlacement.HIDDEN:

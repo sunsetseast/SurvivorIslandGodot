@@ -20,7 +20,10 @@ func _build_locations() -> void:
                 soil.material_override=mat;soil.position.y=.012;node.add_child(soil)
             "covered":
                 var cover:=MeshInstance3D.new();cover.name="Cover"
-                cover.mesh=camp.kit.library["moss-gates-rock-far"]
+                cover.mesh=camp.kit.library["limestone-far"]
+                var stone:=ShaderMaterial.new();stone.shader=TonsaiEnvironmentKit.ROCK
+                stone.set_shader_parameter("limestone",load(TonsaiSiteData.DIR+"rock_06_diff_1k.jpg"))
+                cover.material_override=stone
                 var bounds:=cover.mesh.get_aabb();cover.scale=Vector3(.65,.24,.55)/bounds.size
                 cover.position=-bounds.get_center()*cover.scale+Vector3(0,.15,0)
                 node.add_child(cover)
@@ -49,9 +52,9 @@ func visit(id: String) -> void:
     camp.gathering.release_press();camp.hud.touch.cancel();camp.interaction.clear_selection()
     testing.hide();panel.hide()
     var at: Vector3=nodes[id].global_position
-    camp.player.global_position=camp.gathering.ground([at.x,0,at.z+1.8])+Vector3.UP*.05
+    camp.player.global_position=camp.gathering.ground([at.x+.4949747,0,at.z+.4949747])+Vector3.UP*.03
     camp.player.velocity=Vector3.ZERO;camp.player.yaw=0;camp.player.pitch=-.55
-    camp.player.set_heading(PI);camp.player.sync_camera();camp.player.reset_camera()
+    camp.player.set_heading(PI);camp.player.sync_camera()
 
 func _owner() -> String:
     return camp.local_host._simulation.contestant_for(camp.local_host._principal)
@@ -84,8 +87,6 @@ func refresh() -> void:
         var node: Node3D=nodes[id]
         var row: Dictionary=authority.state.anchors[id]
         var item:=item_at(id)
-        var contents:=node.get_node_or_null("Contents")
-        if contents!=null:node.remove_child(contents);contents.queue_free()
         if row.mode in IdolPlacement.HIDDEN:
             var operation: String={"cavity":"examine_cavity","buried":"dig","covered":"uncover"}[row.mode]
             var opened: bool=authority.knows(owner,id) if row.mode=="cavity" else authority.access.get(owner,"")==id
@@ -96,9 +97,10 @@ func refresh() -> void:
                 cover.position.x=(-cover.mesh.get_aabb().get_center()*cover.scale).x+(.6 if opened else 0.0)
             camp.interaction.register_physical(id,node,{"name":{"cavity":"Broken stump","buried":"Loose earth","covered":"Loose stone"}[row.mode],"category":"natural_hiding","ambient":false,"anchor_offset":Vector3.UP*(.66 if row.mode=="cavity" else .12),"actions":actions,"guard":guard,"execute":perform})
             if opened and not item.is_empty():_contents(node,"package",.49 if row.mode=="cavity" else .025)
+            else:_clear_contents(node)
         else:
             node.visible=not item.is_empty()
-            if item.is_empty():camp.interaction.registry.unregister(id);continue
+            if item.is_empty():_clear_contents(node);camp.interaction.registry.unregister(id);continue
             var kind: String=authority.state.items[item].kind
             _contents(node,"clue" if kind=="clue" else "package",.025)
             camp.interaction.register_physical(id,node,{"name":"Written clue" if kind=="clue" else "Wrapped object","category":"private_item","policy":IslandInteractionRegistry.Policy.UNFAMILIAR,"anchor_offset":Vector3.UP*.08,"examine":examine,"actions":[{"operation":"retrieve","target":id,"label":"Retrieve"}],"guard":guard,"execute":perform})
@@ -107,6 +109,7 @@ func refresh() -> void:
     if panel.visible:_layout()
 
 func _contents(node: Node3D, kind: String, height: float) -> void:
+    if node.has_node("Contents"):return
     var prop:=Node3D.new();prop.name="Contents";node.add_child(prop)
     if not _place_art(kind,prop,height):box(prop,Vector3(0,height+.085,0),Vector3(.17,.17,.16),Color("a08a63"),false)
 
@@ -115,3 +118,7 @@ func guard(actor: String, id: String, operation: String) -> String:
 
 func perform(actor: String, id: String, operation: String) -> void:
     authority.act(actor,id if operation in ["examine_cavity","dig","uncover"] else item_at(id),operation)
+
+func _clear_contents(node: Node3D) -> void:
+    var contents:=node.get_node_or_null("Contents")
+    if contents!=null:node.remove_child(contents);contents.queue_free()
