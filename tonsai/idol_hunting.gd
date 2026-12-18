@@ -13,11 +13,7 @@ func _build_locations() -> void:
         node.position=camp.gathering.ground(row.position);nodes[id]=node
         match str(row.mode):
             "cavity":DiscoveryCavity.build(node,camp)
-            "buried":
-                var soil:=MeshInstance3D.new();soil.name="Earth"
-                var disk:=CylinderMesh.new();disk.top_radius=.33;disk.bottom_radius=.34;disk.height=.018;disk.radial_segments=16;soil.mesh=disk
-                var mat:=StandardMaterial3D.new();mat.albedo_color=Color("514536");mat.roughness=1
-                soil.material_override=mat;soil.position.y=.012;node.add_child(soil)
+            "buried":_earth(node)
             "covered":
                 var cover:=MeshInstance3D.new();cover.name="Cover"
                 cover.mesh=camp.kit.library["limestone-far"]
@@ -122,3 +118,21 @@ func perform(actor: String, id: String, operation: String) -> void:
 func _clear_contents(node: Node3D) -> void:
     var contents:=node.get_node_or_null("Contents")
     if contents!=null:node.remove_child(contents);contents.queue_free()
+
+func _earth(node: Node3D) -> void:
+    # A permanent irregular bare patch follows the existing slope, with no rim,
+    # hole or previous-search trace. No terrain/master or navmesh is modified.
+    var radii: Array[float]=[.34,.28,.36,.30,.25,.33,.29,.35,.27,.31,.24,.32]
+    var tool:=SurfaceTool.new();tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var origin:=node.position
+    for i in radii.size():
+        for index: int in [-1,i,(i+1)%radii.size()]:
+            var offset:=Vector2.ZERO if index<0 else Vector2(sin(TAU*index/radii.size()),cos(TAU*index/radii.size()))*radii[index]
+            var y:=camp.site.height(origin.x+offset.x,origin.z+offset.y)-origin.y+.009
+            tool.set_color(Color("74583a") if index<0 else Color("77694b"))
+            tool.add_vertex(Vector3(offset.x,y,offset.y))
+    tool.generate_normals()
+    var soil:=MeshInstance3D.new();soil.name="Earth";soil.mesh=tool.commit()
+    var mat:=StandardMaterial3D.new();mat.vertex_color_use_as_albedo=true;mat.roughness=1
+    soil.material_override=mat;soil.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    node.add_child(soil)
