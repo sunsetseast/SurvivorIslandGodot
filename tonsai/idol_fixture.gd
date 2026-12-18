@@ -221,7 +221,7 @@ func refresh() -> void:
             if item.is_empty():
                 camp.interaction.registry.unregister(id)
                 continue
-            camp.interaction.register_physical(id,node,{"name":"Wrapped object" if authority.state.items[item].kind=="package" else "Written clue","category":"private_item","anchor_offset":Vector3.UP*.06 if not _art_catalog.is_empty() else Vector3.UP*.45,"policy":IslandInteractionRegistry.Policy.UNFAMILIAR,"examine":examine,"actions":[{"operation":"retrieve","target":id,"label":"Retrieve"}],"guard":guard,"execute":perform})
+            camp.interaction.register_physical(id,node,{"name":"Wrapped object" if authority.state.items[item].kind=="package" else "Written clue","category":"private_item","anchor_offset":Vector3.UP*.06 if not _art_catalog.is_empty() else Vector3.UP*.45,"policy":IslandInteractionRegistry.Policy.UNFAMILIAR,"examine":examine,"examine_guard":examine_reason,"actions":[{"operation":"retrieve","target":id,"label":"Retrieve"}],"guard":guard,"execute":perform})
             if authority.knows(owner,item+":examined"):camp.interaction.registry.discover(owner,id,true)
     _render_possessions()
     if panel.visible:_layout()
@@ -270,3 +270,6 @@ func _build_locations() -> void:
 
 func _install_assistance() -> void:
     add_testing_action("Go to discovery area",go_to_discovery)
+
+func examine_reason(actor: String, id: String) -> String:
+    return authority.reason(actor,item_at(id),"examine_item")

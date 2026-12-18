@@ -330,7 +330,8 @@ func options(id: String) -> Array[Dictionary]:
     var carry := gathering.held(_owner)
     var entry: Dictionary = registry._entries[id]
     if int(entry.get("policy",IslandInteractionRegistry.Policy.PUBLIC))==IslandInteractionRegistry.Policy.UNFAMILIAR and not registry.discovered(_owner,id):
-        return [{"operation":"examine","target":id,"label":"Examine","reason":"Move within physical reach" if camp.player.global_position.distance_to(entry.position)>CampGathering.HAND_REACH else ""}]
+        var reason: String=entry.examine_guard.call(_owner,id) if entry.get("examine_guard") is Callable else "Move within physical reach" if camp.player.global_position.distance_to(entry.position)>CampGathering.HAND_REACH else ""
+        return [{"operation":"examine","target":id,"label":"Examine","reason":reason}]
     if entry.has("actions"):
         for descriptor: Dictionary in entry.actions:
             var copy := descriptor.duplicate()

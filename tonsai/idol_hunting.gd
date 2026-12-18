@@ -103,7 +103,7 @@ func refresh() -> void:
             if item.is_empty():_clear_contents(node);camp.interaction.registry.unregister(id);continue
             var kind: String=authority.state.items[item].kind
             _contents(node,"clue" if kind=="clue" else "package",.025)
-            camp.interaction.register_physical(id,node,{"name":"Written clue" if kind=="clue" else "Wrapped object","category":"private_item","policy":IslandInteractionRegistry.Policy.UNFAMILIAR,"anchor_offset":Vector3.UP*.08,"examine":examine,"actions":[{"operation":"retrieve","target":id,"label":"Retrieve"}],"guard":guard,"execute":perform})
+            camp.interaction.register_physical(id,node,{"name":"Written clue" if kind=="clue" else "Wrapped object","category":"private_item","policy":IslandInteractionRegistry.Policy.UNFAMILIAR,"anchor_offset":Vector3.UP*.08,"examine":examine,"examine_guard":examine_reason,"actions":[{"operation":"retrieve","target":id,"label":"Retrieve"}],"guard":guard,"execute":perform})
             if authority.knows(owner,item+":examined"):camp.interaction.registry.discover(owner,id,true)
     _render_possessions()
     if panel.visible:_layout()

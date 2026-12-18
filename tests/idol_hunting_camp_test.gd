@@ -66,6 +66,8 @@ func run() -> void:
                 if registry.selected==id:break
             if registry.selected!=id:print("PICK_FAILURE ",id," visible=",camp.interaction.visible_object(id)," selected=",registry.selected," point=",point)
             check(registry.selected==id,"physical screen selection from reachable side approach "+id)
+            if mode not in IdolPlacement.HIDDEN:
+                check(camp.interaction.options(id)[0].reason.is_empty(),"unfamiliar examination UI uses authoritative reach "+id)
         camp.interaction.registry.selected=id
         check(idol.act(actor,target,operation).ok,"real physical operation "+id)
         if mode in IdolPlacement.HIDDEN:
