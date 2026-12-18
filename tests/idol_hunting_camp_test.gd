@@ -21,6 +21,20 @@ func run() -> void:
     check(hunting!=null and not hunting.assisted and not hunting._assist_list.visible,"unassisted exploration by default")
     var owner:=sim.contestant_for(sim.player_id)
     var idol:=host.physical_idols
+    var original_pose:=camp.player.global_position
+    hunting.visit("storm-stump")
+    check(camp.player.global_position==original_pose,"disabled diagnostic visit does nothing")
+    hunting._assist_toggle.pressed.emit()
+    check(hunting.assisted and hunting._assist_list.visible,"assistance explicitly enabled through existing menu callback")
+    hunting.visit("storm-stump")
+    for i in 4:await physics_frame
+    check(idol.reason(owner,"storm-stump","examine_cavity").is_empty(),"diagnostic visit uses physically reachable approach")
+    check(not idol.knows(owner,"storm-stump") and idol.inventory(owner).is_empty(),"diagnostic visit does not discover or retrieve")
+    check(not idol.act(owner,"storm-stump-package","retrieve").ok,"assistance never bypasses physical examination")
+    hunting._assist_toggle.pressed.emit()
+    check(not hunting.assisted and not hunting._assist_list.visible,"assistance dismisses without persistent indicators")
+    camp.player.global_position=original_pose;camp.player.velocity=Vector3.ZERO
+    for i in 4:await physics_frame
     var registry:=camp.interaction.registry
     var map:=camp.navigation.get_navigation_map()
     var origin:=camp.player.global_position
