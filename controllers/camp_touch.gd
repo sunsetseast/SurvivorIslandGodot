@@ -7,6 +7,8 @@ signal world_tapped(position: Vector2)
 var _tap_finger := -1
 var _tap_time := 0
 var _tap_travel := 0.0
+var _move_time := 0
+var _move_travel := 0.0
 var _look_start := Vector2.ZERO
 var _look_time := 0
 var _look_travel := 0.0
@@ -76,6 +78,8 @@ func _input(event: InputEvent) -> void:
             stick_offset = Vector2.ZERO
             stick_center = home()
             motor.touch_direction = Vector2.ZERO
+            if not event.canceled and _move_travel<8 and Time.get_ticks_msec()-_move_time<350 and look_finger<0:
+                world_tapped.emit(event.position)
             queue_redraw()
             get_viewport().set_input_as_handled()
         elif id == look_finger:
@@ -99,6 +103,7 @@ func _input(event: InputEvent) -> void:
         if motor.locked:
             return
         if id == move_finger:
+            _move_travel += displacement.length()
             stick_offset = (event.position - stick_center).limit_length(radius)
             var power := clampf((stick_offset.length() / radius - .13) / .87, 0.0, 1.0)
             motor.touch_direction = stick_offset.normalized() * power
@@ -118,6 +123,7 @@ func _unhandled_input(event: InputEvent) -> void:
         var id: int = event.index & 0xffffffff
         if event.position.x < size.x * .47 and event.position.y > size.y * .39 and move_finger < 0:
             move_finger = id
+            _move_time=Time.get_ticks_msec();_move_travel=0
             stick_center = event.position
             trace.touch("claim", id, event.position, "move")
             queue_redraw()
