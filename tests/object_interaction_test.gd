@@ -90,7 +90,7 @@ func run() -> void:
     interaction.registry.register(id,{"position":last+Vector3(20,0,0),"name":"Machete","category":"tools"})
     check(interaction.locate(id) and interaction._locator.position==last,"locator frozen last observation")
     check(interaction.registry.locate("other",id).is_empty(),"no omniscient other contestant")
-    # Gesture ownership production path: look tap may select; drag/move/cancel cannot.
+    # Gesture ownership production path: stationary taps select; drags/cancel cannot.
     var taps: Array=[]
     camp.hud.touch.world_tapped.connect(func(p: Vector2) -> void:taps.append(p))
     touch(80,Vector2(580,245),true)
@@ -98,8 +98,9 @@ func run() -> void:
     touch(80,Vector2(620,245),false)
     check(taps.is_empty(),"camera drag not tap")
     touch(81,Vector2(140,300),true)
-    touch(81,Vector2(140,300),false)
-    check(taps.is_empty(),"joystick release not tap")
+    drag(81,Vector2(180,300))
+    touch(81,Vector2(180,300),false)
+    check(taps.is_empty(),"joystick drag release not tap")
     touch(82,Vector2(580,245),true)
     touch(82,Vector2(580,245),false,true)
     check(taps.is_empty(),"canceled touch not tap")

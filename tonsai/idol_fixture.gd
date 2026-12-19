@@ -25,22 +25,7 @@ func _ready() -> void:
     authority.contact=evidence
     authority.changed.connect(refresh)
     if IdolArtView.available():_art_catalog=JSON.parse_string(FileAccess.get_file_as_string("res://private_idol_art/catalog.json"))
-    # Fixture coordinates are fixed and grounded on the existing Tonsai terrain.
-    for id: String in authority.state.anchors:
-        var anchor: Dictionary=authority.state.anchors[id]
-        var node:=Node3D.new()
-        add_child(node)
-        node.position=camp.gathering.ground(anchor.position)
-        nodes[id]=node
-        if anchor.mode=="cavity":
-            DiscoveryCavity.build(node,camp)
-        else:
-            if not _place_art("clue" if id=="clue-site" else "package",node,.02):
-                box(node,Vector3(0,.1,0),Vector3(.24,.18,.2),Color("a08a63"),false)
-        if anchor.mode=="partial":
-            var root:=Node3D.new();root.name="PartialCover";add_child(root)
-            root.position=node.position+Vector3(.10,0,-.35)
-            DiscoveryCavity.build(root,camp,false)
+    _build_locations()
     _ui=Control.new();_ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
     _ui.theme=camp.hud.theme;camp.hud.add_child(_ui)
     panel=IslandActionPanel.new("Belongings");_ui.add_child(panel);list=panel.body;panel.hide()
@@ -53,7 +38,7 @@ func _ready() -> void:
     testing_button=IslandActionPanel.button("Testing",open_testing)
     testing_button.custom_minimum_size.x=88;_ui.add_child(testing_button)
     testing=IslandActionPanel.new("Testing menu");_ui.add_child(testing);testing.hide()
-    add_testing_action("Go to discovery area",go_to_discovery)
+    _install_assistance()
     # Existing preference callbacks and controls; no second settings authority.
     camp.hud.fixture_diagnostics=true
     for control: Button in [camp.hud.sensitivity_button,camp.hud.reset_button,camp.hud.quality_button,camp.hud.controller_button,camp.hud.steering_button,camp.hud.diagnostics_button,camp.hud.trace_button]:
@@ -236,7 +221,7 @@ func refresh() -> void:
             if item.is_empty():
                 camp.interaction.registry.unregister(id)
                 continue
-            camp.interaction.register_physical(id,node,{"name":"Wrapped object" if authority.state.items[item].kind=="package" else "Written clue","category":"private_item","anchor_offset":Vector3.UP*.06 if not _art_catalog.is_empty() else Vector3.UP*.45,"policy":IslandInteractionRegistry.Policy.UNFAMILIAR,"examine":examine,"actions":[{"operation":"retrieve","target":id,"label":"Retrieve"}],"guard":guard,"execute":perform})
+            camp.interaction.register_physical(id,node,{"name":"Wrapped object" if authority.state.items[item].kind=="package" else "Written clue","category":"private_item","anchor_offset":Vector3.UP*.06 if not _art_catalog.is_empty() else Vector3.UP*.45,"policy":IslandInteractionRegistry.Policy.UNFAMILIAR,"examine":examine,"examine_guard":examine_reason,"actions":[{"operation":"retrieve","target":id,"label":"Retrieve"}],"guard":guard,"execute":perform})
             if authority.knows(owner,item+":examined"):camp.interaction.registry.discover(owner,id,true)
     _render_possessions()
     if panel.visible:_layout()
@@ -264,3 +249,27 @@ func _place_art(kind: String, parent: Node3D, height: float) -> bool:
     model.position+=Vector3(-bounds.get_center().x,height-bounds.position.y,-bounds.get_center().z)
     parent.add_child(model)
     return true
+
+func _build_locations() -> void:
+    # Fixture coordinates are fixed and grounded on the existing Tonsai terrain.
+    for id: String in authority.state.anchors:
+        var anchor: Dictionary=authority.state.anchors[id]
+        var node:=Node3D.new()
+        add_child(node)
+        node.position=camp.gathering.ground(anchor.position)
+        nodes[id]=node
+        if anchor.mode=="cavity":
+            DiscoveryCavity.build(node,camp)
+        else:
+            if not _place_art("clue" if id=="clue-site" else "package",node,.02):
+                box(node,Vector3(0,.1,0),Vector3(.24,.18,.2),Color("a08a63"),false)
+        if anchor.mode=="partial":
+            var root:=Node3D.new();root.name="PartialCover";add_child(root)
+            root.position=node.position+Vector3(.10,0,-.35)
+            DiscoveryCavity.build(root,camp,false)
+
+func _install_assistance() -> void:
+    add_testing_action("Go to discovery area",go_to_discovery)
+
+func examine_reason(actor: String, id: String) -> String:
+    return authority.reason(actor,item_at(id),"examine_item")

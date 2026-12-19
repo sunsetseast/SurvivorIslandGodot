@@ -112,7 +112,7 @@ func _ready() -> void:
         interaction.camp = self
         add_child(interaction)
         if local_host.physical_idols!=null:
-            var idols:=TonsaiIdolFixture.new()
+            var idols: TonsaiIdolFixture=TonsaiIdolHunting.new() if int(local_host.physical_idols.state.version)==2 else TonsaiIdolFixture.new()
             idols.camp=self
             add_child(idols)
     loaded = true

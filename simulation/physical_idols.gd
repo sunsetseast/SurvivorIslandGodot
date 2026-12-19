@@ -7,6 +7,8 @@ const KINDS := ["package", "idol", "note", "wrapping", "clue"]
 var state: Dictionary = {}
 var host: LocalGameSession
 var contact := Callable()
+# Transient physical access, never serialized. Knowledge remains in owner memory.
+var access: Dictionary = {}
 signal changed
 
 func _init(session: LocalGameSession, saved: Dictionary) -> void:
@@ -27,9 +29,16 @@ static func fixture() -> Dictionary:
     return ConversationLab.canonical(result)
 
 static func valid(value: Variant, roster: Dictionary) -> bool:
-    if value is not Dictionary or value.size()!=5 or not GameStateData.integer(value.get("version"),1,1) or value.get("fixture") is not String or value.get("fixture")!="tonsai-5h1" or value.get("rules") is not Dictionary or value.rules!=fixture().rules or value.get("anchors") is not Dictionary or value.get("items") is not Dictionary:return false
-    # Diagnostic placements are immutable; future season placement needs its own explicit schema.
-    var template:=fixture()
+    if value is not Dictionary or value.get("anchors") is not Dictionary or value.get("items") is not Dictionary:return false
+    var template: Dictionary
+    if GameStateData.integer(value.get("version"),1,1):
+        template=fixture()
+        if value.size()!=5:return false
+    elif GameStateData.integer(value.get("version"),2,2):
+        template=IdolPlacement.template(value)
+        if value.size()!=6 or template.is_empty() or value.get("placement")!=template.placement:return false
+    else:return false
+    if value.get("fixture") is not String or value.get("rules") is not Dictionary or value.get("fixture")!=template.fixture or value.get("rules")!=template.rules:return false
     if value.anchors!=template.anchors or value.items.size()!=template.items.size():return false
     for id: Variant in value.items:
         if id is not String or not template.items.has(id):return false
@@ -74,8 +83,9 @@ func inventory(actor: String) -> Array[String]:
 func reason(actor: String, target: String, operation: String, recipient := "") -> String:
     if host.paused or host.island_slice==null or not host._simulation.roster.has(actor):return "Unavailable"
     var row: Dictionary=state.items.get(target,{})
-    if operation=="examine_cavity":
-        if not state.anchors.has(target) or state.anchors[target].mode!="cavity":return "Unavailable"
+    if operation in ["examine_cavity","dig","uncover"]:
+        var required: String={"examine_cavity":"cavity","dig":"buried","uncover":"covered"}[operation]
+        if not state.anchors.has(target) or state.anchors[target].mode!=required:return "Unavailable"
     elif row.is_empty():return "Unavailable"
     elif operation in ["open","read","transfer","burn","examine_owned"]:
         if row.owner!=actor:return "Not possessed"
@@ -84,12 +94,14 @@ func reason(actor: String, target: String, operation: String, recipient := "") -
         if operation=="burn" and row.kind not in ["note","wrapping","clue"]:return "Not eligible"
     elif operation in ["retrieve","examine_item"]:
         if row.life not in ["sealed","loose"] or row.owner!="" or row.anchor=="":return "Unavailable"
-        if state.anchors[row.anchor].mode=="cavity" and not knows(actor,row.anchor):return "Examine the cavity"
+        var mode: String=state.anchors[row.anchor].mode
+        if mode in IdolPlacement.HIDDEN and not knows(actor,row.anchor):return "Examine the hiding place"
+        if mode in ["buried","covered"] and access.get(actor,"")!=row.anchor:return "Uncover the hiding place"
     else:return "Unavailable"
     if not contact.is_valid():return "Physical presence unavailable"
     var evidence: Dictionary=contact.call(actor,target,operation,recipient)
     if not evidence.get("safe",false):return "Stand on safe ground"
-    if operation in ["retrieve","examine_item","examine_cavity","transfer"] and (not evidence.get("visible",false) or float(evidence.get("distance",INF))>REACH):return "Move within physical reach"
+    if operation in ["retrieve","examine_item","examine_cavity","dig","uncover","transfer"] and (not evidence.get("visible",false) or float(evidence.get("distance",INF))>REACH):return "Move within physical reach"
     if operation=="transfer" and (recipient==actor or not host._simulation.roster.has(recipient)):return "Recipient unavailable"
     if operation=="burn" and not evidence.get("lit_fire",false):return "A legitimate lit fire is required"
     return ""
@@ -98,9 +110,12 @@ func act(actor: String, target: String, operation: String, recipient := "") -> D
     var denied:=reason(actor,target,operation,recipient)
     if not denied.is_empty():return {"ok":false,"reason":denied}
     var row: Dictionary=state.items.get(target,{})
-    if operation=="examine_cavity":remember(actor,target,"Examined a natural cavity.")
+    if operation in ["examine_cavity","dig","uncover"]:
+        remember(actor,target,{"examine_cavity":"Examined a natural cavity.","dig":"Examined loose earth by digging.","uncover":"Examined beneath a loose stone."}[operation])
+        if operation in ["dig","uncover"]:access[actor]=target
     elif operation=="examine_item":remember(actor,target+":examined",appearance(target))
     elif operation=="retrieve":
+        access.erase(actor)
         row.owner=actor;row.anchor=""
         if row.kind!="package":row.life="owned"
         remember(actor,target,"Retrieved a wrapped object." if row.kind=="package" else "Retrieved a written clue.")
@@ -120,6 +135,7 @@ func act(actor: String, target: String, operation: String, recipient := "") -> D
     return {"ok":true}
 
 func note_text(id: String) -> String:
+    if state.items[id].kind=="clue" and int(state.version)==2:return IdolPlacement.clue_text(state.items[id].origin)
     if state.items[id].kind=="clue":return "Examine the hollow stump beyond the fallen roots. A clue is not required to examine any cavity."
     return "Congratulations. You found a hidden immunity idol. "+str(state.rules.label)+". "+str(state.rules.validity)
 
@@ -129,3 +145,14 @@ func appearance(id: String) -> String:
 func genuine_idol(id: String) -> bool:
     var row: Dictionary=state.items.get(id,{})
     return row.get("kind")=="idol" and row.get("authentic")==true and row.get("life")=="owned"
+
+func release_access(actor: String) -> void:
+    if access.erase(actor):changed.emit()
+
+func known_clues(actor: String) -> Array[String]:
+    # Personal remembered writing only. No catalog, target, occupancy or coordinates.
+    var result: Array[String]=[]
+    for id: String in state.items:
+        if state.items[id].kind=="clue" and knows(actor,id+":read"):result.append(note_text(id))
+    result.sort()
+    return result
